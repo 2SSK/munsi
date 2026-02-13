@@ -1,68 +1,88 @@
-import { Button } from "@/components/ui/button";
-import { Icon } from "@/components/ui/icon";
-import { View, Text } from "react-native";
+import { View, Text, ScrollView } from "react-native";
 import { useRouter } from "expo-router";
-import { Moon, Sun, Monitor } from "lucide-react-native";
-import { useTheme } from "@/lib/theme";
+import {
+  Settings,
+  Wallet,
+  Lock,
+  Cloud,
+  MessageSquare,
+  HelpCircle,
+} from "lucide-react-native";
+import { SettingsRow } from "@/components/settings";
+import { cn } from "@/lib/utils";
 
-export default function Settings() {
+// Settings menu configuration
+const menuItems = [
+  {
+    id: "configuration" as const,
+    icon: Settings,
+    label: "Configuration",
+    description: "Theme, language, notifications",
+  },
+  {
+    id: "accounts" as const,
+    icon: Wallet,
+    label: "Accounts",
+    description: "Manage your accounts",
+  },
+  {
+    id: "passcode" as const,
+    icon: Lock,
+    label: "Passcode",
+    description: "Security & authentication",
+  },
+  {
+    id: "backup" as const,
+    icon: Cloud,
+    label: "Backup",
+    description: "Backup & restore data",
+  },
+  {
+    id: "feedback" as const,
+    icon: MessageSquare,
+    label: "Feedback",
+    description: "Rate and review",
+  },
+  {
+    id: "help" as const,
+    icon: HelpCircle,
+    label: "Help",
+    description: "Support & FAQs",
+  },
+];
+
+export default function SettingsScreen() {
   const router = useRouter();
-  const { isDark, themeMode, setThemeMode } = useTheme();
+
+  const handleNavigate = (screen: (typeof menuItems)[number]["id"]) => {
+    router.push(`/settings/${screen}`);
+  };
 
   return (
     <View className="flex-1 bg-background">
-      <View className="px-4 pt-8 pb-4">
-        {/* Appearance Section */}
-        <View className="bg-card rounded-2xl p-4 border border-border">
-          <View className="flex-row items-center gap-3 mb-4">
-            <View className="w-10 h-10 rounded-full bg-primary/10 items-center justify-center">
-              <Icon
-                as={isDark ? Moon : Sun}
-                className="text-primary"
-                size={20}
-              />
-            </View>
-            <View>
-              <Text className="text-card-foreground font-medium text-base">
-                Appearance
-              </Text>
-              <Text className="text-muted-foreground text-sm">
-                Customize your interface theme
-              </Text>
-            </View>
-          </View>
-
-          <View className="flex-row gap-2">
-            {(["light", "dark", "system"] as const).map((mode) => {
-              const isActive = themeMode === mode;
-              const ModeIcon = mode === 'light' ? Sun : mode === 'dark' ? Moon : Monitor;
-              
-              return (
-                <Button
-                  key={mode}
-                  variant={isActive ? "default" : "outline"}
-                  size="sm"
-                  onPress={() => setThemeMode(mode)}
-                  className="flex-1"
-                >
-                  <View className="flex-row items-center gap-2">
-                    <Icon
-                      as={ModeIcon}
-                      size={16}
-                      className={isActive ? "text-primary-foreground" : "text-foreground"}
-                    />
-                    <Text
-                      className={isActive ? "text-primary-foreground" : "text-foreground"}
-                    >
-                      {mode.charAt(0).toUpperCase() + mode.slice(1)}
-                    </Text>
-                  </View>
-                </Button>
-              );
-            })}
-          </View>
+      <ScrollView className="flex-1" contentContainerClassName="px-5 py-6 gap-6">
+        {/* Settings Menu */}
+        <View className="bg-card rounded-2xl border border-border/50 overflow-hidden">
+          {menuItems.map((item, index) => (
+            <SettingsRow
+              key={item.id}
+              icon={item.icon}
+              title={item.label}
+              description={item.description}
+              onPress={() => handleNavigate(item.id)}
+              isLast={index === menuItems.length - 1}
+            />
+          ))}
         </View>
-      </View>
+
+        {/* App Info */}
+        <View className="items-center py-4">
+          <Text className="text-sm text-muted-foreground">Ledger v1.0.0</Text>
+          <Text className="text-xs text-muted-foreground mt-1">
+            Made with ♥ for simple finance tracking
+          </Text>
+        </View>
+      </ScrollView>
     </View>
   );
 }

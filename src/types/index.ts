@@ -1,0 +1,116 @@
+// ==================== Transaction Types ====================
+
+export interface Transaction {
+  id: string;
+  description: string;
+  amount: number;
+  type: 'income' | 'expense';
+  category: string;
+  account: string;
+  date: string; // ISO date string (YYYY-MM-DD)
+}
+
+// ==================== Account Types ====================
+
+export type AccountType = 'cash' | 'bank' | 'credit' | 'wallet';
+
+export interface Account {
+  id: string;
+  name: string;
+  type: AccountType;
+  balance: number;
+  pending?: number;
+  color?: string;
+}
+
+// ==================== Category Types ====================
+
+export interface Category {
+  id: string;
+  name: string;
+  icon: string; // Icon name from lucide-react-native
+  color: string; // Tailwind color class
+}
+
+// ==================== Transfer Types ====================
+
+export interface Transfer {
+  id: string;
+  from: string;
+  to: string;
+  amount: number;
+  date: string;
+  person: string | null;
+}
+
+// ==================== People Types ====================
+
+export interface Person {
+  id: string;
+  name: string;
+  note?: string;
+  balance: number; // positive = they owe you, negative = you owe them
+  transactionCount: number;
+}
+
+export interface PersonTransaction {
+  id: string;
+  personId: string;
+  description: string;
+  amount: number;
+  type: 'credit' | 'debit'; // credit = they gave you, debit = you gave them
+  date: string;
+}
+
+// ==================== Income Source Types ====================
+
+export type IncomeSourceType = 'salary' | 'business' | 'freelance' | 'investment' | 'other';
+
+export interface IncomeSource {
+  id: string;
+  name: string;
+  type: IncomeSourceType;
+  monthlyIncome: number;
+  lastActivity: string;
+}
+
+export interface SourceTransaction {
+  id: string;
+  sourceId: string;
+  description: string;
+  amount: number;
+  type: 'income' | 'expense';
+  date: string;
+}
+
+// ==================== Grouped Transactions ====================
+
+export interface GroupedTransactions {
+  date: string;
+  label: string;
+  transactions: Transaction[];
+}
+
+// ==================== Business Stats ====================
+
+export interface BusinessStats {
+  income: number;
+  expenses: number;
+  netProfit: number;
+}
+
+// ==================== Category Spending ====================
+
+export interface CategorySpending {
+  category: string;
+  amount: number;
+  percent: number;
+}
+
+// ==================== Settings Types ====================
+
+export type SettingsView = 'main' | 'configuration' | 'accounts' | 'passcode' | 'backup' | 'feedback' | 'help';
+
+// ==================== Tab Types ====================
+
+export type TabId = 'personal' | 'people' | 'business' | 'settings';
