@@ -9,25 +9,28 @@ import { PortalHost } from "@rn-primitives/portal";
 import { ErrorBoundary } from "react-error-boundary";
 import React from "react";
 
+import { ThemeProvider, useTheme } from "@/lib/theme";
 import "../../global.css";
 
 cssInterop(Text, { className: "style" });
 cssInterop(ActivityIndicator, { className: "style" });
 
 const RootLayoutContent = React.memo(() => {
+  const { isDark } = useTheme();
+
   return (
     <>
-      <View className="dark flex-1">
+      <View className={isDark ? "dark flex-1" : "flex-1"}>
         <SafeAreaView className="flex-1 bg-background">
           <InitialLayout />
         </SafeAreaView>
       </View>
-      <StatusBar style="light" />
+      <StatusBar style={isDark ? "light" : "dark"} />
     </>
   );
 });
 
-export default function RootLayout() {
+function RootLayoutWithTheme() {
   const [fontsLoaded] = useFonts({
     JetBrainsMono: require("../assets/fonts/JetBrainsMono-Medium.ttf"),
     SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
@@ -38,13 +41,21 @@ export default function RootLayout() {
   }
 
   return (
+    <ErrorBoundary
+      fallback={<Text className="text-red-500">Something went wrong.</Text>}
+    >
+      <RootLayoutContent />
+    </ErrorBoundary>
+  );
+}
+
+export default function RootLayout() {
+  return (
     <SafeAreaProvider>
-      <ErrorBoundary
-        fallback={<Text className="text-red">Something went wrong.</Text>}
-      >
-        <RootLayoutContent />
-      </ErrorBoundary>
-      <PortalHost />
+      <ThemeProvider>
+        <RootLayoutWithTheme />
+        <PortalHost />
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
