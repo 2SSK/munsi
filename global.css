@@ -4,36 +4,102 @@
 
 @layer base {
   :root {
-    /* Source tokens */
-    --color-bg-primary: #1a1b26;
-    --color-fg-primary: #c0caf5;
-    --color-fg-muted: #a9b1d6;
-    --color-fg-comment: #565f89;
+    /* Tokyo Night Light - Calm, minimal, premium */
+    --background: 220 20% 97%;
+    --background-secondary: 220 15% 94%;
+    --foreground: 222 47% 11%;
+    
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    
+    /* Muted cyan/indigo - Tokyo Night accent */
+    --primary: 217 72% 53%;
+    --primary-foreground: 0 0% 100%;
+    
+    --secondary: 220 14% 90%;
+    --secondary-foreground: 222 47% 20%;
+    
+    --muted: 220 14% 92%;
+    --muted-foreground: 220 9% 46%;
+    
+    --accent: 217 72% 53%;
+    --accent-foreground: 0 0% 100%;
+    
+    /* Success - Soft green for income */
+    --success: 158 64% 40%;
+    --success-foreground: 0 0% 100%;
+    
+    /* Expense - Muted red */
+    --expense: 0 65% 55%;
+    --expense-foreground: 0 0% 100%;
+    
+    --destructive: 0 65% 55%;
+    --destructive-foreground: 0 0% 100%;
+    
+    --border: 220 13% 88%;
+    --input: 220 13% 88%;
+    --ring: 217 72% 53%;
+    
+    --radius: 1rem;
+    
+    /* Tab bar */
+    --tab-bar: 0 0% 100%;
+    --tab-inactive: 220 9% 56%;
+    --tab-active: 217 72% 53%;
+    
+    /* Sheet overlay */
+    --overlay: 222 47% 11% / 0.4;
+  }
 
-    --color-accent-red: #f7768e;
-    --color-accent-green: #9ece6a;
-    --color-accent-yellow: #e0af68;
-    --color-accent-blue: #7aa2f7;
-    --color-accent-magenta: #ad8ee6;
-    --color-accent-cyan: #0db9d7;
-
-    --color-surface-1: #32344a;
-    --color-surface-2: #444b6a;
-
-    /* 🔹 Tailwind aliases */
-    --background: var(--color-bg-primary);
-    --foreground: var(--color-fg-primary);
-    --muted: var(--color-fg-muted);
-    --card: var(--color-surface-1);
-    --border: var(--color-surface-2);
-
-    --primary: var(--color-accent-blue);
-    --secondary: var(--color-accent-magenta);
-    --accent: var(--color-accent-cyan);
-
-    --destructive: var(--color-accent-red);
-    --warning: var(--color-accent-yellow);
-    --success: var(--color-accent-green);
-    --info: var(--color-accent-cyan);
+  .dark {
+    /* Tokyo Night Dark - Deep navy, not pure black */
+    --background: 232 27% 12%;
+    --background-secondary: 232 27% 15%;
+    --foreground: 220 20% 95%;
+    
+    --card: 232 27% 16%;
+    --card-foreground: 220 20% 95%;
+    
+    --popover: 232 27% 14%;
+    --popover-foreground: 220 20% 95%;
+    
+    /* Muted cyan - Tokyo Night accent */
+    --primary: 199 89% 68%;
+    --primary-foreground: 232 27% 12%;
+    
+    --secondary: 232 20% 22%;
+    --secondary-foreground: 220 20% 88%;
+    
+    --muted: 232 20% 20%;
+    --muted-foreground: 220 14% 55%;
+    
+    --accent: 199 89% 68%;
+    --accent-foreground: 232 27% 12%;
+    
+    /* Success - Soft green for income */
+    --success: 158 64% 52%;
+    --success-foreground: 232 27% 12%;
+    
+    /* Expense - Muted red */
+    --expense: 0 72% 63%;
+    --expense-foreground: 0 0% 100%;
+    
+    --destructive: 0 72% 63%;
+    --destructive-foreground: 0 0% 100%;
+    
+    --border: 232 20% 22%;
+    --input: 232 20% 24%;
+    --ring: 199 89% 68%;
+    
+    /* Tab bar */
+    --tab-bar: 232 27% 14%;
+    --tab-inactive: 220 14% 50%;
+    --tab-active: 199 89% 68%;
+    
+    /* Sheet overlay */
+    --overlay: 0 0% 0% / 0.6;
   }
 }
