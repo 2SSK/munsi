@@ -1,4 +1,4 @@
-import { View, ScrollView, Text, Pressable } from "react-native";
+import { View, ScrollView, Text, TouchableOpacity } from "react-native";
 import { useState } from "react";
 import { Sun, Moon, Monitor, Globe, Bell, Palette } from "lucide-react-native";
 import {
@@ -33,12 +33,13 @@ export default function ConfigurationScreen() {
               {themeOptions.map(({ id, icon: IconComponent, label }) => {
                 const isActive = themeMode === id;
                 return (
-                  <Pressable
+                  <TouchableOpacity
                     key={id}
                     onPress={() => setThemeMode(id)}
+                    activeOpacity={0.7}
                     className={cn(
-                      "flex-1 items-center gap-2 p-3 rounded-xl transition-colors",
-                      isActive ? "bg-primary" : "bg-secondary active:bg-muted",
+                      "flex-1 items-center gap-2 p-3 rounded-xl",
+                      isActive ? "bg-primary" : "bg-secondary",
                     )}
                   >
                     <Icon
@@ -58,7 +59,7 @@ export default function ConfigurationScreen() {
                     >
                       {label}
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 );
               })}
             </View>

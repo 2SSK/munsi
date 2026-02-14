@@ -1,4 +1,4 @@
-import { View, Text, Pressable } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
@@ -20,10 +20,11 @@ export function SettingsToggle({
   disabled = false,
 }: SettingsToggleProps) {
   return (
-    <Pressable
+    <TouchableOpacity
       onPress={() => !disabled && onValueChange(!value)}
+      activeOpacity={0.7}
       className={cn(
-        "w-full px-4 py-4 flex-row items-center justify-between active:bg-muted/50",
+        "w-full px-4 py-4 flex-row items-center justify-between",
         disabled && "opacity-50",
         className
       )}
@@ -41,6 +42,6 @@ export function SettingsToggle({
         disabled={disabled}
         nativeID={`toggle-${title}`}
       />
-    </Pressable>
+    </TouchableOpacity>
   );
 }

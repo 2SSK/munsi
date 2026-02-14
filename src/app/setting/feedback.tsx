@@ -1,4 +1,4 @@
-import { View, ScrollView, Text, TextInput, Pressable } from "react-native";
+import { View, ScrollView, Text, TextInput, TouchableOpacity } from "react-native";
 import { useState } from "react";
 import { Star, MessageSquare, Bug, Lightbulb, Send } from "lucide-react-native";
 import { SettingsHeader, SettingsSection, SettingsButton } from "@/components/settings";
@@ -35,10 +35,10 @@ export default function FeedbackScreen() {
           </Text>
           <View className="flex-row gap-2">
             {[1, 2, 3, 4, 5].map((star) => (
-              <Pressable
+              <TouchableOpacity
                 key={star}
                 onPress={() => setRating(star)}
-                className="p-1 active:scale-90"
+                activeOpacity={0.7}
               >
                 <Icon
                   as={Star}
@@ -49,7 +49,7 @@ export default function FeedbackScreen() {
                       : "text-muted-foreground"
                   )}
                 />
-              </Pressable>
+              </TouchableOpacity>
             ))}
           </View>
         </View>
@@ -61,14 +61,15 @@ export default function FeedbackScreen() {
               {feedbackTypes.map(({ id, icon: IconComponent, label }) => {
                 const isActive = feedbackType === id;
                 return (
-                  <Pressable
+                  <TouchableOpacity
                     key={id}
                     onPress={() => setFeedbackType(id)}
+                    activeOpacity={0.7}
                     className={cn(
-                      "flex-1 items-center gap-2 p-3 rounded-xl transition-colors",
+                      "flex-1 items-center gap-2 p-3 rounded-xl",
                       isActive
                         ? "bg-primary"
-                        : "bg-secondary active:bg-muted"
+                        : "bg-secondary"
                     )}
                   >
                     <Icon
@@ -84,7 +85,7 @@ export default function FeedbackScreen() {
                     >
                       {label}
                     </Text>
-                  </Pressable>
+                  </TouchableOpacity>
                 );
               })}
             </View>
