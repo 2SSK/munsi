@@ -37,7 +37,9 @@
       [
         "expo-font",
         {
-          "fonts": ["./src/assets/fonts/JetBrainsMono-Medium.ttf"],
+          "fonts": [
+            "./src/assets/fonts/JetBrainsMono-Medium.ttf"
+          ],
           "android": {
             "fonts": [
               {
@@ -67,6 +69,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "3e1a0a0a-de7f-45cd-939b-78e27b49ff6e"
+      }
     }
   }
 }
