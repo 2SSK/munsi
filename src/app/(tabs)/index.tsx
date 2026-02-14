@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, SectionList, Pressable, ScrollView, Platform } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { Icon } from '@/components/ui/icon'; // Import from ui/icon, not lucide-
 import { mockTransactions, groupTransactionsByDate, mockAccounts } from '@/data/mockData';
 
 export default function ExpensesScreen() {
+  const router = useRouter();
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [amount, setAmount] = useState('');
   const [selectedAccount, setSelectedAccount] = useState(mockAccounts[0].id);
@@ -57,7 +58,13 @@ export default function ExpensesScreen() {
   const formatMonth = (date: Date) => 
     date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
 
+  // Check if we're on the current month (can't go forward)
+  const now = new Date();
+  const isCurrentMonth = currentMonth.getFullYear() === now.getFullYear() 
+    && currentMonth.getMonth() === now.getMonth();
+
   const changeMonth = (direction: 'prev' | 'next') => {
+    if (direction === 'next' && isCurrentMonth) return; // Block future months
     setCurrentMonth(prev => {
       const newDate = new Date(prev);
       newDate.setMonth(prev.getMonth() + (direction === 'next' ? 1 : -1));
@@ -94,13 +101,17 @@ export default function ExpensesScreen() {
             
             <Pressable 
               onPress={() => changeMonth('next')}
-              className="p-2 rounded-full active:bg-muted"
+              className={`p-2 rounded-full active:bg-muted ${isCurrentMonth ? 'opacity-30' : ''}`}
+              disabled={isCurrentMonth}
             >
               <Icon as={ChevronRight} size={20} className="text-foreground" />
             </Pressable>
           </View>
           
-          <Pressable className="p-2 rounded-full active:bg-muted">
+          <Pressable 
+            onPress={() => router.push('/stats' as any)}
+            className="p-2 rounded-full active:bg-muted"
+          >
             <Icon as={BarChart3} size={20} className="text-foreground" />
           </Pressable>
         </View>

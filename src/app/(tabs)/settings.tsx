@@ -55,7 +55,7 @@ export default function SettingsScreen() {
   const router = useRouter();
 
   const handleNavigate = (screen: (typeof menuItems)[number]["id"]) => {
-    router.push(`/settings/${screen}`);
+    router.push(`/settings/${screen}` as any);
   };
 
   return (

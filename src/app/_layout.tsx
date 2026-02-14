@@ -2,7 +2,7 @@ import InitialLayout from "@/components/InitialLayout";
 import { Loader } from "@/components/Loader";
 import { useFonts } from "expo-font";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { cssInterop } from "nativewind";
 import { Text, View, ActivityIndicator } from "react-native";
 import { PortalHost } from "@rn-primitives/portal";
@@ -21,9 +21,9 @@ const RootLayoutContent = React.memo(() => {
   return (
     <>
       <View className={isDark ? "dark flex-1" : "flex-1"}>
-        <SafeAreaView className="flex-1 bg-background">
+        <View className="flex-1 bg-background">
           <InitialLayout />
-        </SafeAreaView>
+        </View>
       </View>
       <StatusBar style={isDark ? "light" : "dark"} />
     </>

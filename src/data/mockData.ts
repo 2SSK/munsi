@@ -79,6 +79,7 @@ export function groupTransactionsByDate(transactions: Transaction[]) {
       date,
       label: formatDateLabel(date),
       transactions: items,
+      data: items, // Required by SectionList
     }));
 }
 
@@ -101,3 +102,12 @@ function formatDateLabel(dateStr: string): string {
     day: 'numeric' 
   });
 }
+
+export const categorySpending = [
+  { category: 'Food & Dining', amount: 485.50, percent: 28 },
+  { category: 'Transport', amount: 320.00, percent: 18 },
+  { category: 'Shopping', amount: 280.00, percent: 16 },
+  { category: 'Home', amount: 2100.00, percent: 12 },
+  { category: 'Tech', amount: 165.99, percent: 10 },
+  { category: 'Other', amount: 280.00, percent: 16 },
+];
