@@ -7,9 +7,9 @@ import {
   Cloud,
   MessageSquare,
   HelpCircle,
+  Heart,
 } from "lucide-react-native";
 import { SettingsRow } from "@/components/settings";
-import { cn } from "@/lib/utils";
 
 // Settings menu configuration
 const menuItems = [
@@ -60,7 +60,10 @@ export default function SettingsScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <ScrollView className="flex-1" contentContainerClassName="px-5 py-6 gap-6">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="px-5 py-6 gap-6"
+      >
         {/* Settings Menu */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden">
           {menuItems.map((item, index) => (
@@ -77,10 +80,12 @@ export default function SettingsScreen() {
 
         {/* App Info */}
         <View className="items-center py-4">
-          <Text className="text-sm text-muted-foreground">Ledger v1.0.0</Text>
-          <Text className="text-xs text-muted-foreground mt-1">
-            Made with ♥ for simple finance tracking
-          </Text>
+          <Text className="text-sm text-muted-foreground">Munsi v1.0.0</Text>
+          <View className="flex-row items-center mt-1">
+            <Text className="text-xs text-muted-foreground">Made with </Text>
+            <Heart className="text-destructive mx-1" size={12} fill="currentColor" />
+            <Text className="text-xs text-muted-foreground"> for finance tracking</Text>
+          </View>
         </View>
       </ScrollView>
     </View>

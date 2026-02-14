@@ -17,7 +17,7 @@ const themeOptions = [
 ];
 
 export default function ConfigurationScreen() {
-  const { isDark, themeMode, setThemeMode } = useTheme();
+  const { themeMode, setThemeMode } = useTheme();
   const [pushNotifications, setPushNotifications] = useState(true);
   const [reminders, setReminders] = useState(true);
 
@@ -38,20 +38,22 @@ export default function ConfigurationScreen() {
                     onPress={() => setThemeMode(id)}
                     className={cn(
                       "flex-1 items-center gap-2 p-3 rounded-xl transition-colors",
-                      isActive
-                        ? "bg-primary"
-                        : "bg-secondary active:bg-muted"
+                      isActive ? "bg-primary" : "bg-secondary active:bg-muted",
                     )}
                   >
                     <Icon
                       as={IconComponent}
                       size={20}
-                      className={isActive ? "text-primary-foreground" : "text-foreground"}
+                      className={
+                        isActive ? "text-primary-foreground" : "text-foreground"
+                      }
                     />
                     <Text
                       className={cn(
                         "text-xs font-medium",
-                        isActive ? "text-primary-foreground" : "text-foreground"
+                        isActive
+                          ? "text-primary-foreground"
+                          : "text-foreground",
                       )}
                     >
                       {label}
@@ -60,38 +62,15 @@ export default function ConfigurationScreen() {
                 );
               })}
             </View>
-
-            {/* Color Preview */}
-            <View className="mt-4 pt-4 border-t border-border/50">
-              <Text className="text-sm text-muted-foreground mb-3">
-                Theme Preview
-              </Text>
-              <View className="flex-row gap-2">
-                <View
-                  className="flex-1 h-8 rounded-lg bg-background border border-border"
-                  accessibilityLabel="Background color"
-                />
-                <View
-                  className="flex-1 h-8 rounded-lg bg-card border border-border"
-                  accessibilityLabel="Card color"
-                />
-                <View
-                  className="flex-1 h-8 rounded-lg bg-primary"
-                  accessibilityLabel="Primary color"
-                />
-                <View
-                  className="flex-1 h-8 rounded-lg bg-success"
-                  accessibilityLabel="Success color"
-                />
-              </View>
-            </View>
           </View>
         </SettingsSection>
 
         {/* Language Section */}
         <SettingsSection title="Language" icon={Globe}>
           <View className="px-4 py-3 flex-row items-center justify-between">
-            <Text className="text-sm text-muted-foreground">Current Language</Text>
+            <Text className="text-sm text-muted-foreground">
+              Current Language
+            </Text>
             <Text className="font-medium text-card-foreground">English</Text>
           </View>
         </SettingsSection>

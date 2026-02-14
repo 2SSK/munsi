@@ -6,7 +6,6 @@ import {
   Settings,
   WalletMinimal,
 } from "lucide-react-native";
-import { Platform } from "react-native";
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
@@ -22,15 +21,14 @@ export default function TabsLayout() {
         headerShown: true,
         tabBarShowLabel: true,
         tabBarLabelStyle: {
-          fontFamily: "SpaceMono",
-          fontSize: 12,
+          fontSize: 11,
+          fontWeight: "500",
         },
         headerStyle: {
           backgroundColor: colors["tab-bar"],
           borderBottomWidth: 0,
         },
         headerTitleStyle: {
-          fontFamily: "SpaceMono",
           fontSize: 18,
           fontWeight: "bold",
           color: colors.foreground,
