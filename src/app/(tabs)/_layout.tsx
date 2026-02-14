@@ -1,6 +1,7 @@
 import { Tabs } from "expo-router";
 import { useTheme, colors as themeColors } from "@/lib/theme";
 import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
+import { View, Text } from "react-native";
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
@@ -51,6 +52,7 @@ export default function TabsLayout() {
         name="people"
         options={{
           title: "People",
+          headerShown: false,
           tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
         }}
       />
@@ -59,6 +61,16 @@ export default function TabsLayout() {
         name="business"
         options={{
           title: "Business",
+          headerTitle: () => (
+            <View style={{ marginTop: -4 }}>
+              <Text className="text-2xl font-bold text-foreground">
+                Business
+              </Text>
+              <Text className="text-sm text-muted-foreground">
+                Track your income sources
+              </Text>
+            </View>
+          ),
           tabBarIcon: ({ color, size }) => (
             <Briefcase color={color} size={size} />
           ),
@@ -69,6 +81,13 @@ export default function TabsLayout() {
         name="settings"
         options={{
           title: "Settings",
+          headerTitle: () => (
+            <View style={{ marginTop: -4 }}>
+              <Text className="text-2xl font-bold text-foreground">
+                Settings
+              </Text>
+            </View>
+          ),
           tabBarIcon: ({ color, size }) => (
             <Settings color={color} size={size} />
           ),
