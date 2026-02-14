@@ -1,9 +1,9 @@
 import { View, Text } from "react-native";
 
-export default function HomeScreen() {
+export default function BusinessScreen() {
   return (
     <View className="flex-1 justify-center items-center bg-background">
-      <Text className="text-foreground text-2xl font-heading">Ledger</Text>
+      <Text className="text-foreground text-2xl font-heading">Business</Text>
     </View>
   );
 }

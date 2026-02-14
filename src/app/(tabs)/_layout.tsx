@@ -1,11 +1,6 @@
 import { Tabs } from "expo-router";
 import { useTheme, colors as themeColors } from "@/lib/theme";
-import {
-  BanknoteArrowDown,
-  ReceiptText,
-  Settings,
-  WalletMinimal,
-} from "lucide-react-native";
+import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
@@ -47,29 +42,25 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Expenses",
-          tabBarIcon: ({ color, size }) => (
-            <BanknoteArrowDown color={color} size={size} />
-          ),
+          title: "Personal",
+          tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
         }}
       />
 
       <Tabs.Screen
-        name="receipt"
+        name="people"
         options={{
-          title: "Receipts",
-          tabBarIcon: ({ color, size }) => (
-            <ReceiptText color={color} size={size} />
-          ),
+          title: "People",
+          tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
         }}
       />
 
       <Tabs.Screen
-        name="account"
+        name="business"
         options={{
-          title: "Accounts",
+          title: "Business",
           tabBarIcon: ({ color, size }) => (
-            <WalletMinimal color={color} size={size} />
+            <Briefcase color={color} size={size} />
           ),
         }}
       />
