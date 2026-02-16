@@ -156,8 +156,14 @@ export default function BusinessScreen() {
       <TouchableOpacity
         onPress={() => setShowAddSheet(true)}
         activeOpacity={0.8}
-        className="absolute bottom-6 right-5 w-14 h-14 bg-primary rounded-full shadow-lg items-center justify-center shadow-black/30"
-        style={{ elevation: 5 }}
+        className="absolute bottom-24 right-5 w-14 h-14 bg-primary rounded-full items-center justify-center z-50"
+        style={{
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.3,
+          shadowRadius: 4.65,
+          elevation: 8,
+        }}
       >
         <Icon as={Plus} size={24} className="text-primary-foreground" />
       </TouchableOpacity>

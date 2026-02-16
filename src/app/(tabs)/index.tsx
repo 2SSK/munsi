@@ -167,7 +167,7 @@ export default function ExpensesScreen() {
       {/* FAB */}
       <Pressable
         onPress={() => setShowAddSheet(true)}
-        className="absolute bottom-6 right-5 w-14 h-14 bg-primary rounded-full shadow-lg items-center justify-center active:bg-primary/90"
+        className="absolute bottom-24 right-5 w-14 h-14 bg-primary rounded-full items-center justify-center z-50 active:bg-primary/90"
         style={{
           shadowColor: "#000",
           shadowOffset: { width: 0, height: 4 },
