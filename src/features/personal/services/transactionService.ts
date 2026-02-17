@@ -1,6 +1,30 @@
-import { Transaction, Account } from '@/types';
-import { mockTransactions, mockAccounts, mockCategories } from '@/data/mockData';
+/**
+ * Transaction Service
+ * 
+ * High-level service for transaction-related operations.
+ * This service wraps the Personal API and provides additional business logic.
+ * 
+ * @deprecated Consider using personalApi directly from '@/features/personal/api'
+ * This service is maintained for backward compatibility with existing code.
+ * 
+ * @module features/personal/services
+ * 
+ * @example
+ * ```typescript
+ * // Fetch all transactions
+ * const transactions = await transactionService.fetchTransactions();
+ * 
+ * // Calculate monthly stats
+ * const stats = transactionService.calculateMonthlyStats(transactions, new Date());
+ * ```
+ */
 
+import { Transaction, Account } from '@/types';
+import { personalApi } from '../api';
+
+/**
+ * Category with icon component
+ */
 interface CategoryWithIcon {
   id: string;
   name: string;
@@ -8,30 +32,101 @@ interface CategoryWithIcon {
   color: string;
 }
 
+/**
+ * Transaction Service Class
+ * 
+ * Provides high-level methods for transaction operations.
+ * Wraps the personalApi with additional business logic.
+ */
 class TransactionService {
+  /**
+   * Fetch all transactions
+   * 
+   * @returns Promise resolving to array of transactions
+   * 
+   * @example
+   * ```typescript
+   * const transactions = await transactionService.fetchTransactions();
+   * ```
+   */
   async fetchTransactions(): Promise<Transaction[]> {
-    // Simulate async API call
-    return Promise.resolve(mockTransactions);
+    return personalApi.transactions.list();
   }
 
+  /**
+   * Fetch all accounts
+   * 
+   * @returns Promise resolving to array of accounts
+   * 
+   * @example
+   * ```typescript
+   * const accounts = await transactionService.fetchAccounts();
+   * ```
+   */
   async fetchAccounts(): Promise<Account[]> {
-    // Simulate async API call
-    return Promise.resolve(mockAccounts);
+    return personalApi.accounts.list();
   }
 
+  /**
+   * Fetch all categories
+   * 
+   * @returns Promise resolving to array of categories with icon components
+   * 
+   * @example
+   * ```typescript
+   * const categories = await transactionService.fetchCategories();
+   * ```
+   */
   async fetchCategories(): Promise<CategoryWithIcon[]> {
-    // Simulate async API call
-    return Promise.resolve(mockCategories);
+    return personalApi.categories.list();
   }
 
+  /**
+   * Create a new transaction
+   * 
+   * @param data - Transaction data without ID
+   * @returns Promise resolving to created transaction
+   * 
+   * @example
+   * ```typescript
+   * const transaction = await transactionService.createTransaction({
+   *   type: 'expense',
+   *   amount: 50.00,
+   *   category: 'groceries',
+   *   description: 'Weekly shopping',
+   *   date: '2024-01-15',
+   * });
+   * ```
+   */
   async createTransaction(data: Omit<Transaction, 'id'>): Promise<Transaction> {
-    // TODO: Replace with actual API call
-    return { 
-      ...data, 
-      id: Math.random().toString(36).substr(2, 9) 
-    };
+    return personalApi.transactions.create({
+      type: data.type,
+      amount: data.amount,
+      category: data.category,
+      description: data.description,
+      date: data.date,
+      account: data.account,
+    });
   }
 
+  /**
+   * Calculate monthly statistics
+   * 
+   * Calculates total income, expenses, and balance for a given month.
+   * 
+   * @param transactions - Array of all transactions
+   * @param month - Date object representing the target month
+   * @returns Object containing income, expenses, and balance
+   * 
+   * @example
+   * ```typescript
+   * const stats = transactionService.calculateMonthlyStats(
+   *   transactions,
+   *   new Date('2024-01-15')
+   * );
+   * // { income: 5000, expenses: 3000, balance: 2000 }
+   * ```
+   */
   calculateMonthlyStats(
     transactions: Transaction[],
     month: Date
@@ -56,4 +151,10 @@ class TransactionService {
   }
 }
 
+/**
+ * Transaction Service Instance
+ * 
+ * Singleton instance of the TransactionService.
+ * Use this for all transaction-related operations.
+ */
 export const transactionService = new TransactionService();

@@ -1,9 +1,21 @@
 import { transactionService } from '../transactionService';
 
 describe('TransactionService', () => {
+  // Use fake timers to handle API delays in tests
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.runOnlyPendingTimers();
+    jest.useRealTimers();
+  });
+
   describe('fetchTransactions', () => {
     it('should fetch transactions from mock data', async () => {
-      const transactions = await transactionService.fetchTransactions();
+      const promise = transactionService.fetchTransactions();
+      jest.runAllTimers();
+      const transactions = await promise;
 
       expect(Array.isArray(transactions)).toBe(true);
       expect(transactions.length).toBeGreaterThan(0);
@@ -20,7 +32,9 @@ describe('TransactionService', () => {
     });
 
     it('should return transactions with correct types', async () => {
-      const transactions = await transactionService.fetchTransactions();
+      const promise = transactionService.fetchTransactions();
+      jest.runAllTimers();
+      const transactions = await promise;
 
       transactions.forEach(transaction => {
         expect(typeof transaction.id).toBe('string');
@@ -36,7 +50,9 @@ describe('TransactionService', () => {
 
   describe('fetchAccounts', () => {
     it('should fetch accounts from mock data', async () => {
-      const accounts = await transactionService.fetchAccounts();
+      const promise = transactionService.fetchAccounts();
+      jest.runAllTimers();
+      const accounts = await promise;
 
       expect(Array.isArray(accounts)).toBe(true);
       expect(accounts.length).toBeGreaterThan(0);
@@ -49,7 +65,9 @@ describe('TransactionService', () => {
     });
 
     it('should return accounts with correct types', async () => {
-      const accounts = await transactionService.fetchAccounts();
+      const promise = transactionService.fetchAccounts();
+      jest.runAllTimers();
+      const accounts = await promise;
 
       accounts.forEach(account => {
         expect(typeof account.id).toBe('string');
@@ -62,7 +80,9 @@ describe('TransactionService', () => {
 
   describe('fetchCategories', () => {
     it('should fetch categories from mock data', async () => {
-      const categories = await transactionService.fetchCategories();
+      const promise = transactionService.fetchCategories();
+      jest.runAllTimers();
+      const categories = await promise;
 
       expect(Array.isArray(categories)).toBe(true);
       expect(categories.length).toBeGreaterThan(0);
@@ -86,7 +106,9 @@ describe('TransactionService', () => {
         date: '2026-02-17',
       };
 
-      const created = await transactionService.createTransaction(newTransaction);
+      const promise = transactionService.createTransaction(newTransaction);
+      jest.runAllTimers();
+      const created = await promise;
 
       expect(created).toHaveProperty('id');
       expect(typeof created.id).toBe('string');
@@ -97,7 +119,7 @@ describe('TransactionService', () => {
     });
 
     it('should generate unique IDs', async () => {
-      const transaction1 = await transactionService.createTransaction({
+      const promise1 = transactionService.createTransaction({
         description: 'Transaction 1',
         amount: 100,
         type: 'expense',
@@ -105,8 +127,10 @@ describe('TransactionService', () => {
         account: 'Cash',
         date: '2026-02-17',
       });
+      jest.runAllTimers();
+      const transaction1 = await promise1;
 
-      const transaction2 = await transactionService.createTransaction({
+      const promise2 = transactionService.createTransaction({
         description: 'Transaction 2',
         amount: 200,
         type: 'income',
@@ -114,6 +138,8 @@ describe('TransactionService', () => {
         account: 'Bank',
         date: '2026-02-17',
       });
+      jest.runAllTimers();
+      const transaction2 = await promise2;
 
       expect(transaction1.id).not.toBe(transaction2.id);
     });

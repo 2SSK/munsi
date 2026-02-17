@@ -1,5 +1,21 @@
+/**
+ * Personal Finance Feature Types
+ * 
+ * Type definitions for personal finance features including transactions,
+ * accounts, categories, and related state management.
+ * 
+ * @module features/personal/types
+ */
+
 import { Transaction, Account, Category } from '@/types';
 
+// ==========================================
+// State Types
+// ==========================================
+
+/**
+ * Personal finance feature state
+ */
 export interface PersonalState {
   transactions: Transaction[];
   accounts: Account[];
@@ -10,23 +26,148 @@ export interface PersonalState {
   error: string | null;
 }
 
+// ==========================================
+// Filter Types
+// ==========================================
+
+/**
+ * Transaction filter parameters
+ * 
+ * @example
+ * ```typescript
+ * const filters: TransactionFilters = {
+ *   type: 'expense',
+ *   accountId: '1',
+ *   startDate: '2024-01-01',
+ *   endDate: '2024-01-31',
+ * };
+ * ```
+ */
 export interface TransactionFilters {
+  /** Filter by account ID */
   accountId?: string;
+  /** Filter by category ID */
   categoryId?: string;
+  /** Filter by transaction type */
   type?: 'income' | 'expense';
+  /** Filter by start date (ISO format) */
   startDate?: string;
+  /** Filter by end date (ISO format) */
   endDate?: string;
 }
 
+// ==========================================
+// Computed/Display Types
+// ==========================================
+
+/**
+ * Monthly statistics summary
+ */
 export interface MonthlyStats {
+  /** Total income for the period */
   income: number;
+  /** Total expenses for the period */
   expenses: number;
+  /** Net balance (income - expenses) */
   balance: number;
 }
 
+/**
+ * Transaction group for list rendering
+ * Used for grouping transactions by date in lists
+ */
 export interface TransactionGroup {
+  /** Date key for the group (YYYY-MM-DD) */
   date: string;
+  /** Display label for the group */
   label: string;
+  /** Transactions in this group */
   transactions: Transaction[];
+  /** Alias for transactions (for compatibility) */
   data: Transaction[];
 }
+
+// ==========================================
+// DTO Types (Data Transfer Objects)
+// ==========================================
+
+/**
+ * Input for creating a new transaction
+ * 
+ * @example
+ * ```typescript
+ * const input: CreateTransactionInput = {
+ *   type: 'expense',
+ *   amount: 50.00,
+ *   category: 'groceries',
+ *   description: 'Weekly shopping',
+ *   date: '2024-01-15',
+ *   account: 'cash',
+ * };
+ * ```
+ */
+export interface CreateTransactionInput {
+  /** Transaction type */
+  type: 'income' | 'expense';
+  /** Transaction amount */
+  amount: number;
+  /** Category ID or name */
+  category: string;
+  /** Optional description */
+  description?: string;
+  /** Transaction date (ISO format) */
+  date: string;
+  /** Account ID or name */
+  account?: string;
+}
+
+/**
+ * Input for updating an existing transaction
+ * All fields are optional except the ID would be passed separately
+ */
+export interface UpdateTransactionInput {
+  /** Transaction type */
+  type?: 'income' | 'expense';
+  /** Transaction amount */
+  amount?: number;
+  /** Category ID or name */
+  category?: string;
+  /** Transaction description */
+  description?: string;
+  /** Transaction date (ISO format) */
+  date?: string;
+  /** Account ID or name */
+  account?: string;
+}
+
+/**
+ * Input for creating a new account
+ */
+export interface CreateAccountInput {
+  /** Account name */
+  name: string;
+  /** Account type */
+  type: 'cash' | 'bank' | 'credit' | 'wallet';
+  /** Initial balance */
+  balance?: number;
+  /** Account color */
+  color?: string;
+}
+
+/**
+ * Input for updating an existing account
+ */
+export interface UpdateAccountInput {
+  /** Account name */
+  name?: string;
+  /** Account type */
+  type?: 'cash' | 'bank' | 'credit' | 'wallet';
+  /** Account color */
+  color?: string;
+}
+
+// ==========================================
+// Re-exports for convenience
+// ==========================================
+
+export type { Transaction, Account, Category };
