@@ -2,13 +2,10 @@ import { Loader } from "@/components/Loader";
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
 import { cssInterop } from "nativewind";
 import { Text, View, ActivityIndicator } from "react-native";
-import { PortalHost } from "@rn-primitives/portal";
-import { ErrorBoundary } from "react-error-boundary";
 
-import { ThemeProvider, useTheme } from "@/lib/theme";
+import { Providers, useTheme } from "@/providers";
 import "../../global.css";
 
 cssInterop(Text, { className: "style" });
@@ -40,16 +37,9 @@ export default function RootLayout() {
   }
 
   return (
-    <SafeAreaProvider>
-      <ThemeProvider>
-        <ErrorBoundary
-          fallback={<Text className="text-red-500">Something went wrong.</Text>}
-        >
-          <RootLayoutNav />
-        </ErrorBoundary>
-        <PortalHost />
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <Providers>
+      <RootLayoutNav />
+    </Providers>
   );
 }
 
