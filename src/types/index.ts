@@ -1,3 +1,22 @@
+/**
+ * @deprecated Import types from feature modules or @shared/types instead
+ * This barrel is maintained for backward compatibility during architecture migration.
+ * 
+ * Migration guide:
+ * ```
+ * // Old:
+ * import { Transaction, Account } from '@/types';
+ * 
+ * // New (recommended):
+ * import { Transaction } from '@/features/personal/types';
+ * import { ApiResponse } from '@/shared/types';
+ * ```
+ */
+
+// ==================== Shared Types ====================
+// Import shared types when they are migrated
+// export * from '@/shared/types';
+
 // ==================== Transaction Types ====================
 
 export interface Transaction {

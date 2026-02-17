@@ -1,6 +1,14 @@
-// Settings components barrel export
-export { SettingsHeader } from './SettingsHeader';
-export { SettingsSection } from './SettingsSection';
-export { SettingsRow } from './SettingsRow';
-export { SettingsToggle } from './SettingsToggle';
-export { SettingsButton } from './SettingsButton';
+/**
+ * @deprecated Import from '@/shared/components/settings' instead
+ * This file is kept for backward compatibility during migration.
+ * 
+ * Migration guide:
+ * ```
+ * // Old:
+ * import { SettingsHeader, SettingsRow } from '@/components/settings';
+ * 
+ * // New:
+ * import { SettingsHeader, SettingsRow } from '@/shared/components/settings';
+ * ```
+ */
+export * from '@/shared/components/settings';

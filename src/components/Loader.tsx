@@ -1,9 +1,14 @@
-import { ActivityIndicator, View } from "react-native";
-
-export function Loader() {
-  return (
-    <View className="flex-1 justify-center items-center bg-background">
-      <ActivityIndicator size="large" className="text-primary" />
-    </View>
-  );
-}
+/**
+ * @deprecated Import from '@/shared/components' instead
+ * This file is kept for backward compatibility during migration.
+ * 
+ * Migration guide:
+ * ```
+ * // Old:
+ * import { Loader } from '@/components/Loader';
+ * 
+ * // New:
+ * import { Loader } from '@/shared/components';
+ * ```
+ */
+export { Loader } from '@/shared/components/Loader';
