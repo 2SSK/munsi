@@ -1,16 +1,58 @@
+/**
+ * Personal Finance Feature Module
+ * 
+ * Central export point for all personal finance functionality including
+ * types, hooks, services, API, and utilities.
+ * 
+ * @module features/personal
+ * 
+ * @example
+ * ```typescript
+ * // Import hooks
+ * import { useTransactions, useMonthlyTransactions } from '@/features/personal';
+ * 
+ * // Import API
+ * import { personalApi } from '@/features/personal';
+ * 
+ * // Import utilities
+ * import { formatDate, groupTransactionsByDate } from '@/features/personal';
+ * ```
+ */
+
+// ==========================================
 // Types
+// ==========================================
 export * from './types';
 
+// ==========================================
 // Hooks
+// ==========================================
 export * from './hooks';
 
-// Services
+// ==========================================
+// API Layer
+// ==========================================
+export { personalApi } from './api';
+export type { PersonalApi, TransactionApi, AccountApi, CategoryApi } from './api';
+
+// ==========================================
+// Services (Legacy - prefer using API directly)
+// ==========================================
 export { transactionService } from './services/transactionService';
 
-// Components (to be created in Phase 3)
+// ==========================================
+// Utilities
+// ==========================================
+export * from './utils';
+
+// ==========================================
+// Components (Phase 4)
+// ==========================================
 // export { MonthNavigator } from './components/MonthNavigator';
 // export { StatsGrid } from './components/StatsGrid';
 // export { TransactionList } from './components/TransactionList';
 
-// Screens (to be created in Phase 4)
+// ==========================================
+// Screens (Phase 4)
+// ==========================================
 // export { PersonalScreen } from './screens/PersonalScreen';
