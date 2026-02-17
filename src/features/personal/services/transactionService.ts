@@ -1,4 +1,5 @@
 import { Transaction, Account } from '@/types';
+import { mockTransactions, mockAccounts, mockCategories } from '@/data/mockData';
 
 interface CategoryWithIcon {
   id: string;
@@ -9,18 +10,18 @@ interface CategoryWithIcon {
 
 class TransactionService {
   async fetchTransactions(): Promise<Transaction[]> {
-    const { mockTransactions } = await import('@/data/mockData');
-    return mockTransactions;
+    // Simulate async API call
+    return Promise.resolve(mockTransactions);
   }
 
   async fetchAccounts(): Promise<Account[]> {
-    const { mockAccounts } = await import('@/data/mockData');
-    return mockAccounts;
+    // Simulate async API call
+    return Promise.resolve(mockAccounts);
   }
 
   async fetchCategories(): Promise<CategoryWithIcon[]> {
-    const { mockCategories } = await import('@/data/mockData');
-    return mockCategories;
+    // Simulate async API call
+    return Promise.resolve(mockCategories);
   }
 
   async createTransaction(data: Omit<Transaction, 'id'>): Promise<Transaction> {
