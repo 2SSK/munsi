@@ -12,7 +12,7 @@ import {
   ArrowDownLeft,
   MoreHorizontal,
 } from "lucide-react-native";
-import { formatCurrency } from "@/data/mockData";
+import { formatCurrency } from "@/shared/utils";
 import type { Transaction } from "@/types";
 
 interface TransactionRowProps {
