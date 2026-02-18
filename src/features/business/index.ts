@@ -1,14 +1,67 @@
+/**
+ * Business Feature Module
+ * 
+ * Central export point for all business income tracking functionality including
+ * types, hooks, services, API, and utilities.
+ * 
+ * @module features/business
+ * 
+ * @example
+ * ```typescript
+ * // Import hooks
+ * import { useBusinesses, useBusiness, useBusinessActions } from '@/features/business';
+ * 
+ * // Import API
+ * import { businessApi } from '@/features/business';
+ * 
+ * // Import utilities
+ * import { formatBusinessName, calculateBusinessStats } from '@/features/business';
+ * ```
+ */
+
+// ==========================================
 // Types
+// ==========================================
 export * from './types';
 
+// ==========================================
 // Hooks
-// export * from './hooks';
+// ==========================================
+export * from './hooks';
 
-// Services
-// export { businessService } from './services/businessService';
+// ==========================================
+// State Management (Zustand Store)
+// ==========================================
+export {
+  useBusinessStore,
+  useSelectedBusiness,
+  useSelectedBusinessStats,
+  useBusinessStats,
+  useBusinessTransactions,
+  useActiveBusinesses,
+  useIsLoading,
+  type BusinessState,
+} from './stores';
 
-// Components
-// export { SourceCard } from './components/SourceCard';
+// ==========================================
+// API Layer
+// ==========================================
+export { businessApi } from './api';
+export type { BusinessApi, BusinessEndpoints, TransactionEndpoints } from './api';
 
-// Screens
+// ==========================================
+// Utilities
+// ==========================================
+export * from './utils';
+
+// ==========================================
+// Components (Phase 5)
+// ==========================================
+// export { BusinessCard } from './components/BusinessCard';
+// export { BusinessStats } from './components/BusinessStats';
+// export { TransactionList } from './components/TransactionList';
+
+// ==========================================
+// Screens (Phase 5)
+// ==========================================
 // export { BusinessScreen } from './screens/BusinessScreen';
