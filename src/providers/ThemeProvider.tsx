@@ -79,11 +79,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
   }, [isDark, isLoading]);
 
-  // Show loading state while theme is being loaded
-  if (isLoading) {
-    return null;
-  }
-
   return (
     <ThemeContext.Provider 
       value={{ 

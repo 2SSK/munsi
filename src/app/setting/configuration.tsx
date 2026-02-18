@@ -7,7 +7,7 @@ import {
   SettingsToggle,
 } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/providers";
 import { cn } from "@/lib/utils";
 
 const themeOptions = [
@@ -17,7 +17,7 @@ const themeOptions = [
 ];
 
 export default function ConfigurationScreen() {
-  const { themeMode, setThemeMode } = useTheme();
+  const { theme, setTheme } = useTheme();
   const [pushNotifications, setPushNotifications] = useState(true);
   const [reminders, setReminders] = useState(true);
 
@@ -31,11 +31,11 @@ export default function ConfigurationScreen() {
           <View className="p-4">
             <View className="flex-row gap-2">
               {themeOptions.map(({ id, icon: IconComponent, label }) => {
-                const isActive = themeMode === id;
+                const isActive = theme === id;
                 return (
                   <TouchableOpacity
                     key={id}
-                    onPress={() => setThemeMode(id)}
+                    onPress={() => setTheme(id)}
                     activeOpacity={0.7}
                     className={cn(
                       "flex-1 items-center gap-2 p-3 rounded-xl",

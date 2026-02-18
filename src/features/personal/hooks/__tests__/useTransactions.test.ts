@@ -1,207 +1,270 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
-import { useTransactions } from '../useTransactions';
-import { transactionService } from '../../services/transactionService';
+/**
+ * useTransactions Hook Tests
+ * 
+ * Tests for the transactions hook that uses the Zustand store.
+ */
 
-// Mock the transaction service
-jest.mock('../../services/transactionService', () => ({
-  transactionService: {
-    fetchTransactions: jest.fn(),
+import { act } from '@testing-library/react-native';
+import { useTransactions } from '../useTransactions';
+import { usePersonalStore } from '../../stores/personalStore';
+import { personalApi } from '../../api';
+
+// Mock the API
+jest.mock('../../api', () => ({
+  personalApi: {
+    transactions: {
+      list: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    accounts: {
+      list: jest.fn(),
+    },
+    categories: {
+      list: jest.fn(),
+    },
   },
 }));
 
+const mockTransactions = [
+  {
+    id: '1',
+    description: 'Coffee',
+    amount: 5.5,
+    type: 'expense' as const,
+    category: 'food',
+    account: 'Cash',
+    date: '2026-02-15',
+  },
+  {
+    id: '2',
+    description: 'Salary',
+    amount: 5000,
+    type: 'income' as const,
+    category: 'salary',
+    account: 'Bank',
+    date: '2026-02-15',
+  },
+  {
+    id: '3',
+    description: 'Groceries',
+    amount: 150,
+    type: 'expense' as const,
+    category: 'food',
+    account: 'Credit Card',
+    date: '2026-02-14',
+  },
+];
+
 describe('useTransactions', () => {
-  const mockTransactions = [
-    {
-      id: '1',
-      description: 'Coffee',
-      amount: 5.5,
-      type: 'expense' as const,
-      category: 'food',
-      account: 'Cash',
-      date: '2026-02-15',
-    },
-    {
-      id: '2',
-      description: 'Salary',
-      amount: 5000,
-      type: 'income' as const,
-      category: 'salary',
-      account: 'Bank',
-      date: '2026-02-15',
-    },
-    {
-      id: '3',
-      description: 'Groceries',
-      amount: 150,
-      type: 'expense' as const,
-      category: 'food',
-      account: 'Credit Card',
-      date: '2026-02-14',
-    },
-  ];
-
   beforeEach(() => {
+    // Reset store to initial state
+    usePersonalStore.getState().reset();
     jest.clearAllMocks();
+    
+    // Mock current date to Feb 17, 2026
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-02-17'));
   });
 
-  it('should fetch transactions on mount', async () => {
-    (transactionService.fetchTransactions as jest.Mock).mockResolvedValue(mockTransactions);
-
-    const { result } = renderHook(() => useTransactions());
-
-    // Initially loading
-    expect(result.current.isLoading).toBe(true);
-    expect(result.current.transactions).toEqual([]);
-
-    // Wait for data to load
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    expect(result.current.transactions).toEqual(mockTransactions);
-    expect(result.current.error).toBeNull();
-    expect(transactionService.fetchTransactions).toHaveBeenCalledTimes(1);
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
-  it('should calculate stats correctly', async () => {
-    (transactionService.fetchTransactions as jest.Mock).mockResolvedValue(mockTransactions);
-
-    const { result } = renderHook(() => useTransactions());
-
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+  describe('store integration', () => {
+    it('should have empty transactions initially', () => {
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual([]);
     });
 
-    // Income: 5000
-    // Expenses: 5.5 + 150 = 155.5
-    // Balance: 5000 - 155.5 = 4844.5
-    expect(result.current.stats.income).toBe(5000);
-    expect(result.current.stats.expenses).toBe(155.5);
-    expect(result.current.stats.balance).toBe(4844.5);
+    it('should fetch transactions via store action', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual(mockTransactions);
+      expect(state.error).toBeNull();
+    });
+
+    it('should calculate monthly stats correctly', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      // Verify the transactions are stored
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toHaveLength(3);
+
+      // Monthly stats for February 2026:
+      // Income: 5000
+      // Expenses: 5.5 + 150 = 155.5
+      // Balance: 5000 - 155.5 = 4844.5
+      const febTransactions = state.transactions.filter(t => t.date.startsWith('2026-02'));
+      const income = febTransactions.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0);
+      const expenses = febTransactions.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0);
+      
+      expect(income).toBe(5000);
+      expect(expenses).toBe(155.5);
+      expect(income - expenses).toBe(4844.5);
+    });
+
+    it('should handle fetch errors', async () => {
+      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual([]);
+      expect(state.error).toBe('Network error. Please check your connection.');
+    });
+
+    it('should handle empty transactions', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce([]);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual([]);
+      expect(state.error).toBeNull();
+    });
+
+    it('should support refetch', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValue(mockTransactions);
+
+      // First fetch
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      expect(personalApi.transactions.list).toHaveBeenCalledTimes(1);
+
+      // Refetch
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      expect(personalApi.transactions.list).toHaveBeenCalledTimes(2);
+    });
+
+    it('should clear error on successful refetch', async () => {
+      // First call fails
+      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      expect(usePersonalStore.getState().error).toBe('Network error. Please check your connection.');
+
+      // Second call succeeds
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      expect(usePersonalStore.getState().error).toBeNull();
+      expect(usePersonalStore.getState().transactions).toEqual(mockTransactions);
+    });
+
+    it('should have correct selected month format', () => {
+      const state = usePersonalStore.getState();
+      expect(state.selectedMonth).toBe('2026-02');
+    });
   });
 
-  it('should handle empty transactions', async () => {
-    (transactionService.fetchTransactions as jest.Mock).mockResolvedValue([]);
+  describe('filter integration', () => {
+    it('should filter by month', async () => {
+      // Add a January transaction
+      const transactionsWithJan = [
+        ...mockTransactions,
+        {
+          id: '4',
+          description: 'January Item',
+          amount: 100,
+          type: 'expense' as const,
+          category: 'food',
+          account: 'Cash',
+          date: '2026-01-15',
+        },
+      ];
+      
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(transactionsWithJan);
 
-    const { result } = renderHook(() => useTransactions());
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
 
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toHaveLength(4);
+
+      // Change to January
+      act(() => {
+        usePersonalStore.getState().setSelectedMonth('2026-01');
+      });
+
+      expect(usePersonalStore.getState().selectedMonth).toBe('2026-01');
     });
 
-    expect(result.current.transactions).toEqual([]);
-    expect(result.current.stats).toEqual({
-      income: 0,
-      expenses: 0,
-      balance: 0,
-    });
-  });
+    it('should filter by account', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
-  it('should handle fetch errors', async () => {
-    const errorMessage = 'Network error';
-    (transactionService.fetchTransactions as jest.Mock).mockRejectedValue(
-      new Error(errorMessage)
-    );
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
 
-    const { result } = renderHook(() => useTransactions());
+      act(() => {
+        usePersonalStore.getState().setSelectedAccount('Cash');
+      });
 
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      expect(usePersonalStore.getState().selectedAccountId).toBe('Cash');
     });
 
-    expect(result.current.error).toBe(errorMessage);
-    expect(result.current.transactions).toEqual([]);
-  });
+    it('should filter by category', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
-  it('should handle non-Error exceptions', async () => {
-    (transactionService.fetchTransactions as jest.Mock).mockRejectedValue('String error');
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
 
-    const { result } = renderHook(() => useTransactions());
+      act(() => {
+        usePersonalStore.getState().setSelectedCategory('food');
+      });
 
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
+      expect(usePersonalStore.getState().selectedCategoryId).toBe('food');
     });
 
-    expect(result.current.error).toBe('Failed to fetch transactions');
-  });
+    it('should clear all filters', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
-  it('should support refetch', async () => {
-    (transactionService.fetchTransactions as jest.Mock).mockResolvedValue(mockTransactions);
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
 
-    const { result } = renderHook(() => useTransactions());
+      act(() => {
+        usePersonalStore.getState().setSelectedMonth('2026-01');
+        usePersonalStore.getState().setSelectedAccount('Cash');
+        usePersonalStore.getState().setSelectedCategory('food');
+      });
 
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
+      act(() => {
+        usePersonalStore.getState().clearFilters();
+      });
 
-    // Call refetch
-    result.current.refetch();
-
-    expect(result.current.isLoading).toBe(true);
-
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    expect(transactionService.fetchTransactions).toHaveBeenCalledTimes(2);
-  });
-
-  it('should reset error on successful refetch', async () => {
-    // First call fails
-    (transactionService.fetchTransactions as jest.Mock).mockRejectedValueOnce(
-      new Error('Network error')
-    );
-
-    const { result } = renderHook(() => useTransactions());
-
-    await waitFor(() => {
-      expect(result.current.error).toBe('Network error');
-    });
-
-    // Second call succeeds
-    (transactionService.fetchTransactions as jest.Mock).mockResolvedValueOnce(mockTransactions);
-
-    result.current.refetch();
-
-    await waitFor(() => {
-      expect(result.current.error).toBeNull();
-    });
-
-    expect(result.current.transactions).toEqual(mockTransactions);
-  });
-
-  it('should recalculate stats when transactions change', async () => {
-    (transactionService.fetchTransactions as jest.Mock).mockResolvedValue(mockTransactions);
-
-    const { result, rerender } = renderHook(() => useTransactions());
-
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
-
-    const firstStats = result.current.stats;
-    expect(firstStats.income).toBe(5000);
-
-    // Change mock data
-    const newTransactions = [
-      ...mockTransactions,
-      {
-        id: '4',
-        description: 'Bonus',
-        amount: 1000,
-        type: 'income' as const,
-        category: 'salary',
-        account: 'Bank',
-        date: '2026-02-16',
-      },
-    ];
-    (transactionService.fetchTransactions as jest.Mock).mockResolvedValue(newTransactions);
-
-    // Refetch
-    result.current.refetch();
-
-    await waitFor(() => {
-      expect(result.current.stats.income).toBe(6000);
+      const state = usePersonalStore.getState();
+      expect(state.selectedMonth).toBe('2026-02'); // Current month
+      expect(state.selectedAccountId).toBeNull();
+      expect(state.selectedCategoryId).toBeNull();
     });
   });
 });

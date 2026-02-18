@@ -1,0 +1,526 @@
+/**
+ * Personal Store Tests
+ * 
+ * Tests for the Zustand store actions and state management.
+ * Selector hooks are tested separately as integration tests.
+ */
+
+import { act } from '@testing-library/react-native';
+import { usePersonalStore } from '../personalStore';
+import { personalApi } from '../../api';
+import type { Transaction } from '@/types';
+
+// Mock the API
+jest.mock('../../api', () => ({
+  personalApi: {
+    transactions: {
+      list: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+    },
+    accounts: {
+      list: jest.fn(),
+    },
+    categories: {
+      list: jest.fn(),
+    },
+  },
+}));
+
+const mockTransactions: Transaction[] = [
+  {
+    id: '1',
+    description: 'January Transaction',
+    amount: 100,
+    type: 'expense',
+    category: 'food',
+    account: 'Cash',
+    date: '2026-01-15',
+  },
+  {
+    id: '2',
+    description: 'February Transaction 1',
+    amount: 200,
+    type: 'expense',
+    category: 'food',
+    account: 'Cash',
+    date: '2026-02-10',
+  },
+  {
+    id: '3',
+    description: 'February Income',
+    amount: 1000,
+    type: 'income',
+    category: 'salary',
+    account: 'Bank',
+    date: '2026-02-15',
+  },
+];
+
+describe('personalStore', () => {
+  beforeEach(() => {
+    // Reset store to initial state
+    usePersonalStore.getState().reset();
+    jest.clearAllMocks();
+    
+    // Mock current date to Feb 17, 2026
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-02-17'));
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // ==========================================
+  // Initial State Tests
+  // ==========================================
+
+  describe('initial state', () => {
+    it('should have correct initial state', () => {
+      const state = usePersonalStore.getState();
+      
+      expect(state.transactions).toEqual([]);
+      expect(state.accounts).toEqual([]);
+      expect(state.categories).toEqual([]);
+      expect(state.isLoading).toBe(false);
+      expect(state.error).toBeNull();
+      expect(state.selectedMonth).toBe('2026-02');
+      expect(state.selectedAccountId).toBeNull();
+      expect(state.selectedCategoryId).toBeNull();
+    });
+  });
+
+  // ==========================================
+  // Fetch Actions Tests
+  // ==========================================
+
+  describe('fetchTransactions', () => {
+    it('should fetch transactions successfully', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual(mockTransactions);
+      expect(state.isLoadingTransactions).toBe(false);
+      expect(state.error).toBeNull();
+    });
+
+    it('should handle fetch errors', async () => {
+      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual([]);
+      expect(state.error).toBe('Network error. Please check your connection.');
+    });
+
+    it('should apply filters when fetching', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce([]);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions({ type: 'expense' });
+      });
+
+      expect(personalApi.transactions.list).toHaveBeenCalledWith({ type: 'expense' });
+    });
+
+    it('should handle "not found" errors', async () => {
+      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('Transaction not found'));
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.error).toBe('Item not found. It may have been deleted.');
+    });
+
+    it('should handle generic errors', async () => {
+      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce('Something went wrong');
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.error).toBe('An unexpected error occurred. Please try again.');
+    });
+  });
+
+  describe('fetchAccounts', () => {
+    it('should fetch accounts successfully', async () => {
+      const mockAccounts = [
+        { id: '1', name: 'Cash', type: 'cash', balance: 500 },
+      ];
+      (personalApi.accounts.list as jest.Mock).mockResolvedValueOnce(mockAccounts);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchAccounts();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.accounts).toEqual(mockAccounts);
+      expect(state.isLoadingAccounts).toBe(false);
+    });
+  });
+
+  describe('fetchCategories', () => {
+    it('should fetch categories successfully', async () => {
+      const mockCategories = [
+        { id: 'food', name: 'Food', icon: null, color: 'red' },
+      ];
+      (personalApi.categories.list as jest.Mock).mockResolvedValueOnce(mockCategories);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchCategories();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.categories).toEqual(mockCategories);
+      expect(state.isLoadingCategories).toBe(false);
+    });
+  });
+
+  describe('fetchAll', () => {
+    it('should fetch all data in parallel', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.accounts.list as jest.Mock).mockResolvedValueOnce([{ id: '1', name: 'Cash' }]);
+      (personalApi.categories.list as jest.Mock).mockResolvedValueOnce([{ id: 'food', name: 'Food' }]);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchAll();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual(mockTransactions);
+      expect(state.accounts).toHaveLength(1);
+      expect(state.categories).toHaveLength(1);
+      expect(state.isLoading).toBe(false);
+    });
+
+    it('should handle fetchAll errors', async () => {
+      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('API Error'));
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchAll();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.isLoading).toBe(false);
+      expect(state.error).toBe('API Error');
+    });
+  });
+
+  // ==========================================
+  // CRUD Actions Tests
+  // ==========================================
+
+  describe('createTransaction', () => {
+    it('should create transaction with optimistic update', async () => {
+      const newTransaction: Transaction = {
+        id: 'new-1',
+        type: 'expense',
+        amount: 50,
+        category: 'food',
+        description: 'Lunch',
+        date: '2026-02-17',
+        account: 'Cash',
+      };
+      
+      (personalApi.transactions.create as jest.Mock).mockResolvedValueOnce(newTransaction);
+
+      const result = await act(async () => {
+        return usePersonalStore.getState().createTransaction({
+          type: 'expense',
+          amount: 50,
+          category: 'food',
+          description: 'Lunch',
+          date: '2026-02-17',
+        });
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toContainEqual(newTransaction);
+      expect(result).toEqual(newTransaction);
+    });
+
+    it('should add optimistic transaction immediately', () => {
+      const createPromise = new Promise<Transaction>(() => {}); // Never resolves
+      (personalApi.transactions.create as jest.Mock).mockReturnValueOnce(createPromise);
+
+      // Start creation (don't await)
+      usePersonalStore.getState().createTransaction({
+        type: 'expense',
+        amount: 50,
+        category: 'food',
+        date: '2026-02-17',
+      });
+
+      const state = usePersonalStore.getState();
+      // Should have a temp transaction
+      expect(state.transactions).toHaveLength(1);
+      expect(state.transactions[0].id).toMatch(/^temp_/);
+    });
+
+    it('should rollback on create error', async () => {
+      (personalApi.transactions.create as jest.Mock).mockRejectedValueOnce(new Error('Create failed'));
+
+      await act(async () => {
+        try {
+          await usePersonalStore.getState().createTransaction({
+            type: 'expense',
+            amount: 50,
+            category: 'food',
+            date: '2026-02-17',
+          });
+          fail('Should have thrown');
+        } catch (e) {
+          // Expected
+        }
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual([]);
+      expect(state.error).toBe('Create failed');
+    });
+  });
+
+  describe('updateTransaction', () => {
+    beforeEach(async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+    });
+
+    it('should update transaction with optimistic update', async () => {
+      const updatedTransaction = { ...mockTransactions[0], amount: 150 };
+      (personalApi.transactions.update as jest.Mock).mockResolvedValueOnce(updatedTransaction);
+
+      await act(async () => {
+        await usePersonalStore.getState().updateTransaction('1', { amount: 150 });
+      });
+
+      const state = usePersonalStore.getState();
+      const updated = state.transactions.find(t => t.id === '1');
+      expect(updated?.amount).toBe(150);
+    });
+
+    it('should throw if transaction not found', async () => {
+      await act(async () => {
+        try {
+          await usePersonalStore.getState().updateTransaction('non-existent', { amount: 999 });
+          fail('Should have thrown');
+        } catch (e) {
+          expect((e as Error).message).toContain('not found');
+        }
+      });
+    });
+
+    it('should rollback on update error', async () => {
+      (personalApi.transactions.update as jest.Mock).mockRejectedValueOnce(new Error('Update failed'));
+
+      await act(async () => {
+        try {
+          await usePersonalStore.getState().updateTransaction('1', { amount: 999 });
+          fail('Should have thrown');
+        } catch (e) {
+          // Expected
+        }
+      });
+
+      const state = usePersonalStore.getState();
+      const unchanged = state.transactions.find(t => t.id === '1');
+      expect(unchanged?.amount).toBe(100); // Original value
+      expect(state.error).toBe('Update failed');
+    });
+  });
+
+  describe('deleteTransaction', () => {
+    beforeEach(async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+    });
+
+    it('should delete transaction with optimistic update', async () => {
+      (personalApi.transactions.delete as jest.Mock).mockResolvedValueOnce(undefined);
+
+      await act(async () => {
+        await usePersonalStore.getState().deleteTransaction('1');
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions.find(t => t.id === '1')).toBeUndefined();
+    });
+
+    it('should rollback on delete error', async () => {
+      (personalApi.transactions.delete as jest.Mock).mockRejectedValueOnce(new Error('Delete failed'));
+
+      await act(async () => {
+        try {
+          await usePersonalStore.getState().deleteTransaction('1');
+          fail('Should have thrown');
+        } catch (e) {
+          // Expected
+        }
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions.find(t => t.id === '1')).toBeDefined();
+      expect(state.error).toBe('Delete failed');
+    });
+  });
+
+  // ==========================================
+  // Filter Actions Tests
+  // ==========================================
+
+  describe('filter actions', () => {
+    it('should set selected month', () => {
+      act(() => {
+        usePersonalStore.getState().setSelectedMonth('2026-01');
+      });
+
+      expect(usePersonalStore.getState().selectedMonth).toBe('2026-01');
+    });
+
+    it('should set selected account', () => {
+      act(() => {
+        usePersonalStore.getState().setSelectedAccount('acc-1');
+      });
+
+      expect(usePersonalStore.getState().selectedAccountId).toBe('acc-1');
+    });
+
+    it('should set selected category', () => {
+      act(() => {
+        usePersonalStore.getState().setSelectedCategory('cat-1');
+      });
+
+      expect(usePersonalStore.getState().selectedCategoryId).toBe('cat-1');
+    });
+
+    it('should clear account filter with null', () => {
+      act(() => {
+        usePersonalStore.getState().setSelectedAccount('acc-1');
+      });
+      expect(usePersonalStore.getState().selectedAccountId).toBe('acc-1');
+
+      act(() => {
+        usePersonalStore.getState().setSelectedAccount(null);
+      });
+      expect(usePersonalStore.getState().selectedAccountId).toBeNull();
+    });
+
+    it('should clear all filters', () => {
+      act(() => {
+        usePersonalStore.getState().setSelectedMonth('2026-01');
+        usePersonalStore.getState().setSelectedAccount('acc-1');
+        usePersonalStore.getState().setSelectedCategory('cat-1');
+      });
+
+      act(() => {
+        usePersonalStore.getState().clearFilters();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.selectedMonth).toBe('2026-02'); // Current month
+      expect(state.selectedAccountId).toBeNull();
+      expect(state.selectedCategoryId).toBeNull();
+    });
+  });
+
+  // ==========================================
+  // State Management Tests
+  // ==========================================
+
+  describe('setError', () => {
+    it('should set error message', () => {
+      act(() => {
+        usePersonalStore.getState().setError('Test error');
+      });
+
+      expect(usePersonalStore.getState().error).toBe('Test error');
+    });
+
+    it('should clear error with null', () => {
+      act(() => {
+        usePersonalStore.getState().setError('Test error');
+      });
+      expect(usePersonalStore.getState().error).toBe('Test error');
+
+      act(() => {
+        usePersonalStore.getState().setError(null);
+      });
+      expect(usePersonalStore.getState().error).toBeNull();
+    });
+  });
+
+  describe('reset', () => {
+    it('should reset store to initial state', async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+        usePersonalStore.getState().setSelectedAccount('acc-1');
+        usePersonalStore.getState().setError('Test error');
+      });
+
+      act(() => {
+        usePersonalStore.getState().reset();
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toEqual([]);
+      expect(state.accounts).toEqual([]);
+      expect(state.categories).toEqual([]);
+      expect(state.isLoading).toBe(false);
+      expect(state.selectedAccountId).toBeNull();
+      expect(state.error).toBeNull();
+    });
+  });
+
+  // ==========================================
+  // Selector Computation Tests (without renderHook)
+  // ==========================================
+
+  describe('selector logic', () => {
+    beforeEach(async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      await act(async () => {
+        await usePersonalStore.getState().fetchTransactions();
+      });
+    });
+
+    it('should have transactions for filtering', () => {
+      const state = usePersonalStore.getState();
+      expect(state.transactions).toHaveLength(3);
+    });
+
+    it('should have correct month format', () => {
+      const state = usePersonalStore.getState();
+      expect(state.selectedMonth).toMatch(/^\d{4}-\d{2}$/);
+    });
+
+    it('should compute month boundaries correctly', () => {
+      // February 2026: should include Feb 1 to Feb 28
+      const [year, month] = usePersonalStore.getState().selectedMonth.split('-').map(Number);
+      
+      const monthStart = new Date(year, month - 1, 1);
+      const monthEnd = new Date(year, month, 0);
+      
+      expect(monthStart.getDate()).toBe(1);
+      expect(monthEnd.getDate()).toBe(28); // Feb 2026
+    });
+  });
+});

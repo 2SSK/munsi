@@ -11,26 +11,23 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
-import { Providers } from '../index';
-import * as SafeAreaContext from 'react-native-safe-area-context';
 
-// Mock dependencies
+// Mock dependencies BEFORE importing
 jest.mock('react-native-safe-area-context', () => ({
-  SafeAreaProvider: ({ children }: any) => children,
+  SafeAreaProvider: jest.fn(({ children }) => children),
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 
 jest.mock('@rn-primitives/portal', () => ({
-  PortalHost: () => null,
+  PortalHost: jest.fn(() => null),
 }));
 
 jest.mock('expo-system-ui', () => ({
   setBackgroundColorAsync: jest.fn().mockResolvedValue(undefined),
 }));
 
-// Mock ThemeProvider to isolate Providers testing
 jest.mock('../ThemeProvider', () => ({
-  ThemeProvider: ({ children }: any) => children,
+  ThemeProvider: jest.fn(({ children }) => children),
   useTheme: jest.fn(() => ({
     theme: 'light',
     setTheme: jest.fn(),
@@ -40,6 +37,10 @@ jest.mock('../ThemeProvider', () => ({
   })),
   useToggleTheme: jest.fn(),
 }));
+
+import { Providers } from '../index';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ThemeProvider } from '../ThemeProvider';
 
 describe('Providers', () => {
   beforeEach(() => {
@@ -77,19 +78,7 @@ describe('Providers', () => {
 
   describe('Provider Composition', () => {
     it('should wrap children with SafeAreaProvider', () => {
-      const SafeAreaProviderSpy = jest.spyOn(SafeAreaContext, 'SafeAreaProvider');
-
-      render(
-        <Providers>
-          <Text>Test</Text>
-        </Providers>
-      );
-
-      expect(SafeAreaProviderSpy).toHaveBeenCalled();
-    });
-
-    it('should include ThemeProvider in composition', () => {
-      const { ThemeProvider } = require('../ThemeProvider');
+      const mockSafeAreaProvider = SafeAreaProvider as jest.MockedFunction<typeof SafeAreaProvider>;
       
       render(
         <Providers>
@@ -97,14 +86,23 @@ describe('Providers', () => {
         </Providers>
       );
 
-      // ThemeProvider should have been rendered
-      // (verified by mock being called)
-      expect(ThemeProvider).toBeDefined();
+      expect(mockSafeAreaProvider).toHaveBeenCalled();
+    });
+
+    it('should include ThemeProvider in composition', () => {
+      const mockThemeProvider = ThemeProvider as jest.MockedFunction<typeof ThemeProvider>;
+      
+      render(
+        <Providers>
+          <Text>Test</Text>
+        </Providers>
+      );
+
+      expect(mockThemeProvider).toHaveBeenCalled();
     });
   });
 
   describe('Error Boundary', () => {
-    // Suppress console errors for error boundary tests
     const originalError = console.error;
     beforeAll(() => {
       console.error = jest.fn();
@@ -160,7 +158,6 @@ describe('Providers', () => {
 
   describe('TypeScript Type Safety', () => {
     it('should accept ReactNode as children', () => {
-      // These should all work without TypeScript errors
       render(
         <Providers>
           <Text>String child</Text>
@@ -189,26 +186,18 @@ describe('Providers', () => {
 
   describe('Export Validation', () => {
     it('should re-export ThemeProvider', () => {
-      const { ThemeProvider } = require('../index');
-      expect(ThemeProvider).toBeDefined();
+      const exports = require('../index');
+      expect(exports.ThemeProvider).toBeDefined();
     });
 
     it('should re-export useTheme hook', () => {
-      const { useTheme } = require('../index');
-      expect(useTheme).toBeDefined();
+      const exports = require('../index');
+      expect(exports.useTheme).toBeDefined();
     });
 
     it('should re-export useToggleTheme hook', () => {
-      const { useToggleTheme } = require('../index');
-      expect(useToggleTheme).toBeDefined();
-    });
-
-    it('should re-export ThemeMode type', () => {
-      // Type exports are compile-time only, but we can verify the import doesn't fail
       const exports = require('../index');
-      expect(exports).toHaveProperty('ThemeProvider');
-      expect(exports).toHaveProperty('useTheme');
-      expect(exports).toHaveProperty('useToggleTheme');
+      expect(exports.useToggleTheme).toBeDefined();
     });
   });
 });

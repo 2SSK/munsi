@@ -1,0 +1,530 @@
+/**
+ * Personal Finance Zustand Store
+ * 
+ * Centralized state management for personal finance features.
+ * Implements optimistic updates for CRUD operations with rollback on failure.
+ * 
+ * @module features/personal/stores
+ * 
+ * @example
+ * ```typescript
+ * // In a component
+ * const { transactions, fetchTransactions, createTransaction } = usePersonalStore();
+ * 
+ * // Using selectors for derived data
+ * const monthlyStats = useMonthlyStats();
+ * const filtered = useFilteredTransactions();
+ * ```
+ */
+
+import { create } from 'zustand';
+import { devtools } from 'zustand/middleware';
+import { useShallow } from 'zustand/react/shallow';
+import type { Transaction, Account } from '@/types';
+import type {
+  CreateTransactionInput,
+  UpdateTransactionInput,
+  TransactionFilters,
+  MonthlyStats,
+} from '../types';
+import { personalApi } from '../api';
+import { calculateStats, calculateCategoryBreakdown, filterByDateRange } from '../utils';
+
+// ==========================================
+// Types
+// ==========================================
+
+/**
+ * Category type with icon component (from API)
+ */
+export interface CategoryWithIcon {
+  id: string;
+  name: string;
+  icon: any; // LucideIcon from lucide-react-native
+  color: string;
+}
+
+/**
+ * Personal store state interface
+ */
+export interface PersonalState {
+  // Data
+  transactions: Transaction[];
+  accounts: Account[];
+  categories: CategoryWithIcon[];
+
+  // Loading states
+  isLoading: boolean;
+  isLoadingTransactions: boolean;
+  isLoadingAccounts: boolean;
+  isLoadingCategories: boolean;
+  error: string | null;
+
+  // Filters
+  selectedMonth: string; // YYYY-MM format
+  selectedAccountId: string | null;
+  selectedCategoryId: string | null;
+
+  // Actions - Data Fetching
+  fetchTransactions: (filters?: TransactionFilters) => Promise<void>;
+  fetchAccounts: () => Promise<void>;
+  fetchCategories: () => Promise<void>;
+  fetchAll: () => Promise<void>;
+
+  // Actions - CRUD
+  createTransaction: (data: CreateTransactionInput) => Promise<Transaction>;
+  updateTransaction: (id: string, data: UpdateTransactionInput) => Promise<Transaction>;
+  deleteTransaction: (id: string) => Promise<void>;
+
+  // Actions - Filters
+  setSelectedMonth: (month: string) => void;
+  setSelectedAccount: (accountId: string | null) => void;
+  setSelectedCategory: (categoryId: string | null) => void;
+  clearFilters: () => void;
+
+  // Actions - State Management
+  reset: () => void;
+  setError: (error: string | null) => void;
+}
+
+/**
+ * Initial state for the store
+ */
+const initialState = {
+  transactions: [],
+  accounts: [],
+  categories: [],
+  isLoading: false,
+  isLoadingTransactions: false,
+  isLoadingAccounts: false,
+  isLoadingCategories: false,
+  error: null,
+  selectedMonth: getCurrentMonthString(),
+  selectedAccountId: null,
+  selectedCategoryId: null,
+};
+
+/**
+ * Get current month in YYYY-MM format
+ */
+function getCurrentMonthString(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * Convert error to user-friendly message
+ */
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    // Convert technical errors to user-friendly messages
+    if (error.message.includes('not found')) {
+      return 'Item not found. It may have been deleted.';
+    }
+    if (error.message.includes('network') || error.message.includes('fetch')) {
+      return 'Network error. Please check your connection.';
+    }
+    return error.message;
+  }
+  return 'An unexpected error occurred. Please try again.';
+}
+
+// ==========================================
+// Store Creation
+// ==========================================
+
+export const usePersonalStore = create<PersonalState>()(
+  devtools(
+    (set, get) => ({
+      ...initialState,
+
+      // ==========================================
+      // Data Fetching Actions
+      // ==========================================
+
+      fetchTransactions: async (filters?: TransactionFilters) => {
+        set({ isLoadingTransactions: true, error: null }, false, 'fetchTransactions/start');
+        
+        try {
+          const transactions = await personalApi.transactions.list(filters);
+          set({ transactions, isLoadingTransactions: false }, false, 'fetchTransactions/success');
+        } catch (error) {
+          console.error('[Personal] Fetch transactions failed:', error);
+          const errorMessage = getErrorMessage(error);
+          set({ error: errorMessage, isLoadingTransactions: false }, false, 'fetchTransactions/error');
+        }
+      },
+
+      fetchAccounts: async () => {
+        set({ isLoadingAccounts: true, error: null }, false, 'fetchAccounts/start');
+        
+        try {
+          const accounts = await personalApi.accounts.list();
+          set({ accounts, isLoadingAccounts: false }, false, 'fetchAccounts/success');
+        } catch (error) {
+          console.error('[Personal] Fetch accounts failed:', error);
+          const errorMessage = getErrorMessage(error);
+          set({ error: errorMessage, isLoadingAccounts: false }, false, 'fetchAccounts/error');
+        }
+      },
+
+      fetchCategories: async () => {
+        set({ isLoadingCategories: true, error: null }, false, 'fetchCategories/start');
+        
+        try {
+          const categories = await personalApi.categories.list();
+          set({ categories, isLoadingCategories: false }, false, 'fetchCategories/success');
+        } catch (error) {
+          console.error('[Personal] Fetch categories failed:', error);
+          const errorMessage = getErrorMessage(error);
+          set({ error: errorMessage, isLoadingCategories: false }, false, 'fetchCategories/error');
+        }
+      },
+
+      fetchAll: async () => {
+        set({ isLoading: true, error: null }, false, 'fetchAll/start');
+        
+        try {
+          const [transactions, accounts, categories] = await Promise.all([
+            personalApi.transactions.list(),
+            personalApi.accounts.list(),
+            personalApi.categories.list(),
+          ]);
+          
+          set(
+            { transactions, accounts, categories, isLoading: false },
+            false,
+            'fetchAll/success'
+          );
+        } catch (error) {
+          console.error('[Personal] Fetch all failed:', error);
+          const errorMessage = getErrorMessage(error);
+          set({ error: errorMessage, isLoading: false }, false, 'fetchAll/error');
+        }
+      },
+
+      // ==========================================
+      // CRUD Actions with Optimistic Updates
+      // ==========================================
+
+      createTransaction: async (data: CreateTransactionInput) => {
+        const { transactions } = get();
+        
+        // Optimistic update - create temporary transaction
+        const tempId = `temp_${Date.now()}`;
+        const optimisticTransaction: Transaction = {
+          id: tempId,
+          type: data.type,
+          amount: data.amount,
+          category: data.category,
+          description: data.description || '',
+          date: data.date,
+          account: data.account || 'Cash',
+        };
+        
+        // Add to beginning of array (newest first)
+        set(
+          { transactions: [optimisticTransaction, ...transactions] },
+          false,
+          'createTransaction/optimistic'
+        );
+        
+        try {
+          const newTransaction = await personalApi.transactions.create(data);
+          
+          // Replace temp with real transaction
+          set(
+            (state) => ({
+              transactions: state.transactions.map((t) =>
+                t.id === tempId ? newTransaction : t
+              ),
+            }),
+            false,
+            'createTransaction/success'
+          );
+          
+          return newTransaction;
+        } catch (error) {
+          console.error('[Personal] Create transaction failed:', error);
+          
+          // Rollback - remove optimistic transaction
+          set(
+            (state) => ({
+              transactions: state.transactions.filter((t) => t.id !== tempId),
+              error: getErrorMessage(error),
+            }),
+            false,
+            'createTransaction/rollback'
+          );
+          
+          throw error;
+        }
+      },
+
+      updateTransaction: async (id: string, data: UpdateTransactionInput) => {
+        const { transactions } = get();
+        
+        // Store previous state for rollback
+        const previousTransaction = transactions.find((t) => t.id === id);
+        if (!previousTransaction) {
+          throw new Error(`Transaction ${id} not found`);
+        }
+        
+        // Optimistic update
+        const updatedTransaction: Transaction = {
+          ...previousTransaction,
+          ...data,
+        };
+        
+        set(
+          (state) => ({
+            transactions: state.transactions.map((t) =>
+              t.id === id ? updatedTransaction : t
+            ),
+          }),
+          false,
+          'updateTransaction/optimistic'
+        );
+        
+        try {
+          const result = await personalApi.transactions.update(id, data);
+          
+          // Update with server response
+          set(
+            (state) => ({
+              transactions: state.transactions.map((t) =>
+                t.id === id ? result : t
+              ),
+            }),
+            false,
+            'updateTransaction/success'
+          );
+          
+          return result;
+        } catch (error) {
+          console.error('[Personal] Update transaction failed:', error);
+          
+          // Rollback to previous state
+          set(
+            (state) => ({
+              transactions: state.transactions.map((t) =>
+                t.id === id ? previousTransaction : t
+              ),
+              error: getErrorMessage(error),
+            }),
+            false,
+            'updateTransaction/rollback'
+          );
+          
+          throw error;
+        }
+      },
+
+      deleteTransaction: async (id: string) => {
+        const { transactions } = get();
+        
+        // Store previous state for rollback
+        const previousTransaction = transactions.find((t) => t.id === id);
+        
+        // Optimistic delete - remove immediately
+        set(
+          (state) => ({
+            transactions: state.transactions.filter((t) => t.id !== id),
+          }),
+          false,
+          'deleteTransaction/optimistic'
+        );
+        
+        try {
+          await personalApi.transactions.delete(id);
+          // Success - transaction already removed
+        } catch (error) {
+          console.error('[Personal] Delete transaction failed:', error);
+          
+          // Rollback - restore transaction
+          if (previousTransaction) {
+            set(
+              (state) => ({
+                transactions: [...state.transactions, previousTransaction].sort(
+                  (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+                ),
+                error: getErrorMessage(error),
+              }),
+              false,
+              'deleteTransaction/rollback'
+            );
+          }
+          
+          throw error;
+        }
+      },
+
+      // ==========================================
+      // Filter Actions
+      // ==========================================
+
+      setSelectedMonth: (month: string) => {
+        set({ selectedMonth: month }, false, 'setSelectedMonth');
+      },
+
+      setSelectedAccount: (accountId: string | null) => {
+        set({ selectedAccountId: accountId }, false, 'setSelectedAccount');
+      },
+
+      setSelectedCategory: (categoryId: string | null) => {
+        set({ selectedCategoryId: categoryId }, false, 'setSelectedCategory');
+      },
+
+      clearFilters: () => {
+        set(
+          {
+            selectedMonth: getCurrentMonthString(),
+            selectedAccountId: null,
+            selectedCategoryId: null,
+          },
+          false,
+          'clearFilters'
+        );
+      },
+
+      // ==========================================
+      // State Management Actions
+      // ==========================================
+
+      reset: () => {
+        set(initialState, false, 'reset');
+      },
+
+      setError: (error: string | null) => {
+        set({ error }, false, 'setError');
+      },
+    }),
+    { name: 'PersonalStore' }
+  )
+);
+
+// ==========================================
+// Selector Hooks
+// ==========================================
+
+/**
+ * Get transactions filtered by selected month
+ * 
+ * @returns Transactions for the selected month
+ */
+export function useMonthlyTransactions(): Transaction[] {
+  return usePersonalStore(
+    useShallow((state) => {
+      const { transactions, selectedMonth } = state;
+      const [year, month] = selectedMonth.split('-').map(Number);
+      
+      const monthStart = new Date(year, month - 1, 1);
+      const monthEnd = new Date(year, month, 0);
+      
+      return transactions.filter((t) => {
+        const date = new Date(t.date);
+        return date >= monthStart && date <= monthEnd;
+      });
+    })
+  );
+}
+
+/**
+ * Get monthly statistics for selected month
+ * 
+ * @returns Monthly statistics (income, expenses, balance)
+ */
+export function useMonthlyStats(): MonthlyStats {
+  return usePersonalStore(
+    useShallow((state) => {
+      const { transactions, selectedMonth } = state;
+      const [year, month] = selectedMonth.split('-').map(Number);
+      
+      const monthStart = new Date(year, month - 1, 1);
+      const monthEnd = new Date(year, month, 0);
+      
+      const monthTransactions = transactions.filter((t) => {
+        const date = new Date(t.date);
+        return date >= monthStart && date <= monthEnd;
+      });
+      
+      return calculateStats(monthTransactions);
+    })
+  );
+}
+
+/**
+ * Get category breakdown for selected month
+ * 
+ * @returns Object with category ID to total amount mapping
+ */
+export function useCategoryBreakdown(): Record<string, number> {
+  return usePersonalStore(
+    useShallow((state) => {
+      const { transactions, selectedMonth } = state;
+      const [year, month] = selectedMonth.split('-').map(Number);
+      
+      const monthStart = new Date(year, month - 1, 1);
+      const monthEnd = new Date(year, month, 0);
+      
+      const monthTransactions = transactions.filter((t) => {
+        const date = new Date(t.date);
+        return date >= monthStart && date <= monthEnd;
+      });
+      
+      // Convert Map to plain object for better serialization
+      const breakdown = calculateCategoryBreakdown(monthTransactions);
+      return Object.fromEntries(breakdown);
+    })
+  );
+}
+
+/**
+ * Get transactions with all active filters applied
+ * 
+ * @returns Filtered transactions based on month, account, and category
+ */
+export function useFilteredTransactions(): Transaction[] {
+  return usePersonalStore(
+    useShallow((state) => {
+      let { transactions, selectedMonth, selectedAccountId, selectedCategoryId } = state;
+      
+      // Filter by month
+      if (selectedMonth) {
+        const [year, month] = selectedMonth.split('-').map(Number);
+        const monthStart = new Date(year, month - 1, 1);
+        const monthEnd = new Date(year, month, 0);
+        
+        transactions = transactions.filter((t) => {
+          const date = new Date(t.date);
+          return date >= monthStart && date <= monthEnd;
+        });
+      }
+      
+      // Filter by account
+      if (selectedAccountId) {
+        transactions = transactions.filter((t) => t.account === selectedAccountId);
+      }
+      
+      // Filter by category
+      if (selectedCategoryId) {
+        transactions = transactions.filter((t) => t.category === selectedCategoryId);
+      }
+      
+      return transactions;
+    })
+  );
+}
+
+/**
+ * Get loading state combined
+ */
+export function useIsLoading(): boolean {
+  return usePersonalStore(
+    (state) =>
+      state.isLoading ||
+      state.isLoadingTransactions ||
+      state.isLoadingAccounts ||
+      state.isLoadingCategories
+  );
+}

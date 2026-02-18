@@ -9,7 +9,6 @@
  * @example
  * ```typescript
  * function TransactionList() {
- *   const { transactions } = useTransactions();
  *   const {
  *     currentMonth,
  *     monthTransactions,
@@ -17,7 +16,7 @@
  *     isCurrentMonth,
  *     changeMonth,
  *     goToCurrentMonth,
- *   } = useMonthlyTransactions(transactions);
+ *   } = useMonthlyTransactions();
  * 
  *   return (
  *     <MonthNavigator
@@ -32,10 +31,11 @@
  * ```
  */
 
-import { useState, useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
 import { Transaction } from '@/types';
 import { TransactionGroup } from '../types';
-import { groupTransactionsByDate } from '../utils';
+import { groupTransactionsByDate, getMonthBoundaries } from '../utils';
+import { usePersonalStore, useMonthlyTransactions as useStoreMonthlyTransactions } from '../stores';
 
 /**
  * Return type for useMonthlyTransactions hook
@@ -61,32 +61,21 @@ export interface UseMonthlyTransactionsReturn {
  * Filters transactions by month and provides navigation controls.
  * Groups transactions by date for rendering in lists.
  * 
- * @param transactions - All transactions
  * @returns Monthly transaction state and controls
  */
-export function useMonthlyTransactions(
-  transactions: Transaction[]
-): UseMonthlyTransactionsReturn {
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+export function useMonthlyTransactions(): UseMonthlyTransactionsReturn {
+  // Get state and actions from store
+  const selectedMonth = usePersonalStore((state) => state.selectedMonth);
+  const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
+  
+  // Get monthly transactions from selector
+  const monthTransactions = useStoreMonthlyTransactions();
 
-  // Filter transactions for current month
-  const monthTransactions = useMemo(() => {
-    const monthStart = new Date(
-      currentMonth.getFullYear(), 
-      currentMonth.getMonth(), 
-      1
-    );
-    const monthEnd = new Date(
-      currentMonth.getFullYear(), 
-      currentMonth.getMonth() + 1, 
-      0
-    );
-
-    return transactions.filter(t => {
-      const date = new Date(t.date);
-      return date >= monthStart && date <= monthEnd;
-    });
-  }, [transactions, currentMonth]);
+  // Parse selected month to Date
+  const currentMonth = useMemo(() => {
+    const [year, month] = selectedMonth.split('-').map(Number);
+    return new Date(year, month - 1, 1);
+  }, [selectedMonth]);
 
   // Group transactions by date using utility function
   const groupedTransactions = useMemo<TransactionGroup[]>(() => {
@@ -96,11 +85,12 @@ export function useMonthlyTransactions(
   // Check if viewing current month
   const isCurrentMonth = useMemo(() => {
     const now = new Date();
+    const [year, month] = selectedMonth.split('-').map(Number);
     return (
-      currentMonth.getFullYear() === now.getFullYear() &&
-      currentMonth.getMonth() === now.getMonth()
+      year === now.getFullYear() &&
+      month === now.getMonth() + 1
     );
-  }, [currentMonth]);
+  }, [selectedMonth]);
 
   // Navigate between months
   const changeMonth = useCallback(
@@ -108,19 +98,27 @@ export function useMonthlyTransactions(
       // Prevent navigating to future months
       if (direction === 'next' && isCurrentMonth) return;
 
-      setCurrentMonth(prev => {
-        const newDate = new Date(prev);
-        newDate.setMonth(prev.getMonth() + (direction === 'next' ? 1 : -1));
-        return newDate;
-      });
+      const [year, month] = selectedMonth.split('-').map(Number);
+      const currentDate = new Date(year, month - 1, 1);
+      
+      if (direction === 'next') {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+      } else {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+      }
+      
+      const newMonth = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}`;
+      setSelectedMonth(newMonth);
     },
-    [isCurrentMonth]
+    [selectedMonth, isCurrentMonth, setSelectedMonth]
   );
 
   // Jump to current month
   const goToCurrentMonth = useCallback(() => {
-    setCurrentMonth(new Date());
-  }, []);
+    const now = new Date();
+    const currentMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    setSelectedMonth(currentMonthStr);
+  }, [setSelectedMonth]);
 
   return {
     currentMonth,

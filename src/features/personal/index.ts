@@ -30,6 +30,20 @@ export * from './types';
 export * from './hooks';
 
 // ==========================================
+// State Management (Zustand Store)
+// ==========================================
+export {
+  usePersonalStore,
+  useMonthlyTransactions as useStoreMonthlyTransactions,
+  useMonthlyStats as useStoreMonthlyStats,
+  useCategoryBreakdown as useStoreCategoryBreakdown,
+  useFilteredTransactions as useStoreFilteredTransactions,
+  useIsLoading,
+  type PersonalState,
+  type CategoryWithIcon,
+} from './stores';
+
+// ==========================================
 // API Layer
 // ==========================================
 export { personalApi } from './api';
