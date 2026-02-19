@@ -40,3 +40,14 @@ yarn-error.*
 /ios
 /android
 reference/
+
+# test coverage
+coverage/
+
+# backup files
+*.backup
+*.bak
+
+# example files (development reference)
+*.examples.tsx
+examples.tsx

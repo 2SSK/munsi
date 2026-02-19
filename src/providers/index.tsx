@@ -18,6 +18,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { View, Text } from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
 import { ThemeProvider } from './ThemeProvider';
+import { MockDataProvider } from './MockDataProvider';
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -49,20 +50,42 @@ function ErrorFallback({ error, resetErrorBoundary }: any) {
 /**
  * Main Providers Component
  * Wraps the app with all necessary providers in the correct order
+ * 
+ * Provider order (inside-out):
+ * 1. SafeAreaProvider - Safe area insets
+ * 2. ErrorBoundary - Error handling
+ * 3. MockDataProvider - Mock user context (dev mode)
+ * 4. ThemeProvider - Theme context
+ * 5. PortalHost - Modal/sheet portal
  */
 export function Providers({ children }: ProvidersProps) {
   return (
     <SafeAreaProvider>
       <ErrorBoundary FallbackComponent={ErrorFallback}>
-        <ThemeProvider>
-          {children}
-          <PortalHost />
-        </ThemeProvider>
+        <MockDataProvider>
+          <ThemeProvider>
+            {children}
+            <PortalHost />
+          </ThemeProvider>
+        </MockDataProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );
 }
 
-// Re-export individual providers and hooks for selective use
+// ==========================================
+// Re-exports
+// ==========================================
+
+// Theme Provider
 export { ThemeProvider, useTheme, useToggleTheme } from './ThemeProvider';
 export type { ThemeMode } from './ThemeProvider';
+
+// Mock Data Provider
+export { 
+  MockDataProvider, 
+  useMockUser, 
+  useUserId, 
+  useIsAuthenticated,
+  useIsAuthLoading,
+} from './MockDataProvider';

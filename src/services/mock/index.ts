@@ -1,12 +1,27 @@
 /**
- * Mock Data Service
+ * Mock Services Module
  * 
- * Centralized mock data exports for development and testing.
+ * Central export point for all mock services and data.
+ * Provides in-memory implementations for development and testing.
  * 
- * Usage:
- * import { mockTransactions, mockAccounts, mockCategories } from '@/services/mock';
+ * @module services/mock
  */
 
+// ==========================================
+// Mock Data
+// ==========================================
+
+// Seed data
+export { 
+  seedTransactions,
+  seedAccounts, 
+  accountTypeMeta,
+  seedUsers, 
+  demoUser, 
+  DEMO_CREDENTIALS 
+} from './data';
+
+// Legacy mock data (kept for backward compatibility with category icons)
 export {
   mockAccounts,
   mockTransactions,
@@ -14,9 +29,36 @@ export {
   groupTransactionsByDate,
 } from './mockData';
 
+// Legacy types from mockData (for backward compatibility)
 export type {
   Account,
   Transaction,
   Category,
   TransactionGroup,
 } from './mockData';
+
+// Aliased types for explicit naming
+export type {
+  Account as MockAccount,
+  Transaction as MockTransaction,
+} from './mockData';
+
+// ==========================================
+// Mock Services
+// ==========================================
+
+// Service implementations
+export { 
+  MockTransactionService, 
+  mockTransactionService,
+  MockAccountService, 
+  mockAccountService,
+  MockUserService, 
+  mockUserService,
+} from './services';
+
+// ==========================================
+// Types
+// ==========================================
+
+export type { User, Credentials, AuthResult } from '@/services/types';

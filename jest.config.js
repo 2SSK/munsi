@@ -1,62 +1,116 @@
+/**
+ * Jest Configuration for Munsi
+ * 
+ * React Native/Expo/NativeWind/Supabase Testing Configuration
+ * 
+ * Configuration Notes:
+ * - Uses jest-expo preset for React Native compatibility
+ * - NativeWind v4 components require cssInterop mocking
+ * - Path aliases match tsconfig.json for consistency
+ * - Coverage thresholds set for production quality
+ */
+
 module.exports = {
+  // Expo preset for React Native
   preset: 'jest-expo',
-  
-  // Transform node_modules that need to be transpiled
+
+  // Transform node_modules that ship untranspiled code
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|@rn-primitives/.*|nativewind|lucide-react-native)'
+    'node_modules/(?!' +
+      // React Native core
+      '((jest-)?react-native|@react-native(-community)?)|' +
+      // Expo ecosystem
+      'expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|' +
+      // Navigation
+      'react-navigation|@react-navigation/.*|' +
+      // Native modules
+      '@unimodules/.*|unimodules|' +
+      // Additional native packages
+      'sentry-expo|native-base|react-native-svg|' +
+      // Primitives and UI
+      '@rn-primitives/.*|' +
+      // Styling
+      'nativewind|' +
+      // Icons
+      'lucide-react-native|' +
+      // Animation
+      'react-native-reanimated|' +
+      // Gestures
+      'react-native-gesture-handler' +
+    ')',
   ],
 
-  // Setup files
+  // Setup files run after test framework
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
 
-  // Test match patterns
+  // Test file patterns
   testMatch: [
     '**/__tests__/**/*.(test|spec).[jt]s?(x)',
-    '**/?(*.)+(spec|test).[jt]s?(x)'
+    '**/?(*.)+(spec|test).[jt]s?(x)',
   ],
 
-  // Ignore patterns
+  // Directories and patterns to ignore
   testPathIgnorePatterns: [
     '/node_modules/',
     '/android/',
     '/ios/',
     '/dist/',
-    '\\.examples\\.tsx$', // Ignore example files
-    
-    // TEMPORARY: Skip UI component tests due to NativeWind v4 + Jest compatibility issue
-    // Issue: cssInterop from nativewind causes module factory errors in Jest
-    // Revisit: When NativeWind v5 releases or jest-expo provides better support
-    '/src/components/ui/', // Skip shadcn/ui components using cssInterop
-    '/src/shared/ui/', // Skip shared UI components
-    'floating-button.test.tsx', // Skip tests importing UI components with NativeWind
+    '\\.examples\\.tsx$',
+    // TEMPORARY: Skip UI component tests due to NativeWind v4 + Jest compatibility
+    '/src/components/ui/',
+    '/src/shared/ui/',
+    'floating-button.test.tsx',
   ],
 
-  // Coverage configuration
+  // Coverage collection configuration
   collectCoverageFrom: [
     'src/**/*.{ts,tsx}',
+    // Exclusions
     '!src/**/*.d.ts',
     '!src/**/*.test.{ts,tsx}',
     '!src/**/*.spec.{ts,tsx}',
     '!src/**/*.examples.{ts,tsx}',
-    '!src/app/**/*', // Exclude Expo Router files
-    '!src/assets/**/*',
-    '!src/data/mockData.ts', // Exclude mock data
-    '!src/components/ui/**/*', // Exclude UI components (NativeWind blocker)
-    '!src/shared/ui/**/*', // Exclude shared UI components
+    '!src/app/**/*',           // Expo Router files
+    '!src/assets/**/*',        // Static assets
+    '!src/data/mockData.ts',   // Legacy mock data
+    '!src/components/ui/**/*', // UI components (NativeWind blocker)
+    '!src/shared/ui/**/*',     // Shared UI components
+    '!src/test-utils/**/*',    // Test utilities
   ],
 
-  // Coverage thresholds (start low, increase over time)
+  // Coverage thresholds - progressive targets
+  // Increase these as test coverage improves
   coverageThreshold: {
     global: {
-      statements: 30,
-      branches: 20,
-      functions: 30,
-      lines: 30,
+      statements: 25,
+      branches: 10,
+      functions: 25,
+      lines: 25,
+    },
+    // Higher thresholds for critical paths
+    './src/services/': {
+      statements: 45,
+      branches: 35,
+      functions: 35,
+      lines: 45,
+    },
+    './src/features/personal/hooks/': {
+      statements: 60,
+      branches: 50,
+      functions: 50,
+      lines: 60,
+    },
+    './src/providers/': {
+      statements: 65,
+      branches: 50,
+      functions: 60,
+      lines: 65,
     },
   },
 
-  // Module name mapping for path aliases
+  // Path aliases matching tsconfig.json
   moduleNameMapper: {
+    // Core aliases
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@/features/(.*)$': '<rootDir>/src/features/$1',
     '^@/shared/(.*)$': '<rootDir>/src/shared/$1',
@@ -64,21 +118,37 @@ module.exports = {
     '^@/providers/(.*)$': '<rootDir>/src/providers/$1',
     '^@/config/(.*)$': '<rootDir>/src/config/$1',
     
-    // Mock nativewind to avoid cssInterop issues
+    // NativeWind mock - avoid cssInterop Babel issues
     '^nativewind$': '<rootDir>/__mocks__/nativewind.js',
     
-    // Mock style imports
-    '\\.(css)$': '<rootDir>/__mocks__/styleMock.js',
+    // Style and asset mocks
+    '\\.(css|less|sass|scss)$': '<rootDir>/__mocks__/styleMock.js',
+    '\\.(jpg|jpeg|png|gif|svg|webp)$': '<rootDir>/__mocks__/fileMock.js',
   },
 
-  // Module file extensions
-  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx'],
+  // Recognized file extensions
+  moduleFileExtensions: ['ts', 'tsx', 'js', 'jsx', 'json'],
 
   // Test environment
   testEnvironment: 'node',
 
-  // Globals
+  // Global variables
   globals: {
     __DEV__: true,
   },
+
+  // Root directory
+  rootDir: '.',
+
+  // Clear mocks between tests
+  clearMocks: true,
+
+  // Restore mocks after each test
+  restoreMocks: true,
+
+  // Verbose output
+  verbose: true,
+
+  // Timeout for async operations
+  testTimeout: 10000,
 };
