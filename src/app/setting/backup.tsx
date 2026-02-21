@@ -1,4 +1,5 @@
 import { View, ScrollView, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Cloud, Download, Upload, Database, CheckCircle } from "lucide-react-native";
 import {
   SettingsHeader,
@@ -14,10 +15,11 @@ export default function BackupScreen() {
   const [autoBackup, setAutoBackup] = useState(true);
 
   return (
-    <View className="flex-1 bg-background">
-      <SettingsHeader title="Backup & Restore" />
+    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
+      <View className="flex-1 bg-background">
+        <SettingsHeader title="Backup & Restore" />
 
-      <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
         {/* Last Backup Status */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden p-4">
           <View className="flex-row items-center gap-3">
@@ -81,6 +83,7 @@ export default function BackupScreen() {
           </View>
         </SettingsSection>
       </ScrollView>
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }

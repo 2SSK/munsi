@@ -1,4 +1,5 @@
 import { View, ScrollView, Text, TouchableOpacity } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
 import { Sun, Moon, Monitor, Globe, Bell, Palette } from "lucide-react-native";
 import {
@@ -22,10 +23,11 @@ export default function ConfigurationScreen() {
   const [reminders, setReminders] = useState(true);
 
   return (
-    <View className="flex-1 bg-background">
-      <SettingsHeader title="Configuration" />
+    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
+      <View className="flex-1 bg-background">
+        <SettingsHeader title="Configuration" />
 
-      <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
         {/* Theme Section */}
         <SettingsSection title="Theme" icon={Palette}>
           <View className="p-4">
@@ -90,6 +92,7 @@ export default function ConfigurationScreen() {
           />
         </SettingsSection>
       </ScrollView>
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }

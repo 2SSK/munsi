@@ -1,4 +1,5 @@
 import { View, ScrollView, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
 import { Lock, Fingerprint, Eye } from "lucide-react-native";
 import {
@@ -14,10 +15,11 @@ export default function PasscodeScreen() {
   const [biometricsEnabled, setBiometricsEnabled] = useState(false);
 
   return (
-    <View className="flex-1 bg-background">
-      <SettingsHeader title="Passcode & Security" />
+    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
+      <View className="flex-1 bg-background">
+        <SettingsHeader title="Passcode & Security" />
 
-      <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
         {/* Passcode Toggle */}
         <SettingsSection title="Passcode Lock" icon={Lock}>
           <SettingsToggle
@@ -57,6 +59,7 @@ export default function PasscodeScreen() {
           </View>
         </SettingsSection>
       </ScrollView>
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }

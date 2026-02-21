@@ -58,25 +58,26 @@ export default function StatsScreen() {
   const expensePercent = 100 - incomePercent;
 
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
       <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Header */}
-      <View className="px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card">
-        <Pressable
-          onPress={() => router.back()}
-          className="p-2 -ml-2 rounded-full active:bg-muted"
-        >
-          <Icon as={ArrowLeft} size={22} className="text-foreground" />
-        </Pressable>
-        <Text className="text-xl font-bold text-foreground">Insights</Text>
-        <View className="w-10" />
-      </View>
+      <View className="flex-1 bg-background">
+        {/* Header */}
+        <View className="px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card">
+          <Pressable
+            onPress={() => router.back()}
+            className="p-2 -ml-2 rounded-full active:bg-muted"
+          >
+            <Icon as={ArrowLeft} size={22} className="text-foreground" />
+          </Pressable>
+          <Text className="text-xl font-bold text-foreground">Insights</Text>
+          <View className="w-10" />
+        </View>
 
-      <ScrollView
-        className="flex-1"
-        contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 40 }}
-      >
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 40 }}
+        >
         {/* ── Spending by Category ── */}
         <View className="bg-card rounded-2xl p-5 border border-border/50">
           <Text className="font-semibold text-foreground mb-1">
@@ -267,7 +268,8 @@ export default function StatsScreen() {
             Track trends over time as you log more transactions.
           </Text>
         </View>
-      </ScrollView>
+        </ScrollView>
+      </View>
     </SafeAreaView>
   );
 }

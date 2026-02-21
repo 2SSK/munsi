@@ -1,4 +1,5 @@
 import { View, ScrollView, Text, Pressable } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import {
   HelpCircle,
   FileText,
@@ -32,10 +33,11 @@ const faqs = [
 
 export default function HelpScreen() {
   return (
-    <View className="flex-1 bg-background">
-      <SettingsHeader title="Help & Support" />
+    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
+      <View className="flex-1 bg-background">
+        <SettingsHeader title="Help & Support" />
 
-      <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
         {/* Quick Links */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden">
           <SettingsRow
@@ -85,6 +87,7 @@ export default function HelpScreen() {
           </Text>
         </View>
       </ScrollView>
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }

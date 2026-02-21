@@ -1,4 +1,5 @@
 import { View, ScrollView, Text, TextInput, TouchableOpacity } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { useState } from "react";
 import { Star, MessageSquare, Bug, Lightbulb, Send } from "lucide-react-native";
 import { SettingsHeader, SettingsSection, SettingsButton } from "@/components/settings";
@@ -24,10 +25,11 @@ export default function FeedbackScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background">
-      <SettingsHeader title="Feedback" />
+    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
+      <View className="flex-1 bg-background">
+        <SettingsHeader title="Feedback" />
 
-      <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
         {/* Rating */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden p-4 items-center">
           <Text className="font-medium text-card-foreground mb-3">
@@ -116,6 +118,7 @@ export default function FeedbackScreen() {
           onPress={handleSubmit}
         />
       </ScrollView>
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }

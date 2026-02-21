@@ -1,4 +1,5 @@
 import { View, ScrollView, Text, Pressable } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Plus, Building2, CreditCard, Wallet } from "lucide-react-native";
 import { SettingsHeader, SettingsRow, SettingsButton } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
@@ -46,10 +47,11 @@ export default function AccountsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-background">
-      <SettingsHeader
-        title="Accounts"
-        rightElement={
+    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
+      <View className="flex-1 bg-background">
+        <SettingsHeader
+          title="Accounts"
+          rightElement={
           <Pressable
             onPress={handleAddAccount}
             className="p-2 -mr-2 rounded-full active:bg-muted"
@@ -89,6 +91,7 @@ export default function AccountsScreen() {
           onPress={handleAddAccount}
         />
       </ScrollView>
-    </View>
+      </View>
+    </SafeAreaView>
   );
 }
