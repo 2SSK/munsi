@@ -14,11 +14,36 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useColorScheme as useSystemColorScheme } from 'react-native';
 import { colorScheme as nwColorScheme } from 'nativewind';
+// Direct import to fix: colorScheme.set() in production does NOT update colorSchemeObservable,
+// only systemColorScheme is read by colorScheme.get(). We update it directly.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { systemColorScheme: nwSystemColorScheme } = require('react-native-css-interop/dist/runtime/native/appearance-observables');
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
 import { tokens } from '@/shared/theme';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
+
+/**
+ * Apply a resolved color scheme to NativeWind.
+ *
+ * Problem: `colorScheme.set()` from nativewind calls `Appearance.setColorScheme()`
+ * internally but in production it does NOT update the `colorSchemeObservable` that
+ * `colorScheme.get()` reads from. `colorScheme.get()` falls back to `systemColorScheme`,
+ * which is only updated by the native OS `appearanceChanged` event — an event that
+ * `Appearance.setColorScheme()` does NOT emit programmatically on iOS/Android.
+ *
+ * Fix: Update `systemColorScheme` (the observable that `colorScheme.get()` reads) directly,
+ * which triggers all NativeWind reactive subscribers and activates dark: CSS classes.
+ */
+function applyNativeWindColorScheme(resolved: 'light' | 'dark') {
+  nwColorScheme.set(resolved);
+  // Directly update the internal observable that colorScheme.get() reads from,
+  // since colorScheme.set() only updates it in test environments.
+  if (nwSystemColorScheme && typeof nwSystemColorScheme.set === 'function') {
+    nwSystemColorScheme.set(resolved);
+  }
+}
 
 interface ThemeContextType {
   theme: ThemeMode;
@@ -53,7 +78,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         const resolved = loadedTheme === 'system' 
           ? (systemColorScheme ?? 'light')
           : loadedTheme;
-        nwColorScheme.set(resolved);
+        applyNativeWindColorScheme(resolved);
       }
     } catch (error) {
       console.error('[ThemeProvider] Failed to load theme:', error);
@@ -72,7 +97,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const resolved = newTheme === 'system' 
         ? (systemColorScheme ?? 'light')
         : newTheme;
-      nwColorScheme.set(resolved);
+      applyNativeWindColorScheme(resolved);
     } catch (error) {
       console.error('[ThemeProvider] Failed to save theme:', error);
       // Still update state even if save fails
@@ -80,7 +105,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const resolved = newTheme === 'system' 
         ? (systemColorScheme ?? 'light')
         : newTheme;
-      nwColorScheme.set(resolved);
+      applyNativeWindColorScheme(resolved);
     }
   }, [systemColorScheme]);
 
@@ -95,7 +120,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Sync with system color scheme changes when in 'system' mode
   useEffect(() => {
     if (theme === 'system' && systemColorScheme) {
-      nwColorScheme.set(systemColorScheme);
+      applyNativeWindColorScheme(systemColorScheme);
     }
   }, [theme, systemColorScheme]);
 

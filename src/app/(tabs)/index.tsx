@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, SectionList, Pressable } from 'react-native';
-import { Tabs, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -67,7 +67,6 @@ export default function ExpensesScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
-      <Tabs.Screen options={{ headerShown: false }} />
       
       {/* Header & Stats */}
       <View className="px-5 py-4 bg-background/95 border-b border-border/50 z-10">

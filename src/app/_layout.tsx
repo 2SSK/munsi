@@ -4,6 +4,8 @@ import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { cssInterop } from "nativewind";
 import { Text, View, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { cn } from "@/shared/utils";
 import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from "@react-navigation/native";
 import { tokens } from "@/shared/theme";
 
@@ -12,6 +14,10 @@ import "../../global.css";
 
 cssInterop(Text, { className: "style" });
 cssInterop(ActivityIndicator, { className: "style" });
+// Register SafeAreaView from react-native-safe-area-context with NativeWind's CSS Interop.
+// Without this, NativeWind cannot apply dark mode CSS variable cascade through SafeAreaView,
+// causing screens that use it as root (e.g. Personal, People tabs) to stay in light theme.
+cssInterop(SafeAreaView, { className: "style" });
 
 function RootLayoutNav() {
   const { isDark } = useTheme();
@@ -52,8 +58,10 @@ function RootLayoutNav() {
 
   return (
     <NavThemeProvider value={isDark ? customDarkTheme : customLightTheme}>
-      <View className="flex-1">
-        <View className="flex-1 bg-background dark:bg-background">
+      <View className={cn("flex-1", isDark && "dark")}
+        testID="root-theme-wrapper"
+      >
+        <View className="flex-1 bg-background">
           <Stack screenOptions={{ headerShown: false }} />
         </View>
       </View>
@@ -78,4 +86,3 @@ export default function RootLayout() {
     </Providers>
   );
 }
-

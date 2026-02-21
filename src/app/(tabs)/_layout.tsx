@@ -45,6 +45,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: "Personal",
+          headerShown: false,
           tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
         }}
       />
