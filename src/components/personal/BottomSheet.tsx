@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, TouchableOpacity, Modal, Pressable, ScrollView } from "react-native";
 import { X } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
 
 interface BottomSheetProps {
   isOpen: boolean;
@@ -32,7 +33,7 @@ export function BottomSheet({ isOpen, onClose, title, children }: BottomSheetPro
           <View className="flex-row items-center justify-between px-5 py-3 border-b border-border">
             <Text className="text-lg font-semibold text-foreground">{title}</Text>
             <TouchableOpacity onPress={onClose} className="p-2 -m-2" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
-              <X size={20} color="#6b7280" />
+              <Icon as={X} size={20} className="text-muted-foreground" />
             </TouchableOpacity>
           </View>
         )}

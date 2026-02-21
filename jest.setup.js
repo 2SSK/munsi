@@ -82,6 +82,19 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 
 // ==========================================
+// NativeWind Mock
+// ==========================================
+
+// Mock NativeWind's colorScheme for theme testing
+jest.mock('nativewind', () => ({
+  colorScheme: {
+    set: jest.fn(),
+    get: jest.fn(() => 'light'),
+  },
+  cssInterop: jest.fn((component) => component),
+}));
+
+// ==========================================
 // Expo Mocks
 // ==========================================
 

@@ -14,7 +14,7 @@
 
 import React from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { ErrorBoundary } from 'react-error-boundary';
+import { ErrorBoundary, FallbackProps } from 'react-error-boundary';
 import { View, Text } from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
 import { ThemeProvider } from './ThemeProvider';
@@ -28,14 +28,14 @@ interface ProvidersProps {
  * Error Fallback Component
  * Displayed when an error boundary catches an error
  */
-function ErrorFallback({ error, resetErrorBoundary }: any) {
+function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 20 }}>
       <Text style={{ fontSize: 18, fontWeight: 'bold', marginBottom: 10, color: '#ef4444' }}>
         Something went wrong
       </Text>
       <Text style={{ fontSize: 14, color: '#6b7280', textAlign: 'center', marginBottom: 20 }}>
-        {error?.message || 'An unexpected error occurred'}
+        {error instanceof Error ? error.message : 'An unexpected error occurred'}
       </Text>
       <Text
         style={{ fontSize: 16, color: '#3b82f6', textDecorationLine: 'underline' }}

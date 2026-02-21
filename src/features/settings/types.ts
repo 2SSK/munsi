@@ -1,4 +1,6 @@
-export type ThemeMode = 'light' | 'dark' | 'system';
+import type { ThemeMode } from '@/providers';
+
+export type { ThemeMode };
 
 export type SettingsView = 
   | 'main' 

@@ -1,22 +1,15 @@
 import React, { useState, useMemo } from 'react';
-import { View, Text, SectionList, Pressable, ScrollView, Platform } from 'react-native';
+import { View, Text, SectionList, Pressable } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TransactionRow } from '@/components/TransactionRow';
-import { AddTransactionSheet } from '@/components/AddTransactionSheet';
-import { NumericKeypad } from '@/components/NumericKeypad';
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon'; // Import from ui/icon, not lucide-react-native directly
-import { mockTransactions, groupTransactionsByDate, mockAccounts } from '@/data/mockData';
+import { Icon } from '@/components/ui/icon';
+import { mockTransactions, groupTransactionsByDate } from '@/data/mockData';
 
 export default function ExpensesScreen() {
   const router = useRouter();
-  const [showAddSheet, setShowAddSheet] = useState(false);
-  const [amount, setAmount] = useState('');
-  const [selectedAccount, setSelectedAccount] = useState(mockAccounts[0].id);
-  const [transactionType, setTransactionType] = useState<'expense' | 'income'>('expense');
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
   // Filter transactions for current month
@@ -70,12 +63,6 @@ export default function ExpensesScreen() {
       newDate.setMonth(prev.getMonth() + (direction === 'next' ? 1 : -1));
       return newDate;
     });
-  };
-
-  const handleSaveTransaction = () => {
-    // In a real app, this would add the transaction
-    setShowAddSheet(false);
-    setAmount('');
   };
 
   return (
@@ -164,9 +151,9 @@ export default function ExpensesScreen() {
         }
       />
 
-      {/* FAB */}
+      {/* FAB - Navigate to full create transaction screen */}
       <Pressable
-        onPress={() => setShowAddSheet(true)}
+        onPress={() => router.push('/create-transaction' as any)}
         className="absolute bottom-24 right-5 w-14 h-14 bg-primary rounded-full items-center justify-center z-50 active:bg-primary/90"
         style={{
           shadowColor: "#000",
@@ -178,86 +165,6 @@ export default function ExpensesScreen() {
       >
         <Icon as={Plus} size={24} className="text-primary-foreground" />
       </Pressable>
-
-      {/* Add Transaction Sheet */}
-      <AddTransactionSheet 
-        isOpen={showAddSheet} 
-        onClose={() => setShowAddSheet(false)}
-        title="Add Transaction"
-      >
-        <View className="px-5">
-          {/* Type Toggle */}
-          <View className="flex-row bg-muted rounded-xl p-1 mb-6">
-            <Pressable
-              onPress={() => setTransactionType('expense')}
-              className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
-                transactionType === 'expense' 
-                  ? 'bg-expense' 
-                  : 'bg-transparent'
-              }`}
-            >
-              <Text className={`font-medium ${
-                transactionType === 'expense' 
-                  ? 'text-white' 
-                  : 'text-muted-foreground'
-              }`}>Expense</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => setTransactionType('income')}
-              className={`flex-1 py-2.5 rounded-lg items-center justify-center ${
-                transactionType === 'income' 
-                  ? 'bg-success' 
-                  : 'bg-transparent'
-              }`}
-            >
-              <Text className={`font-medium ${
-                transactionType === 'income' 
-                  ? 'text-white' 
-                  : 'text-muted-foreground'
-              }`}>Income</Text>
-            </Pressable>
-          </View>
-
-          {/* Amount Display */}
-          <View className="items-center mb-6">
-            <Text className={`text-4xl font-bold tabular-nums ${
-              transactionType === 'expense' ? 'text-expense' : 'text-success'
-            }`}>
-              {transactionType === 'expense' ? '-' : '+'}${amount || '0.00'}
-            </Text>
-          </View>
-
-          {/* Account Selector (simplified) */}
-          <View className="mb-4">
-            <Text className="text-sm text-muted-foreground mb-2">Account</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {mockAccounts.map(account => (
-                <Pressable
-                  key={account.id}
-                  onPress={() => setSelectedAccount(account.id)}
-                  className={`px-4 py-2 rounded-xl border ${
-                    selectedAccount === account.id 
-                      ? 'bg-primary/10 border-primary' 
-                      : 'bg-secondary border-transparent'
-                  }`}
-                >
-                  <Text className={selectedAccount === account.id ? 'text-primary font-medium' : 'text-foreground'}>
-                    {account.name}
-                  </Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-          
-          <NumericKeypad value={amount} onChange={setAmount} />
-          
-          <View className="mt-4">
-            <Button size="lg" onPress={handleSaveTransaction}>
-              <Text className="text-primary-foreground font-medium">Save Transaction</Text>
-            </Button>
-          </View>
-        </View>
-      </AddTransactionSheet>
     </SafeAreaView>
   );
 }

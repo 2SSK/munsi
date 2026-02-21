@@ -4,14 +4,19 @@
  * Provides theme management with AsyncStorage persistence
  * Supports 'light', 'dark', and 'system' theme modes
  * 
- * This wraps the existing ThemeContext for consistency
- * and provides a unified provider interface.
+ * Uses NativeWind's colorScheme.set() for proper dark mode handling
+ * to avoid CSS Interop race conditions with Expo Router.
+ * 
+ * @see https://www.nativewind.dev/docs/core-concepts/dark-mode
+ * @see https://github.com/nativewind/nativewind/issues/1432
  */
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { useColorScheme as useSystemColorScheme } from 'react-native';
+import { colorScheme as nwColorScheme } from 'nativewind';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
+import { tokens } from '@/shared/theme';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -41,7 +46,14 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try {
       const savedTheme = await AsyncStorage.getItem(THEME_STORAGE_KEY);
       if (savedTheme && ['light', 'dark', 'system'].includes(savedTheme)) {
-        setThemeState(savedTheme as ThemeMode);
+        const loadedTheme = savedTheme as ThemeMode;
+        setThemeState(loadedTheme);
+        
+        // Apply theme to NativeWind's colorScheme on load
+        const resolved = loadedTheme === 'system' 
+          ? (systemColorScheme ?? 'light')
+          : loadedTheme;
+        nwColorScheme.set(resolved);
       }
     } catch (error) {
       console.error('[ThemeProvider] Failed to load theme:', error);
@@ -54,12 +66,23 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try {
       await AsyncStorage.setItem(THEME_STORAGE_KEY, newTheme);
       setThemeState(newTheme);
+      
+      // Resolve and apply to NativeWind's colorScheme
+      // This is the correct way to handle dark mode in NativeWind v4 + Expo Router
+      const resolved = newTheme === 'system' 
+        ? (systemColorScheme ?? 'light')
+        : newTheme;
+      nwColorScheme.set(resolved);
     } catch (error) {
       console.error('[ThemeProvider] Failed to save theme:', error);
       // Still update state even if save fails
       setThemeState(newTheme);
+      const resolved = newTheme === 'system' 
+        ? (systemColorScheme ?? 'light')
+        : newTheme;
+      nwColorScheme.set(resolved);
     }
-  }, []);
+  }, [systemColorScheme]);
 
   // Resolve actual theme based on mode
   const resolvedTheme: 'light' | 'dark' = 
@@ -69,10 +92,17 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const isDark = resolvedTheme === 'dark';
 
+  // Sync with system color scheme changes when in 'system' mode
+  useEffect(() => {
+    if (theme === 'system' && systemColorScheme) {
+      nwColorScheme.set(systemColorScheme);
+    }
+  }, [theme, systemColorScheme]);
+
   // Update system UI colors when theme changes
   useEffect(() => {
     if (!isLoading) {
-      const backgroundColor = isDark ? '#161927' : '#f6f7f9';
+      const backgroundColor = isDark ? tokens.dark.background : tokens.light.background;
       SystemUI.setBackgroundColorAsync(backgroundColor).catch(err => {
         console.warn('[ThemeProvider] Failed to set system background:', err);
       });

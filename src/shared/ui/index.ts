@@ -29,5 +29,4 @@ export * from './tabs';
 export * from './text';
 
 // FAB Components
-export * from './fab';
 export * from './floating-button';

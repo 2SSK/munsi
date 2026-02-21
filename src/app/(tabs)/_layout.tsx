@@ -1,5 +1,6 @@
 import { Tabs } from "expo-router";
-import { useTheme, colors as themeColors } from "@/lib/theme";
+import { useTheme } from "@/providers";
+import { colors as themeColors } from "@/shared/theme";
 import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
 import { View, Text } from "react-native";
 

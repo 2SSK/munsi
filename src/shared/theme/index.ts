@@ -8,41 +8,49 @@
  * import { tokens, colors, getColors } from '@/shared/theme';
  */
 
+const lightTokens = {
+  background: "#f6f7f9",
+  "background-secondary": "#edeff2",
+  foreground: "#0f1729",
+  card: "#ffffff",
+  "card-foreground": "#0f1729",
+  popover: "#ffffff",
+  "popover-foreground": "#0f1729",
+  primary: "#3173dd",
+  "primary-foreground": "#ffffff",
+  secondary: "#e2e4e9",
+  "secondary-foreground": "#1b294b",
+  muted: "#e8eaed",
+  "muted-foreground": "#6b7280",
+  accent: "#3173dd",
+  "accent-foreground": "#ffffff",
+  success: "#25a777",
+  "success-foreground": "#ffffff",
+  expense: "#d74242",
+  "expense-foreground": "#ffffff",
+  destructive: "#d74242",
+  "destructive-foreground": "#ffffff",
+  border: "#dcdfe4",
+  input: "#dcdfe4",
+  ring: "#3173dd",
+  "tab-bar": "#ffffff",
+  "tab-inactive": "#858b99",
+  "tab-active": "#3173dd",
+  overlay: "rgba(30, 41, 59, 0.4)",
+} as const;
+
+/**
+ * Type definitions for theme tokens
+ */
+export type ThemeTokens = Record<keyof typeof lightTokens, string>;
+export type ColorScheme = ThemeTokens;
+
 /**
  * Tokyo Night Light/Dark Color Theme
  * Design tokens aligned with shadcn/ui conventions
  */
-export const tokens = {
-  light: {
-    background: "#f6f7f9",
-    "background-secondary": "#edeff2",
-    foreground: "#0f1729",
-    card: "#ffffff",
-    "card-foreground": "#0f1729",
-    popover: "#ffffff",
-    "popover-foreground": "#0f1729",
-    primary: "#3173dd",
-    "primary-foreground": "#ffffff",
-    secondary: "#e2e4e9",
-    "secondary-foreground": "#1b294b",
-    muted: "#e8eaed",
-    "muted-foreground": "#6b7280",
-    accent: "#3173dd",
-    "accent-foreground": "#ffffff",
-    success: "#25a777",
-    "success-foreground": "#ffffff",
-    expense: "#d74242",
-    "expense-foreground": "#ffffff",
-    destructive: "#d74242",
-    "destructive-foreground": "#ffffff",
-    border: "#dcdfe4",
-    input: "#dcdfe4",
-    ring: "#3173dd",
-    "tab-bar": "#ffffff",
-    "tab-inactive": "#858b99",
-    "tab-active": "#3173dd",
-    overlay: "rgba(30, 41, 59, 0.4)",
-  },
+export const tokens: Record<'light' | 'dark', ColorScheme> = {
+  light: lightTokens,
   dark: {
     background: "#161927",
     "background-secondary": "#1c1f31",
@@ -73,16 +81,10 @@ export const tokens = {
     "tab-active": "#65c8f6",
     overlay: "rgba(0, 0, 0, 0.6)",
   },
-} as const;
+};
 
 // Alias for backward compatibility
 export const colors = tokens;
-
-/**
- * Type definitions for theme tokens
- */
-export type ThemeTokens = typeof tokens.light;
-export type ColorScheme = ThemeTokens;
 
 /**
  * Utility function to get colors based on theme mode
@@ -95,4 +97,4 @@ export type ColorScheme = ThemeTokens;
  * const backgroundColor = themeColors.background;
  */
 export const getColors = (isDark: boolean): ColorScheme => 
-  isDark ? (tokens.dark as unknown as ColorScheme) : tokens.light;
+  isDark ? tokens.dark : tokens.light;

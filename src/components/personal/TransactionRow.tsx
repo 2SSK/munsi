@@ -14,13 +14,14 @@ import {
 } from "lucide-react-native";
 import { formatCurrency } from "@/shared/utils";
 import type { Transaction } from "@/types";
+import { Icon } from "@/components/ui/icon";
 
 interface TransactionRowProps {
   transaction: Transaction;
   onPress?: () => void;
 }
 
-const categoryIcons: Record<string, React.ComponentType<any>> = {
+const categoryIcons: Record<string, any> = {
   food: Utensils,
   shopping: ShoppingBag,
   transport: Car,
@@ -63,7 +64,7 @@ const categoryTextColors: Record<string, string> = {
 };
 
 export function TransactionRow({ transaction, onPress }: TransactionRowProps) {
-  const Icon = categoryIcons[transaction.category] || MoreHorizontal;
+  const CategoryIcon = categoryIcons[transaction.category] || MoreHorizontal;
   const bgColor = categoryBgColors[transaction.category] || categoryBgColors.other;
   const textColor = categoryTextColors[transaction.category] || categoryTextColors.other;
 
@@ -77,7 +78,7 @@ export function TransactionRow({ transaction, onPress }: TransactionRowProps) {
     >
       {/* Category Icon */}
       <View className={`w-11 h-11 rounded-xl items-center justify-center ${bgColor}`}>
-        <Icon size={20} className={textColor} />
+        <Icon as={CategoryIcon} size={20} className={textColor} />
       </View>
 
       {/* Details */}

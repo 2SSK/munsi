@@ -171,3 +171,17 @@ export interface UpdateAccountInput {
 // ==========================================
 
 export type { Transaction, Account, Category };
+
+// ==========================================
+// Transaction Form Types
+// ==========================================
+
+export type {
+  TransactionFormType,
+  TransactionFormState,
+  TransactionFormErrors,
+  TransactionFormAction,
+  CreateTransferInput,
+} from './types/transactionForm';
+
+export { createInitialFormState } from './types/transactionForm';
