@@ -1,0 +1,287 @@
+{
+  "accounts": [
+    {
+      "id": "acc-001",
+      "name": "HDFC Savings",
+      "type": "bank",
+      "balance": 156420.5,
+      "pending": 22000,
+      "color": "#004B8D"
+    },
+    {
+      "id": "acc-002",
+      "name": "ICICI Credit",
+      "type": "credit",
+      "balance": -24875,
+      "pending": -5000,
+      "color": "#F58220"
+    },
+    {
+      "id": "acc-003",
+      "name": "Cash",
+      "type": "cash",
+      "balance": 8500,
+      "color": "#10B981"
+    },
+    {
+      "id": "acc-004",
+      "name": "Paytm Wallet",
+      "type": "wallet",
+      "balance": 2450.75,
+      "color": "#00BAF2"
+    },
+    {
+      "id": "acc-005",
+      "name": "GPay Wallet",
+      "type": "wallet",
+      "balance": 1230,
+      "color": "#4285F4"
+    },
+    {
+      "id": "acc-006",
+      "name": "SBI Fixed Deposit",
+      "type": "bank",
+      "balance": 500000,
+      "color": "#1E3A8A"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "txn-001",
+      "description": "Salary - February",
+      "amount": 75000,
+      "type": "income",
+      "category": "salary",
+      "account": "HDFC Savings",
+      "date": "2026-02-01"
+    },
+    {
+      "id": "txn-002",
+      "description": "Apartment Rent",
+      "amount": 22000,
+      "type": "expense",
+      "category": "home",
+      "account": "HDFC Savings",
+      "date": "2026-02-01"
+    },
+    {
+      "id": "txn-003",
+      "description": "BigBasket Grocery",
+      "amount": 3847,
+      "type": "expense",
+      "category": "food",
+      "account": "ICICI Credit",
+      "date": "2026-02-03"
+    },
+    {
+      "id": "txn-004",
+      "description": "Swiggy Food Order",
+      "amount": 542,
+      "type": "expense",
+      "category": "food",
+      "account": "Paytm Wallet",
+      "date": "2026-02-04"
+    },
+    {
+      "id": "txn-005",
+      "description": "Uber Ride to Office",
+      "amount": 285,
+      "type": "expense",
+      "category": "transport",
+      "account": "Paytm Wallet",
+      "date": "2026-02-05"
+    },
+    {
+      "id": "txn-006",
+      "description": "Amazon Prime Subscription",
+      "amount": 1499,
+      "type": "expense",
+      "category": "tech",
+      "account": "ICICI Credit",
+      "date": "2026-02-06"
+    },
+    {
+      "id": "txn-007",
+      "description": "Electricity Bill - BESCOM",
+      "amount": 2150,
+      "type": "expense",
+      "category": "home",
+      "account": "HDFC Savings",
+      "date": "2026-02-07"
+    },
+    {
+      "id": "txn-008",
+      "description": "Freelance Payment - Client XYZ",
+      "amount": 25000,
+      "type": "income",
+      "category": "freelance",
+      "account": "HDFC Savings",
+      "date": "2026-02-10"
+    },
+    {
+      "id": "txn-009",
+      "description": "Medplus Medicines",
+      "amount": 1250,
+      "type": "expense",
+      "category": "health",
+      "account": "Cash",
+      "date": "2026-02-12"
+    },
+    {
+      "id": "txn-010",
+      "description": "Zomato Order",
+      "amount": 680,
+      "type": "expense",
+      "category": "food",
+      "account": "GPay Wallet",
+      "date": "2026-02-14"
+    },
+    {
+      "id": "txn-011",
+      "description": "Indigo Flight Booking",
+      "amount": 6500,
+      "type": "expense",
+      "category": "travel",
+      "account": "ICICI Credit",
+      "date": "2026-02-15"
+    },
+    {
+      "id": "txn-012",
+      "description": "Petrol - Shell",
+      "amount": 1500,
+      "type": "expense",
+      "category": "transport",
+      "account": "Cash",
+      "date": "2026-02-16"
+    },
+    {
+      "id": "txn-013",
+      "description": "Cafe Coffee Day",
+      "amount": 250,
+      "type": "expense",
+      "category": "coffee",
+      "account": "GPay Wallet",
+      "date": "2026-02-17"
+    },
+    {
+      "id": "txn-014",
+      "description": "Cult.fit Gym Membership",
+      "amount": 12999,
+      "type": "expense",
+      "category": "health",
+      "account": "HDFC Savings",
+      "date": "2026-02-18"
+    },
+    {
+      "id": "txn-015",
+      "description": "Myntra Shopping",
+      "amount": 3249,
+      "type": "expense",
+      "category": "shopping",
+      "account": "ICICI Credit",
+      "date": "2026-02-19"
+    },
+    {
+      "id": "txn-016",
+      "description": "Salary - January",
+      "amount": 75000,
+      "type": "income",
+      "category": "salary",
+      "account": "HDFC Savings",
+      "date": "2026-01-01"
+    },
+    {
+      "id": "txn-017",
+      "description": "Apartment Rent",
+      "amount": 22000,
+      "type": "expense",
+      "category": "home",
+      "account": "HDFC Savings",
+      "date": "2026-01-01"
+    },
+    {
+      "id": "txn-018",
+      "description": "Dividend - Mutual Funds",
+      "amount": 3500,
+      "type": "income",
+      "category": "investment",
+      "account": "HDFC Savings",
+      "date": "2026-01-15"
+    },
+    {
+      "id": "txn-019",
+      "description": "Mobile Recharge - Jio",
+      "amount": 239,
+      "type": "expense",
+      "category": "tech",
+      "account": "Paytm Wallet",
+      "date": "2026-01-20"
+    },
+    {
+      "id": "txn-020",
+      "description": "Dinner at Restaurant",
+      "amount": 2800,
+      "type": "expense",
+      "category": "food",
+      "account": "ICICI Credit",
+      "date": "2026-01-25"
+    }
+  ],
+  "categories": [
+    { "id": "food", "name": "Food & Dining", "icon": "Utensils", "color": "orange" },
+    { "id": "shopping", "name": "Shopping", "icon": "ShoppingBag", "color": "pink" },
+    { "id": "transport", "name": "Transport", "icon": "Car", "color": "blue" },
+    { "id": "coffee", "name": "Coffee", "icon": "Coffee", "color": "amber" },
+    { "id": "home", "name": "Home", "icon": "Home", "color": "emerald" },
+    { "id": "tech", "name": "Tech", "icon": "Smartphone", "color": "violet" },
+    { "id": "travel", "name": "Travel", "icon": "Plane", "color": "cyan" },
+    { "id": "health", "name": "Health", "icon": "Heart", "color": "rose" },
+    { "id": "salary", "name": "Salary", "icon": "MoreHorizontal", "color": "green" },
+    { "id": "other", "name": "Other", "icon": "MoreHorizontal", "color": "gray" }
+  ],
+  "categorySpending": [
+    { "category": "Food & Dining", "amount": 485.5, "percent": 28 },
+    { "category": "Transport", "amount": 320, "percent": 18 },
+    { "category": "Shopping", "amount": 280, "percent": 16 },
+    { "category": "Home", "amount": 2100, "percent": 12 },
+    { "category": "Tech", "amount": 165.99, "percent": 10 },
+    { "category": "Other", "amount": 280, "percent": 16 }
+  ],
+  "people": [
+    { "id": "1", "name": "Alex Chen", "note": "Roommate", "balance": 245, "transactionCount": 5 },
+    { "id": "2", "name": "Sarah Miller", "note": "Friend", "balance": -120.5, "transactionCount": 3 },
+    { "id": "3", "name": "Mike Johnson", "balance": 0, "transactionCount": 2 },
+    { "id": "4", "name": "Emma Wilson", "note": "Colleague", "balance": 89, "transactionCount": 4 }
+  ],
+  "personTransactions": [
+    { "id": "1", "personId": "1", "description": "Split dinner bill", "amount": 45, "type": "debit", "date": "Jan 15, 2025" },
+    { "id": "2", "personId": "1", "description": "Paid back for groceries", "amount": 120, "type": "credit", "date": "Jan 14, 2025" },
+    { "id": "3", "personId": "1", "description": "Movie tickets", "amount": 30, "type": "debit", "date": "Jan 12, 2025" },
+    { "id": "4", "personId": "2", "description": "Birthday gift split", "amount": 60.5, "type": "debit", "date": "Jan 13, 2025" },
+    { "id": "5", "personId": "2", "description": "Coffee run", "amount": 12, "type": "debit", "date": "Jan 11, 2025" },
+    { "id": "6", "personId": "4", "description": "Lunch", "amount": 25, "type": "credit", "date": "Jan 14, 2025" }
+  ],
+  "incomeSources": [
+    { "id": "1", "name": "Primary Salary", "type": "salary", "monthlyIncome": 5200, "lastActivity": "Jan 15, 2025" },
+    { "id": "2", "name": "Brick Kiln", "type": "business", "monthlyIncome": 2400, "lastActivity": "Jan 14, 2025" },
+    { "id": "3", "name": "Freelance Design", "type": "freelance", "monthlyIncome": 850, "lastActivity": "Jan 12, 2025" },
+    { "id": "4", "name": "Stock Dividends", "type": "investment", "monthlyIncome": 125, "lastActivity": "Jan 10, 2025" }
+  ],
+  "sourceTransactions": [
+    { "id": "1", "sourceId": "1", "description": "January Salary", "amount": 5200, "type": "income", "date": "Jan 15, 2025" },
+    { "id": "2", "sourceId": "2", "description": "Weekly batch sale", "amount": 800, "type": "income", "date": "Jan 14, 2025" },
+    { "id": "3", "sourceId": "2", "description": "Raw materials", "amount": 320, "type": "expense", "date": "Jan 13, 2025" },
+    { "id": "4", "sourceId": "2", "description": "Weekly batch sale", "amount": 750, "type": "income", "date": "Jan 07, 2025" },
+    { "id": "5", "sourceId": "3", "description": "Logo design project", "amount": 450, "type": "income", "date": "Jan 12, 2025" },
+    { "id": "6", "sourceId": "3", "description": "Website mockup", "amount": 400, "type": "income", "date": "Jan 05, 2025" },
+    { "id": "7", "sourceId": "4", "description": "Q4 Dividends", "amount": 125, "type": "income", "date": "Jan 10, 2025" }
+  ],
+  "users": [
+    { "id": "user-001", "email": "demo@munsi.app", "name": "Demo User", "createdAt": "2025-01-01T00:00:00Z" },
+    { "id": "user-002", "email": "test@munsi.app", "name": "Test User", "createdAt": "2025-06-15T00:00:00Z" }
+  ],
+  "demoCredentials": {
+    "email": "demo@munsi.app",
+    "password": "demo123"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "/api/accounts": "/accounts",
+  "/api/accounts/:id": "/accounts/:id",
+  "/api/transactions": "/transactions",
+  "/api/transactions/:id": "/transactions/:id",
+  "/api/categories": "/categories",
+  "/api/people": "/people",
+  "/api/people/:id": "/people/:id",
+  "/api/person-transactions": "/personTransactions",
+  "/api/income-sources": "/incomeSources",
+  "/api/source-transactions": "/sourceTransactions",
+  "/api/users": "/users",
+  "/api/auth/demo": "/demoCredentials"
+}
