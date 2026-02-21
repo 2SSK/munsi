@@ -84,8 +84,15 @@ export default function SettingsScreen() {
           <Text className="text-sm text-muted-foreground">Munsi v1.0.0</Text>
           <View className="flex-row items-center mt-1">
             <Text className="text-xs text-muted-foreground">Made with </Text>
-            <Heart className="text-destructive mx-1" size={12} fill="currentColor" />
-            <Text className="text-xs text-muted-foreground"> for finance tracking</Text>
+            <Heart
+              className="text-destructive mx-1"
+              size={12}
+              fill="currentColor"
+            />
+            <Text className="text-xs text-muted-foreground">
+              {" "}
+              for finance tracking
+            </Text>
           </View>
         </View>
       </ScrollView>
