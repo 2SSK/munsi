@@ -1030,6 +1030,12 @@ export default function CreateTransactionScreen() {
             }}
             keyboardShouldPersistTaps="handled"
           >
+            <View className="mb-4">
+              <Text className="text-xl font-semibold">{headerTitle}</Text>
+              <Text className="text-sm text-muted-foreground mt-1">
+                Create a new transaction
+              </Text>
+            </View>
             <TypeSelector value={formState.type} onChange={handleTypeChange} />
             <AmountHeroSection
               ref={amountHeroRef}
