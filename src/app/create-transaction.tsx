@@ -990,15 +990,16 @@ export default function CreateTransactionScreen() {
         <SettingsHeader
           title={headerTitle}
           rightElement={
-            <Pressable
-              onPress={handleSave}
-              disabled={!isValid || isSaving}
-              className={cn(
-                "px-4 py-1.5 rounded-full",
-                isValid ? "bg-primary" : "bg-muted",
-                (!isValid || isSaving) && "opacity-50",
-              )}
-            >
+              <Pressable
+                onPress={handleSave}
+                disabled={!isValid || isSaving}
+                className={cn(
+                  "px-4 py-1.5 rounded-full active:opacity-90",
+                  isValid ? "bg-primary" : "bg-transparent",
+                  (!isValid || isSaving) && "opacity-50",
+                )}
+                accessibilityState={{ disabled: !isValid || isSaving }}
+              >
               <Text className="text-primary-foreground font-semibold text-sm">
                 {ctaLabel}
               </Text>
