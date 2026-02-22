@@ -60,6 +60,7 @@ import {
 } from "lucide-react-native";
 
 import { cn } from "@/shared/utils/cn";
+import { SettingsHeader } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/providers/ThemeProvider";
@@ -986,17 +987,24 @@ export default function CreateTransactionScreen() {
       <Stack.Screen options={{ headerShown: false }} />
 
       <SafeAreaView style={styles.safeArea} edges={["bottom", "left", "right"]}>
-        {/* Header (mirror of Insights page) */}
-        <View className="px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card">
-          <Pressable
-            onPress={handleClose}
-            className="p-2 -ml-2 rounded-full active:bg-muted"
-          >
-            <Icon as={ArrowLeft} size={22} className="text-foreground" />
-          </Pressable>
-          <Text className="text-xl font-bold text-foreground">{headerTitle}</Text>
-          <View className="w-10" />
-        </View>
+        <SettingsHeader
+          title={headerTitle}
+          rightElement={
+            <Pressable
+              onPress={handleSave}
+              disabled={!isValid || isSaving}
+              className={cn(
+                "px-4 py-1.5 rounded-full",
+                isValid ? "bg-primary" : "bg-muted",
+                (!isValid || isSaving) && "opacity-50",
+              )}
+            >
+              <Text className="text-primary-foreground font-semibold text-sm">
+                {ctaLabel}
+              </Text>
+            </Pressable>
+          }
+        />
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           className="flex-1"
