@@ -983,40 +983,20 @@ export default function CreateTransactionScreen() {
 
   return (
     <>
-      <Stack.Screen
-        options={{
-          headerTitle,
-          headerLeft: () => (
-            <Pressable
-              onPress={handleClose}
-              className="p-2 -ml-2 rounded-full"
-              accessibilityRole="button"
-            >
-              <Icon as={ArrowLeft} size={22} className="text-foreground" />
-            </Pressable>
-          ),
-          headerRight: () => (
-            <Pressable
-              onPress={handleSave}
-              disabled={!isValid || isSaving}
-              className={cn(
-                "px-4 py-1.5 rounded-full",
-                isValid ? "bg-primary" : "bg-muted",
-                (!isValid || isSaving) && "opacity-50",
-              )}
-            >
-              <Text className="text-primary-foreground font-semibold text-sm">
-                {ctaLabel}
-              </Text>
-            </Pressable>
-          ),
-        }}
-      />
+      <Stack.Screen options={{ headerShown: false }} />
 
-      <SafeAreaView
-        style={styles.safeArea}
-        edges={["bottom", "left", "right"]}
-      >
+      <SafeAreaView style={styles.safeArea} edges={["bottom", "left", "right"]}>
+        {/* Header (mirror of Insights page) */}
+        <View className="px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card">
+          <Pressable
+            onPress={handleClose}
+            className="p-2 -ml-2 rounded-full active:bg-muted"
+          >
+            <Icon as={ArrowLeft} size={22} className="text-foreground" />
+          </Pressable>
+          <Text className="text-xl font-bold text-foreground">{headerTitle}</Text>
+          <View className="w-10" />
+        </View>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           className="flex-1"
@@ -1030,12 +1010,6 @@ export default function CreateTransactionScreen() {
             }}
             keyboardShouldPersistTaps="handled"
           >
-            <View className="mb-4">
-              <Text className="text-xl font-semibold">{headerTitle}</Text>
-              <Text className="text-sm text-muted-foreground mt-1">
-                Create a new transaction
-              </Text>
-            </View>
             <TypeSelector value={formState.type} onChange={handleTypeChange} />
             <AmountHeroSection
               ref={amountHeroRef}
