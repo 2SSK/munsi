@@ -95,6 +95,7 @@ const STORAGE_KEYS = {
 
 const MAX_ATTACHMENTS = 5;
 const SECTION_SPACING = 24;
+const FOOTER_HEIGHT = 72; // approximate footer height (button + padding)
 
 interface AmountHeroHandle {
   focus: () => void;
@@ -207,9 +208,12 @@ interface TypeSelectorProps {
 }
 
 function TypeSelector({ value, onChange }: TypeSelectorProps) {
-  const animatedStyle = useAnimatedStyle(() => ({
-    backgroundColor: TYPE_TINTS[value],
-  }), [value]);
+  const animatedStyle = useAnimatedStyle(
+    () => ({
+      backgroundColor: TYPE_TINTS[value],
+    }),
+    [value],
+  );
 
   const handlePress = useCallback(
     (next: TransactionFormType) => {
@@ -990,16 +994,16 @@ export default function CreateTransactionScreen() {
         <SettingsHeader
           title={headerTitle}
           rightElement={
-              <Pressable
-                onPress={handleSave}
-                disabled={!isValid || isSaving}
-                className={cn(
-                  "px-4 py-1.5 rounded-full active:opacity-90",
-                  isValid ? "bg-primary" : "bg-transparent",
-                  (!isValid || isSaving) && "opacity-50",
-                )}
-                accessibilityState={{ disabled: !isValid || isSaving }}
-              >
+            <Pressable
+              onPress={handleSave}
+              disabled={!isValid || isSaving}
+              className={cn(
+                "px-4 py-1.5 rounded-full active:opacity-90",
+                isValid ? "bg-primary" : "bg-transparent",
+                (!isValid || isSaving) && "opacity-50",
+              )}
+              accessibilityState={{ disabled: !isValid || isSaving }}
+            >
               <Text className="text-primary-foreground font-semibold text-sm">
                 {ctaLabel}
               </Text>
@@ -1007,14 +1011,15 @@ export default function CreateTransactionScreen() {
           }
         />
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           className="flex-1"
         >
           <ScrollView
             contentContainerStyle={{
-              paddingTop: insets.top + 12,
+              paddingTop: insets.top - 30,
               paddingHorizontal: 24,
-              paddingBottom: insets.bottom + 100,
+              // ensure scrollable content isn't hidden behind the footer
+              paddingBottom: insets.bottom + FOOTER_HEIGHT,
               gap: SECTION_SPACING,
             }}
             keyboardShouldPersistTaps="handled"
@@ -1096,11 +1101,19 @@ export default function CreateTransactionScreen() {
               onPreview={setPreviewUri}
             />
           </ScrollView>
-          <View style={[styles.saveBar, { paddingBottom: insets.bottom + 16 }]}>
+          {/* Footer placed after ScrollView so it doesn't overlap content. */}
+          <View
+            // use NativeWind tokens for background and border; styles.saveBar provides spacing
+            className="bg-card border-t border-muted-foreground/10"
+            style={[styles.saveBar, { paddingBottom: insets.bottom }]}
+          >
             <Button
               onPress={handleSave}
               disabled={!isValid || isSaving}
-              className="w-full"
+              className="w-full h-12"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Save transaction"
               style={{ opacity: !isValid || isSaving ? 0.5 : 1 }}
             >
               {isSaving ? (
@@ -1193,13 +1206,12 @@ const styles = StyleSheet.create({
     columnGap: 12,
   },
   saveBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
+    // No absolute positioning so footer participates in layout
     paddingHorizontal: 24,
     paddingTop: 12,
-    backgroundColor: "rgba(17,24,39,0.6)",
+    paddingBottom: 12,
+    // keep background transparent here; actual background uses NativeWind tokens
+    backgroundColor: "transparent",
   },
   previewBackdrop: {
     flex: 1,
