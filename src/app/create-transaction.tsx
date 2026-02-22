@@ -986,7 +986,7 @@ export default function CreateTransactionScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
 
-      <SafeAreaView style={styles.safeArea} edges={["bottom", "left", "right"]}>
+      <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
         <SettingsHeader
           title={headerTitle}
           rightElement={
