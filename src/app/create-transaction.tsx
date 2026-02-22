@@ -1,52 +1,204 @@
 /**
  * Create Transaction Screen
- * 
+ *
  * Full-screen modal for creating transactions (expense, income, transfer).
  * Provides form input for amount, date/time, category, account, and attachments.
- * 
+ *
  * @module app/create-transaction
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
-  View,
-  Text,
+  ActionSheetIOS,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
-  Platform,
+  StyleSheet,
+  Text,
   TextInput,
-  Alert,
-  Image,
-  KeyboardAvoidingView,
-} from 'react-native';
-import { useRouter, Stack } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import DateTimePickerModal from 'react-native-modal-datetime-picker';
+  View,
+} from "react-native";
+import { Stack, useRouter } from "expo-router";
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import DateTimePickerModal from "react-native-modal-datetime-picker";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
+import * as Haptics from "expo-haptics";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { format, isToday, isYesterday } from "date-fns";
 import {
   ArrowLeft,
   Calendar,
-  Clock,
   Camera,
-  Image as ImageIcon,
-  X,
+  Check,
   ChevronRight,
-  Wallet,
-  Tag,
   FileText,
-} from 'lucide-react-native';
+  Image as ImageIcon,
+  RefreshCw,
+  Tag,
+} from "lucide-react-native";
 
-import { cn } from '@/shared/utils/cn';
-import { Icon } from '@/components/ui/icon';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useTheme } from '@/providers/ThemeProvider';
-import { useTransactionForm } from '@/features/personal/hooks/useTransactionForm';
-import { usePersonalStore } from '@/features/personal/stores/personalStore';
-import type { TransactionFormType } from '@/features/personal/types/transactionForm';
+import { cn } from "@/shared/utils/cn";
+import { Icon } from "@/components/ui/icon";
+import { Button } from "@/components/ui/button";
+import { useTheme } from "@/providers/ThemeProvider";
+import { useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
+import { usePersonalStore } from "@/features/personal/stores/personalStore";
+import type {
+  CategoryWithIcon,
+  PersonalState,
+} from "@/features/personal/stores/personalStore";
+import type { TransactionFormType } from "@/features/personal/types/transactionForm";
 
 // ==========================================
-// Type Selector Component
+// Constants & Helpers
 // ==========================================
+
+const TYPE_TINTS: Record<TransactionFormType, string> = {
+  expense: "rgba(239,68,68,0.08)",
+  income: "rgba(34,197,94,0.08)",
+  transfer: "rgba(59,130,246,0.08)",
+};
+
+const TYPE_COLORS: Record<TransactionFormType, string> = {
+  expense: "#ef4444",
+  income: "#16a34a",
+  transfer: "#2563eb",
+};
+
+const STORAGE_KEYS = {
+  lastType: "munsi:last-transaction-type",
+  lastCategory: "munsi:last-transaction-category",
+};
+
+const MAX_ATTACHMENTS = 5;
+const SECTION_SPACING = 24;
+
+interface AmountHeroHandle {
+  focus: () => void;
+  shake: () => void;
+}
+
+interface AmountHeroSectionProps {
+  value: string;
+  type: TransactionFormType;
+  onChange: (value: string) => void;
+  onSubmitEditing: () => void;
+  error?: string;
+  currencyFormatter: Intl.NumberFormat;
+}
+
+const AmountHeroSection = React.forwardRef<
+  AmountHeroHandle,
+  AmountHeroSectionProps
+>(
+  (
+    { value, type, onChange, onSubmitEditing, error, currencyFormatter },
+    ref,
+  ) => {
+    const inputRef = useRef<TextInput>(null);
+    const scale = useSharedValue(1);
+    const translateX = useSharedValue(0);
+
+    useEffect(() => {
+      scale.value = withSequence(
+        withTiming(1.03, { duration: 150 }),
+        withTiming(1, { duration: 150 }),
+      );
+    }, [value, scale]);
+
+    useEffect(() => {
+      translateX.value = 0;
+    }, [translateX]);
+
+    React.useImperativeHandle(ref, () => ({
+      focus: () => inputRef.current?.focus(),
+      shake: () => {
+        translateX.value = withSequence(
+          withTiming(-8, { duration: 60 }),
+          withTiming(8, { duration: 60 }),
+          withTiming(-4, { duration: 50 }),
+          withTiming(0, { duration: 40 }),
+        );
+      },
+    }));
+
+    const animatedStyle = useAnimatedStyle(() => ({
+      transform: [{ scale: scale.value }, { translateX: translateX.value }],
+    }));
+
+    const formattedValue = useMemo(() => {
+      if (!value) return "0.00";
+      const parsed = Number(value);
+      if (!Number.isFinite(parsed)) return "0.00";
+      return currencyFormatter.format(parsed);
+    }, [currencyFormatter, value]);
+
+    const handlePress = useCallback(() => {
+      inputRef.current?.focus();
+    }, []);
+
+    return (
+      <View className="rounded-2xl bg-card/95 dark:bg-gray-900/80 px-6 py-7 items-center">
+        <Pressable
+          onPress={handlePress}
+          accessibilityRole="button"
+          className="items-center w-full"
+        >
+          <Animated.Text
+            style={[
+              styles.amountText,
+              { color: TYPE_COLORS[type] },
+              animatedStyle,
+            ]}
+            accessibilityLabel="Transaction amount"
+            accessibilityValue={{ text: formattedValue }}
+          >
+            {formattedValue}
+          </Animated.Text>
+          <Text className="text-muted-foreground mt-2">Amount</Text>
+        </Pressable>
+        <TextInput
+          ref={inputRef}
+          value={value}
+          onChangeText={onChange}
+          keyboardType="decimal-pad"
+          returnKeyType="next"
+          onSubmitEditing={onSubmitEditing}
+          placeholder="0.00"
+          placeholderTextColor="rgba(148,163,184,0.5)"
+          style={styles.hiddenInput}
+        />
+        {error ? (
+          <Text className="text-destructive text-xs mt-3">{error}</Text>
+        ) : null}
+      </View>
+    );
+  },
+);
+
+AmountHeroSection.displayName = "AmountHeroSection";
 
 interface TypeSelectorProps {
   value: TransactionFormType;
@@ -54,365 +206,509 @@ interface TypeSelectorProps {
 }
 
 function TypeSelector({ value, onChange }: TypeSelectorProps) {
-  const types: { key: TransactionFormType; label: string; colorClass: string }[] = [
-    { key: 'expense', label: 'Expense', colorClass: 'bg-expense' },
-    { key: 'income', label: 'Income', colorClass: 'bg-success' },
-    { key: 'transfer', label: 'Transfer', colorClass: 'bg-primary' },
-  ];
+  const animatedStyle = useAnimatedStyle(() => ({
+    backgroundColor: TYPE_TINTS[value],
+  }), [value]);
+
+  const handlePress = useCallback(
+    (next: TransactionFormType) => {
+      if (next === value) return;
+      Haptics.selectionAsync().catch(() => undefined);
+      onChange(next);
+    },
+    [onChange, value],
+  );
+
+  const options = [
+    { key: "expense", label: "Expense" },
+    { key: "income", label: "Income" },
+    { key: "transfer", label: "Transfer" },
+  ] as const;
+
+  // Note: Using style prop instead of className inside Animated.View to avoid
+  // NativeWind v4 + Expo Router navigation context race condition.
+  // @see https://github.com/nativewind/nativewind/issues/1432
+  return (
+    <Animated.View style={[styles.typeSelector, animatedStyle]}>
+      {options.map((option) => {
+        const isSelected = value === option.key;
+        return (
+          <Pressable
+            key={option.key}
+            onPress={() => handlePress(option.key)}
+            style={[
+              styles.typeSelectorButton,
+              isSelected && styles.typeSelectorButtonActive,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: isSelected }}
+          >
+            <Text
+              style={[
+                styles.typeSelectorText,
+                isSelected
+                  ? styles.typeSelectorTextActive
+                  : styles.typeSelectorTextInactive,
+              ]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </Animated.View>
+  );
+}
+
+interface CategorySelectorProps {
+  categories: CategoryWithIcon[];
+  recent: CategoryWithIcon[];
+  value: string | null;
+  onChange: (id: string) => void;
+  error?: string;
+  showErrors: boolean;
+}
+
+function CategorySelector({
+  categories,
+  recent,
+  value,
+  onChange,
+  error,
+  showErrors,
+}: CategorySelectorProps) {
+  const handleSelect = useCallback(
+    (id: string) => {
+      Haptics.selectionAsync().catch(() => undefined);
+      onChange(id);
+    },
+    [onChange],
+  );
+
+  const renderChip = (category: CategoryWithIcon) => {
+    const IconComponent = category.icon;
+    const selected = category.id === value;
+    return (
+      <Pressable
+        key={category.id}
+        onPress={() => handleSelect(category.id)}
+        className={cn(
+          "px-4 py-2 mr-3 rounded-2xl flex-row items-center gap-2",
+          selected ? "bg-primary" : "bg-secondary",
+        )}
+      >
+        <Icon
+          as={IconComponent}
+          size={18}
+          className={
+            selected ? "text-primary-foreground" : "text-muted-foreground"
+          }
+        />
+        <Text
+          className={
+            selected
+              ? "text-primary-foreground font-semibold"
+              : "text-foreground"
+          }
+        >
+          {category.name}
+        </Text>
+      </Pressable>
+    );
+  };
 
   return (
-    <View className="flex-row bg-muted rounded-xl p-1">
-      {types.map(({ key, label, colorClass }) => (
-        <Pressable
-          key={key}
-          onPress={() => onChange(key)}
-          className={cn(
-            'flex-1 py-2.5 rounded-lg items-center justify-center',
-            value === key ? colorClass : 'bg-transparent'
-          )}
+    <View>
+      <View className="mb-3">
+        <Text className="text-sm text-muted-foreground mb-2">Recent</Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalGap}
         >
-          <Text
+          {recent.length === 0 ? (
+            <Text className="text-muted-foreground text-xs">
+              No recent categories yet
+            </Text>
+          ) : (
+            recent.map(renderChip)
+          )}
+        </ScrollView>
+      </View>
+      <View>
+        <Text className="text-sm text-muted-foreground mb-2">
+          All Categories
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalGap}
+        >
+          {categories.map(renderChip)}
+        </ScrollView>
+      </View>
+      {showErrors && error ? (
+        <Text className="text-destructive text-xs mt-2">{error}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+interface Account {
+  id: string;
+  name: string;
+  balance: number;
+  type: string;
+}
+
+interface AccountSelectorProps {
+  accounts: PersonalState["accounts"];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  error?: string;
+  showErrors: boolean;
+}
+
+const AccountPills = React.memo(
+  ({ accounts, selectedId, onSelect }: AccountSelectorProps) => (
+    <FlatList
+      horizontal
+      data={accounts}
+      keyExtractor={(item) => item.id}
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.horizontalGap}
+      renderItem={({ item }) => {
+        const selected = item.id === selectedId;
+        return (
+          <Pressable
+            onPress={() => onSelect(item.id)}
             className={cn(
-              'font-medium text-sm',
-              value === key ? 'text-white' : 'text-muted-foreground'
+              "px-4 py-3 rounded-2xl border min-w-[140px] bg-card/90",
+              selected ? "border-primary" : "border-transparent",
             )}
           >
-            {label}
-          </Text>
-        </Pressable>
-      ))}
-    </View>
-  );
+            <Text
+              className={cn(
+                "font-semibold",
+                selected ? "text-primary" : "text-foreground",
+              )}
+            >
+              {item.name}
+            </Text>
+            <Text className="text-xs text-muted-foreground mt-1">
+              ${item.balance.toLocaleString()}
+            </Text>
+          </Pressable>
+        );
+      }}
+    />
+  ),
+);
+
+AccountPills.displayName = "AccountPills";
+
+interface TransferAccountSelectorsProps {
+  accounts: PersonalState["accounts"];
+  fromId: string | null;
+  toId: string | null;
+  onChangeFrom: (id: string) => void;
+  onChangeTo: (id: string) => void;
+  onSwap: () => void;
+  errors: { from?: string; to?: string; same?: string };
+  showErrors: boolean;
 }
 
-// ==========================================
-// Amount Input Component
-// ==========================================
+function TransferAccountSelectors({
+  accounts,
+  fromId,
+  toId,
+  onChangeFrom,
+  onChangeTo,
+  onSwap,
+  errors,
+  showErrors,
+}: TransferAccountSelectorsProps) {
+  const swapRotation = useSharedValue(0);
+  const rotationStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${swapRotation.value}deg` }],
+  }));
 
-interface AmountInputProps {
-  value: string;
-  type: TransactionFormType;
-  onChange: (amount: string) => void;
-  error?: string;
-}
-
-function AmountInput({ value, type, onChange, error }: AmountInputProps) {
-  const colorClass = {
-    expense: 'text-expense',
-    income: 'text-success',
-    transfer: 'text-primary',
-  }[type];
-
-  const prefix = type === 'expense' ? '-' : type === 'income' ? '+' : '';
+  const handleSwapPress = useCallback(() => {
+    swapRotation.value = swapRotation.value + 180;
+    onSwap();
+  }, [onSwap, swapRotation]);
 
   return (
-    <View className="items-center mb-6">
-      <View className="flex-row items-baseline">
-        <Text className={cn('text-4xl font-bold tabular-nums', colorClass)}>
-          {prefix}${value || '0.00'}
-        </Text>
-      </View>
-      <TextInput
-        value={value}
-        onChangeText={onChange}
-        keyboardType="decimal-pad"
-        placeholder="0.00"
-        className="absolute opacity-0 w-full h-full"
-        accessibilityLabel="Amount input"
+    <View>
+      <Text className="text-sm text-muted-foreground mb-2">From Account</Text>
+      <AccountPills
+        accounts={accounts}
+        selectedId={fromId}
+        onSelect={onChangeFrom}
+        error={undefined}
+        showErrors={false}
       />
-      {error && (
-        <Text className="text-destructive text-xs mt-1">{error}</Text>
-      )}
+      {showErrors && errors.from ? (
+        <Text className="text-destructive text-xs mt-2">{errors.from}</Text>
+      ) : null}
+      <View className="flex-row items-center justify-center my-4">
+        <Animated.View style={rotationStyle}>
+          <Pressable
+            onPress={handleSwapPress}
+            className="p-3 rounded-full bg-secondary"
+            accessibilityLabel="Swap accounts"
+          >
+            <Icon as={RefreshCw} size={18} className="text-foreground" />
+          </Pressable>
+        </Animated.View>
+      </View>
+      <Text className="text-sm text-muted-foreground mb-2">To Account</Text>
+      <AccountPills
+        accounts={accounts}
+        selectedId={toId}
+        onSelect={onChangeTo}
+        error={undefined}
+        showErrors={false}
+      />
+      {showErrors && errors.to ? (
+        <Text className="text-destructive text-xs mt-2">{errors.to}</Text>
+      ) : null}
+      {showErrors && errors.same ? (
+        <Text className="text-destructive text-xs mt-2">{errors.same}</Text>
+      ) : null}
     </View>
   );
 }
 
-// ==========================================
-// Date Time Picker Component
-// ==========================================
-
-interface DateTimeSelectorProps {
+interface DateRowProps {
   date: Date;
   time: Date;
   onDateChange: (date: Date) => void;
   onTimeChange: (time: Date) => void;
 }
 
-function DateTimeSelector({ date, time, onDateChange, onTimeChange }: DateTimeSelectorProps) {
+function DateRow({ date, time, onDateChange, onTimeChange }: DateRowProps) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
-  const formatDate = (d: Date) => 
-    d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const dateLabel = useMemo(() => {
+    const combined = new Date(date);
+    combined.setHours(time.getHours());
+    combined.setMinutes(time.getMinutes());
+    const timePart = format(combined, "hh:mm a");
+    if (isToday(combined)) return `Today, ${timePart}`;
+    if (isYesterday(combined)) return `Yesterday, ${timePart}`;
+    return `${format(combined, "MMM d")}, ${timePart}`;
+  }, [date, time]);
 
-  const formatTime = (d: Date) => 
-    d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+  const openSheet = useCallback(() => {
+    const handleSelection = (index: number) => {
+      switch (index) {
+        case 1:
+          setShowDatePicker(true);
+          break;
+        case 2:
+          setShowTimePicker(true);
+          break;
+        case 3: {
+          const yesterday = new Date();
+          yesterday.setDate(yesterday.getDate() - 1);
+          yesterday.setHours(time.getHours());
+          yesterday.setMinutes(time.getMinutes());
+          onDateChange(yesterday);
+          break;
+        }
+        default:
+          break;
+      }
+    };
 
-  const handleDateConfirm = (selectedDate: Date) => {
-    setShowDatePicker(false);
-    onDateChange(selectedDate);
-  };
-
-  const handleTimeConfirm = (selectedTime: Date) => {
-    setShowTimePicker(false);
-    onTimeChange(selectedTime);
-  };
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ["Cancel", "Pick Date", "Pick Time", "Yesterday"],
+          cancelButtonIndex: 0,
+        },
+        handleSelection,
+      );
+    } else {
+      Alert.alert("Change date/time", undefined, [
+        { text: "Pick Date", onPress: () => setShowDatePicker(true) },
+        { text: "Pick Time", onPress: () => setShowTimePicker(true) },
+        { text: "Yesterday", onPress: () => handleSelection(3) },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    }
+  }, [onDateChange, time]);
 
   return (
-    <View className="flex-row gap-3 mb-4">
-      {/* Date Button */}
+    <>
       <Pressable
-        onPress={() => setShowDatePicker(true)}
-        className="flex-1 flex-row items-center gap-2 bg-secondary rounded-xl px-4 py-3"
+        onPress={openSheet}
+        onLongPress={openSheet}
+        className="flex-row items-center justify-between rounded-2xl bg-card/95 px-4 py-3"
       >
-        <Icon as={Calendar} size={18} className="text-muted-foreground" />
-        <Text className="text-foreground text-sm">{formatDate(date)}</Text>
+        <View className="flex-row items-center gap-3">
+          <Icon as={Calendar} size={18} className="text-muted-foreground" />
+          <Text className="text-foreground font-semibold">{dateLabel}</Text>
+        </View>
+        <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
       </Pressable>
-
-      {/* Time Button */}
-      <Pressable
-        onPress={() => setShowTimePicker(true)}
-        className="flex-1 flex-row items-center gap-2 bg-secondary rounded-xl px-4 py-3"
-      >
-        <Icon as={Clock} size={18} className="text-muted-foreground" />
-        <Text className="text-foreground text-sm">{formatTime(time)}</Text>
-      </Pressable>
-
-      {/* Date Picker Modal */}
       <DateTimePickerModal
         isVisible={showDatePicker}
         mode="date"
         date={date}
-        onConfirm={handleDateConfirm}
+        onConfirm={(selected) => {
+          setShowDatePicker(false);
+          onDateChange(selected);
+        }}
         onCancel={() => setShowDatePicker(false)}
-        maximumDate={new Date()}
-        display={Platform.OS === 'ios' ? 'inline' : 'default'}
       />
-
-      {/* Time Picker Modal */}
       <DateTimePickerModal
         isVisible={showTimePicker}
         mode="time"
         date={time}
-        onConfirm={handleTimeConfirm}
+        onConfirm={(selected) => {
+          setShowTimePicker(false);
+          onTimeChange(selected);
+        }}
         onCancel={() => setShowTimePicker(false)}
-        display={Platform.OS === 'ios' ? 'spinner' : 'default'}
       />
-    </View>
+    </>
   );
 }
 
-// ==========================================
-// Account Selector Component
-// ==========================================
-
-interface AccountSelectorProps {
-  label: string;
-  value: string | null;
-  accounts: { id: string; name: string; type: string; balance: number }[];
-  onChange: (accountId: string | null) => void;
-  error?: string;
-  excludeId?: string;
+interface DescriptionRowProps {
+  value: string;
+  onChange: (value: string) => void;
+  inputRef: React.RefObject<TextInput>;
+  suggestedCategory?: CategoryWithIcon | null;
+  onAcceptSuggestion: () => void;
 }
 
-function AccountSelector({ label, value, accounts, onChange, error, excludeId }: AccountSelectorProps) {
-  const selectedAccount = accounts.find(a => a.id === value);
-  const filteredAccounts = excludeId ? accounts.filter(a => a.id !== excludeId) : accounts;
-
+function DescriptionRow({
+  value,
+  onChange,
+  inputRef,
+  suggestedCategory,
+  onAcceptSuggestion,
+}: DescriptionRowProps) {
   return (
-    <View className="mb-4">
-      <Text className="text-sm text-muted-foreground mb-2">{label}</Text>
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8 }}
-      >
-        {filteredAccounts.map(account => (
+    <View>
+      <View className="flex-row items-center rounded-2xl bg-card/95 px-4 py-3 gap-3">
+        <Icon as={Tag} size={18} className="text-muted-foreground" />
+        <TextInput
+          ref={inputRef}
+          value={value}
+          onChangeText={onChange}
+          placeholder="What did you purchase?"
+          placeholderTextColor="rgba(148,163,184,0.7)"
+          className="flex-1 text-base text-foreground"
+          returnKeyType="done"
+        />
+      </View>
+      {suggestedCategory ? (
+        <View className="flex-row items-center mt-2">
+          <Text className="text-xs text-muted-foreground mr-2">
+            Suggested category:
+          </Text>
           <Pressable
-            key={account.id}
-            onPress={() => onChange(account.id)}
-            className={cn(
-              'px-4 py-2.5 rounded-xl border min-w-[100px]',
-              value === account.id
-                ? 'bg-primary/10 border-primary'
-                : 'bg-secondary border-transparent'
-            )}
+            onPress={onAcceptSuggestion}
+            className="px-2 py-1 bg-primary/10 rounded-full"
           >
-            <Text
-              className={cn(
-                'font-medium',
-                value === account.id ? 'text-primary' : 'text-foreground'
-              )}
-            >
-              {account.name}
-            </Text>
-            <Text className="text-xs text-muted-foreground">
-              ${account.balance.toLocaleString()}
+            <Text className="text-primary text-xs font-semibold">
+              {suggestedCategory.name}
             </Text>
           </Pressable>
-        ))}
-      </ScrollView>
-      {error && (
-        <Text className="text-destructive text-xs mt-1">{error}</Text>
-      )}
+        </View>
+      ) : null}
     </View>
   );
 }
-
-// ==========================================
-// Category Selector Component
-// ==========================================
-
-interface CategorySelectorProps {
-  value: string | null;
-  categories: { id: string; name: string; icon: any; color: string }[];
-  onChange: (categoryId: string | null) => void;
-  error?: string;
-}
-
-function CategorySelector({ value, categories, onChange, error }: CategorySelectorProps) {
-  const selectedCategory = categories.find(c => c.id === value);
-
-  return (
-    <View className="mb-4">
-      <Text className="text-sm text-muted-foreground mb-2">Category</Text>
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8 }}
-      >
-        {categories.map(category => {
-          const IconComponent = category.icon;
-          const isSelected = value === category.id;
-          
-          return (
-            <Pressable
-              key={category.id}
-              onPress={() => onChange(category.id)}
-              className={cn(
-                'px-3 py-2 rounded-xl border items-center gap-1',
-                isSelected
-                  ? 'bg-primary/10 border-primary'
-                  : 'bg-secondary border-transparent'
-              )}
-            >
-              <Icon 
-                as={IconComponent} 
-                size={20} 
-                className={cn(
-                  isSelected ? 'text-primary' : `text-${category.color}-500`
-                )} 
-              />
-              <Text
-                className={cn(
-                  'text-xs',
-                  isSelected ? 'text-primary font-medium' : 'text-foreground'
-                )}
-              >
-                {category.name}
-              </Text>
-              </Pressable>
-          );
-        })}
-      </ScrollView>
-      {error && (
-        <Text className="text-destructive text-xs mt-1">{error}</Text>
-      )}
-    </View>
-  );
-}
-
-// ==========================================
-// Attachments Component
-// ==========================================
 
 interface AttachmentsSectionProps {
   attachments: string[];
-  onPickImage: () => void;
-  onTakePhoto: () => void;
+  onPickImage: () => Promise<void>;
+  onTakePhoto: () => Promise<void>;
   onRemove: (uri: string) => void;
+  onPreview: (uri: string) => void;
 }
 
-function AttachmentsSection({ attachments, onPickImage, onTakePhoto, onRemove }: AttachmentsSectionProps) {
-  const canAddMore = attachments.length < 5;
+function AttachmentsSection({
+  attachments,
+  onPickImage,
+  onTakePhoto,
+  onRemove,
+  onPreview,
+}: AttachmentsSectionProps) {
+  const data = useMemo(() => ["add", ...attachments], [attachments]);
 
-  return (
-    <View className="mb-4">
-      <Text className="text-sm text-muted-foreground mb-2">Attachments ({attachments.length}/5)</Text>
-      
-      <ScrollView 
-        horizontal 
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ gap: 8 }}
+  const handleAddPress = useCallback(() => {
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: ["Cancel", "Add from Library", "Take Photo"],
+          cancelButtonIndex: 0,
+        },
+        (index) => {
+          if (index === 1) onPickImage();
+          if (index === 2) onTakePhoto();
+        },
+      );
+    } else {
+      Alert.alert("Add attachment", undefined, [
+        { text: "Choose Photo", onPress: onPickImage },
+        { text: "Take Photo", onPress: onTakePhoto },
+        { text: "Cancel", style: "cancel" },
+      ]);
+    }
+  }, [onPickImage, onTakePhoto]);
+
+  const renderItem = ({ item }: { item: string }) => {
+    if (item === "add") {
+      if (attachments.length >= MAX_ATTACHMENTS) return null;
+      return (
+        <Pressable
+          onPress={handleAddPress}
+          className="w-24 h-24 rounded-2xl border border-dashed border-muted-foreground/40 items-center justify-center bg-card/60"
+        >
+          <Icon as={ImageIcon} size={20} className="text-muted-foreground" />
+          <Text className="text-xs text-muted-foreground mt-1">Add</Text>
+        </Pressable>
+      );
+    }
+
+    return (
+      <Pressable
+        onPress={() => onPreview(item)}
+        onLongPress={() => onRemove(item)}
+        className="w-24 h-24 rounded-2xl overflow-hidden"
       >
-        {/* Attachment previews */}
-        {attachments.map((uri, index) => (
-          <View key={uri} className="relative">
-            <Image
-              source={{ uri }}
-              className="w-20 h-20 rounded-xl"
-              resizeMode="cover"
-            />
-            <Pressable
-              onPress={() => onRemove(uri)}
-              className="absolute -top-2 -right-2 w-6 h-6 bg-destructive rounded-full items-center justify-center"
-            >
-              <Icon as={X} size={14} className="text-white" />
-            </Pressable>
-          </View>
-        ))}
-
-        {/* Add buttons */}
-        {canAddMore && (
-          <>
-            <Pressable
-              onPress={onPickImage}
-              className="w-20 h-20 rounded-xl border-2 border-dashed border-border items-center justify-center bg-secondary"
-            >
-              <Icon as={ImageIcon} size={24} className="text-muted-foreground" />
-              <Text className="text-xs text-muted-foreground mt-1">Gallery</Text>
-            </Pressable>
-            
-            {Platform.OS !== 'web' && (
-              <Pressable
-                onPress={onTakePhoto}
-                className="w-20 h-20 rounded-xl border-2 border-dashed border-border items-center justify-center bg-secondary"
-              >
-                <Icon as={Camera} size={24} className="text-muted-foreground" />
-                <Text className="text-xs text-muted-foreground mt-1">Camera</Text>
-              </Pressable>
-            )}
-          </>
-        )}
-      </ScrollView>
-    </View>
-  );
-}
-
-// ==========================================
-// Description Input Component
-// ==========================================
-
-interface DescriptionInputProps {
-  value: string;
-  onChange: (text: string) => void;
-}
-
-function DescriptionInput({ value, onChange }: DescriptionInputProps) {
-  return (
-    <View className="mb-4">
-      <Text className="text-sm text-muted-foreground mb-2">Description (optional)</Text>
-      <View className="flex-row items-center gap-2 bg-secondary rounded-xl px-4">
-        <Icon as={FileText} size={18} className="text-muted-foreground" />
-        <TextInput
-          value={value}
-          onChangeText={onChange}
-          placeholder="Add a note..."
-          placeholderTextColor="#9ca3af"
-          className="flex-1 py-3 text-foreground"
-          maxLength={200}
+        <Image
+          source={{ uri: item }}
+          className="w-full h-full"
+          resizeMode="cover"
         />
+      </Pressable>
+    );
+  };
+
+  return (
+    <View>
+      <View className="flex-row justify-between mb-2">
+        <Text className="text-sm text-muted-foreground">Attachments</Text>
+        <Text className="text-xs text-muted-foreground">
+          {attachments.length}/{MAX_ATTACHMENTS}
+        </Text>
       </View>
+      <FlatList
+        data={data}
+        horizontal
+        keyExtractor={(item, index) => `${item}-${index}`}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.horizontalGap}
+        renderItem={renderItem}
+      />
     </View>
   );
 }
@@ -425,19 +721,17 @@ export default function CreateTransactionScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
-  
-  // Store data
+
   const accounts = usePersonalStore((state) => state.accounts);
   const categories = usePersonalStore((state) => state.categories);
+  const transactions = usePersonalStore((state) => state.transactions);
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
   const fetchCategories = usePersonalStore((state) => state.fetchCategories);
 
-  // Form state
   const {
     formState,
     errors,
     isValid,
-    isSubmitting,
     setType,
     setAmount,
     setDate,
@@ -451,217 +745,483 @@ export default function CreateTransactionScreen() {
     takePhoto,
     removeAttachment,
     handleSubmit,
-  } = useTransactionForm(() => {
-    // Navigate back on success
-    router.back();
-  });
+  } = useTransactionForm();
 
-  // Fetch accounts and categories on mount
+  const [isSaving, setIsSaving] = useState(false);
+  const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [suggestedCategory, setSuggestedCategory] =
+    useState<CategoryWithIcon | null>(null);
+  const [previewUri, setPreviewUri] = useState<string | null>(null);
+
+  const amountHeroRef = useRef<AmountHeroHandle>(null);
+  const descriptionInputRef = useRef<TextInput>(null!);
+
+  const currencyFormatter = useMemo(
+    () =>
+      new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 2,
+      }),
+    [],
+  );
+
   useEffect(() => {
     fetchAccounts();
     fetchCategories();
   }, [fetchAccounts, fetchCategories]);
 
-  // Set default account if not set
   useEffect(() => {
-    if (accounts.length > 0 && !formState.accountId) {
-      setAccount(accounts[0].id);
+    AsyncStorage.getItem(STORAGE_KEYS.lastType)
+      .then((stored) => {
+        if (!stored) return;
+        if (["expense", "income", "transfer"].includes(stored)) {
+          setType(stored as TransactionFormType);
+        }
+      })
+      .catch(() => undefined);
+  }, [setType]);
+
+  useEffect(() => {
+    AsyncStorage.setItem(STORAGE_KEYS.lastType, formState.type).catch(
+      () => undefined,
+    );
+  }, [formState.type]);
+
+  const mostUsedAccountId = useMemo(() => {
+    if (!transactions.length) return accounts[0]?.id ?? null;
+    const counts: Record<string, number> = {};
+    transactions.forEach((tx) => {
+      if (!tx.account) return;
+      counts[tx.account] = (counts[tx.account] || 0) + 1;
+    });
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    return sorted[0]?.[0] ?? accounts[0]?.id ?? null;
+  }, [accounts, transactions]);
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((cat) => [cat.id, cat])),
+    [categories],
+  );
+
+  const recentCategories = useMemo(() => {
+    const seen: CategoryWithIcon[] = [];
+    for (const tx of transactions) {
+      if (!tx.category) continue;
+      const match = categoryMap.get(tx.category);
+      if (match && !seen.some((item) => item.id === match.id)) {
+        seen.push(match);
+      }
+      if (seen.length === 3) break;
     }
-    if (accounts.length > 0 && !formState.fromAccountId) {
-      setFromAccount(accounts[0].id);
+    return seen;
+  }, [categoryMap, transactions]);
+
+  useEffect(() => {
+    if (!accounts.length) return;
+    if (formState.type === "transfer") {
+      if (!formState.fromAccountId) {
+        setFromAccount(mostUsedAccountId ?? accounts[0].id);
+      }
+      if (!formState.toAccountId) {
+        const alternative =
+          accounts.find((acc) => acc.id !== formState.fromAccountId)?.id ??
+          accounts[0].id;
+        setToAccount(alternative);
+      }
+    } else if (!formState.accountId) {
+      setAccount(mostUsedAccountId ?? accounts[0].id);
     }
-    if (accounts.length > 1 && !formState.toAccountId) {
-      setToAccount(accounts[1].id);
+  }, [
+    accounts,
+    formState.accountId,
+    formState.fromAccountId,
+    formState.toAccountId,
+    formState.type,
+    mostUsedAccountId,
+    setAccount,
+    setFromAccount,
+    setToAccount,
+  ]);
+
+  useEffect(() => {
+    if (formState.type === "transfer") {
+      setSuggestedCategory(null);
+      return;
     }
-  }, [accounts, formState.accountId, formState.fromAccountId, formState.toAccountId, setAccount, setFromAccount, setToAccount]);
+    if (!formState.description) {
+      setSuggestedCategory(null);
+      return;
+    }
+    const normalized = formState.description.toLowerCase();
+    const match = categories.find((category) =>
+      normalized.includes(category.name.toLowerCase()),
+    );
+    if (match) {
+      setSuggestedCategory(match);
+      if (!formState.categoryId) {
+        setCategory(match.id);
+      }
+    } else {
+      setSuggestedCategory(null);
+    }
+  }, [
+    categories,
+    formState.categoryId,
+    formState.description,
+    formState.type,
+    setCategory,
+  ]);
+
+  const handleTypeChange = useCallback(
+    (next: TransactionFormType) => {
+      setHasAttemptedSubmit(false);
+      setType(next);
+      if (next === "transfer") {
+        setCategory(null);
+      } else if (!formState.categoryId) {
+        const stored = recentCategories.find(
+          (cat) => cat.id === formState.categoryId,
+        );
+        if (stored) {
+          setCategory(stored.id);
+        }
+      }
+    },
+    [formState.categoryId, recentCategories, setCategory, setType],
+  );
+
+  const handleSwapAccounts = useCallback(() => {
+    if (!formState.fromAccountId || !formState.toAccountId) return;
+    Haptics.selectionAsync().catch(() => undefined);
+    const nextFrom = formState.toAccountId;
+    const nextTo = formState.fromAccountId;
+    setFromAccount(nextFrom);
+    setToAccount(nextTo);
+  }, [
+    formState.fromAccountId,
+    formState.toAccountId,
+    setFromAccount,
+    setToAccount,
+  ]);
 
   const handleSave = useCallback(async () => {
-    const success = await handleSubmit();
-    if (success) {
-      router.back();
-    }
-  }, [handleSubmit, router]);
+    if (isSaving) return;
+    setHasAttemptedSubmit(true);
 
-  const handleClose = useCallback(() => {
-    // Check if there are unsaved changes
-    if (formState.amount || formState.description) {
-      Alert.alert(
-        'Discard Changes?',
-        'You have unsaved changes. Are you sure you want to leave?',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { 
-            text: 'Discard', 
-            style: 'destructive',
-            onPress: () => router.back() 
-          },
-        ]
+    if (!isValid) {
+      if (errors.amount) {
+        amountHeroRef.current?.shake();
+      }
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(
+        () => undefined,
       );
-    } else {
+      return;
+    }
+
+    setIsSaving(true);
+    const success = await handleSubmit();
+    setIsSaving(false);
+
+    if (success) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => undefined,
+      );
       router.back();
     }
-  }, [formState.amount, formState.description, router]);
+  }, [errors.amount, handleSubmit, isSaving, isValid, router]);
 
-  // Dynamic header title based on transaction type
   const headerTitle = useMemo(() => {
     switch (formState.type) {
-      case 'expense':
-        return 'Add Expense';
-      case 'income':
-        return 'Add Income';
-      case 'transfer':
-        return 'Transfer Money';
+      case "expense":
+        return "Add Expense";
+      case "income":
+        return "Add Income";
+      case "transfer":
+        return "Transfer Funds";
       default:
-        return 'New Transaction';
+        return "New Transaction";
     }
   }, [formState.type]);
+
+  const ctaLabel = useMemo(() => {
+    switch (formState.type) {
+      case "expense":
+        return "Add Expense";
+      case "income":
+        return "Add Income";
+      case "transfer":
+        return "Transfer Funds";
+      default:
+        return "Save Transaction";
+    }
+  }, [formState.type]);
+
+  const handleClose = useCallback(() => {
+    if (formState.amount || formState.description) {
+      Alert.alert("Discard changes?", "You have unsaved edits.", [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Discard",
+          style: "destructive",
+          onPress: () => router.back(),
+        },
+      ]);
+      return;
+    }
+    router.back();
+  }, [formState.amount, formState.description, router]);
+
+  const amountErrorVisible = !!errors.amount && hasAttemptedSubmit;
+  const categoryErrorVisible = !!errors.categoryId && hasAttemptedSubmit;
+  const accountErrorVisible =
+    (!!errors.accountId ||
+      !!errors.sameAccount ||
+      !!errors.fromAccountId ||
+      !!errors.toAccountId) &&
+    hasAttemptedSubmit;
 
   return (
     <>
       <Stack.Screen
         options={{
-          headerShown: true,
-          headerTransparent: false,
           headerTitle,
-          headerTitleStyle: {
-            fontWeight: 'bold',
-          },
           headerLeft: () => (
-            <Pressable onPress={handleClose} className="p-2 -ml-2 rounded-full active:bg-muted">
+            <Pressable
+              onPress={handleClose}
+              className="p-2 -ml-2 rounded-full"
+              accessibilityRole="button"
+            >
               <Icon as={ArrowLeft} size={22} className="text-foreground" />
             </Pressable>
           ),
           headerRight: () => (
             <Pressable
               onPress={handleSave}
-              disabled={!isValid || isSubmitting}
+              disabled={!isValid || isSaving}
               className={cn(
-                'px-4 py-1.5 rounded-full',
-                isValid ? 'bg-primary' : 'bg-muted'
+                "px-4 py-1.5 rounded-full",
+                isValid ? "bg-primary" : "bg-muted",
+                (!isValid || isSaving) && "opacity-50",
               )}
             >
-              <Text
-                className={cn(
-                  'font-medium text-sm',
-                  isValid ? 'text-primary-foreground' : 'text-muted-foreground'
-                )}
-              >
-                Save
+              <Text className="text-primary-foreground font-semibold text-sm">
+                {ctaLabel}
               </Text>
             </Pressable>
           ),
         }}
       />
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        className="flex-1"
+      <SafeAreaView
+        style={styles.safeArea}
+        edges={["bottom", "left", "right"]}
       >
-        <ScrollView
-          className="flex-1 bg-background"
-          contentContainerStyle={{ 
-            padding: 20,
-            paddingBottom: insets.bottom + 100,
-          }}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          className="flex-1"
         >
-          {/* Type Selector */}
-          <View className="mb-6">
-            <TypeSelector value={formState.type} onChange={setType} />
-          </View>
-
-          {/* Date & Time - First row as per user requirements */}
-          <DateTimeSelector
-            date={formState.date}
-            time={formState.time}
-            onDateChange={setDate}
-            onTimeChange={setTime}
-          />
-
-          {/* Amount Input - Second row */}
-          <AmountInput
-            value={formState.amount}
-            type={formState.type}
-            onChange={setAmount}
-            error={errors.amount}
-          />
-
-          {/* Category Selector (placeholder) - Third row */}
-          {formState.type !== 'transfer' && (
-            <CategorySelector
-              value={formState.categoryId}
-              categories={categories}
-              onChange={setCategory}
-              error={errors.categoryId}
-            />
-          )}
-
-          {/* Account Selector(s) */}
-          {formState.type === 'transfer' ? (
-            <>
-              <AccountSelector
-                label="From Account"
-                value={formState.fromAccountId}
-                accounts={accounts}
-                onChange={setFromAccount}
-                error={errors.fromAccountId}
-                excludeId={formState.toAccountId || undefined}
-              />
-              <AccountSelector
-                label="To Account"
-                value={formState.toAccountId}
-                accounts={accounts}
-                onChange={setToAccount}
-                error={errors.toAccountId}
-                excludeId={formState.fromAccountId || undefined}
-              />
-              {errors.sameAccount && (
-                <Text className="text-destructive text-xs mb-2">{errors.sameAccount}</Text>
-              )}
-            </>
-          ) : (
-            <AccountSelector
-              label="Account"
-              value={formState.accountId}
-              accounts={accounts}
-              onChange={setAccount}
-              error={errors.accountId}
-            />
-          )}
-
-          {/* Description/Note with camera icon - Fourth row */}
-          <DescriptionInput
-            value={formState.description}
-            onChange={setDescription}
-          />
-
-          {/* Attachments (Receipt images) */}
-          <AttachmentsSection
-            attachments={formState.attachments}
-            onPickImage={pickImage}
-            onTakePhoto={takePhoto}
-            onRemove={removeAttachment}
-          />
-        </ScrollView>
-
-        {/* Bottom Save Button */}
-        <View
-          className="absolute bottom-0 left-0 right-0 p-5 bg-background border-t border-border"
-          style={{ paddingBottom: insets.bottom + 20 }}
-        >
-          <Button
-            size="lg"
-            onPress={handleSave}
-            disabled={!isValid || isSubmitting}
-            className="w-full"
+          <ScrollView
+            contentContainerStyle={{
+              paddingTop: insets.top + 12,
+              paddingHorizontal: 24,
+              paddingBottom: insets.bottom + 100,
+              gap: SECTION_SPACING,
+            }}
+            keyboardShouldPersistTaps="handled"
           >
-            <Text className="text-primary-foreground font-semibold text-base">
-              {isSubmitting ? 'Saving...' : 'Save Transaction'}
-            </Text>
-          </Button>
-        </View>
-      </KeyboardAvoidingView>
+            <TypeSelector value={formState.type} onChange={handleTypeChange} />
+            <AmountHeroSection
+              ref={amountHeroRef}
+              value={formState.amount}
+              type={formState.type}
+              onChange={setAmount}
+              onSubmitEditing={() => descriptionInputRef.current?.focus()}
+              error={amountErrorVisible ? errors.amount : undefined}
+              currencyFormatter={currencyFormatter}
+            />
+            {formState.type !== "transfer" && (
+              <CategorySelector
+                categories={categories}
+                recent={recentCategories}
+                value={formState.categoryId}
+                onChange={setCategory}
+                error={errors.categoryId}
+                showErrors={categoryErrorVisible}
+              />
+            )}
+            {formState.type === "transfer" ? (
+              <TransferAccountSelectors
+                accounts={accounts}
+                fromId={formState.fromAccountId}
+                toId={formState.toAccountId}
+                onChangeFrom={setFromAccount}
+                onChangeTo={setToAccount}
+                onSwap={handleSwapAccounts}
+                errors={{
+                  from: errors.fromAccountId,
+                  to: errors.toAccountId,
+                  same: errors.sameAccount,
+                }}
+                showErrors={accountErrorVisible}
+              />
+            ) : (
+              <View>
+                <Text className="text-sm text-muted-foreground mb-2">
+                  Account
+                </Text>
+                <AccountPills
+                  accounts={accounts}
+                  selectedId={formState.accountId}
+                  onSelect={setAccount}
+                  error={undefined}
+                  showErrors={false}
+                />
+                {accountErrorVisible && errors.accountId ? (
+                  <Text className="text-destructive text-xs mt-2">
+                    {errors.accountId}
+                  </Text>
+                ) : null}
+              </View>
+            )}
+            <DateRow
+              date={formState.date}
+              time={formState.time}
+              onDateChange={setDate}
+              onTimeChange={setTime}
+            />
+            <DescriptionRow
+              value={formState.description}
+              onChange={setDescription}
+              inputRef={descriptionInputRef}
+              suggestedCategory={suggestedCategory}
+              onAcceptSuggestion={() => {
+                if (suggestedCategory) setCategory(suggestedCategory.id);
+              }}
+            />
+            <AttachmentsSection
+              attachments={formState.attachments}
+              onPickImage={pickImage}
+              onTakePhoto={takePhoto}
+              onRemove={(uri) => removeAttachment(uri)}
+              onPreview={setPreviewUri}
+            />
+          </ScrollView>
+          <View style={[styles.saveBar, { paddingBottom: insets.bottom + 16 }]}>
+            <Button
+              onPress={handleSave}
+              disabled={!isValid || isSaving}
+              className="w-full"
+              style={{ opacity: !isValid || isSaving ? 0.5 : 1 }}
+            >
+              {isSaving ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <Text className="text-primary-foreground font-semibold text-base">
+                  {ctaLabel}
+                </Text>
+              )}
+            </Button>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+
+      <Modal
+        visible={!!previewUri}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewUri(null)}
+      >
+        <Pressable
+          style={styles.previewBackdrop}
+          onPress={() => setPreviewUri(null)}
+        >
+          {previewUri ? (
+            <Image
+              source={{ uri: previewUri }}
+              style={styles.previewImage}
+              resizeMode="contain"
+            />
+          ) : null}
+          <Pressable
+            onPress={() => setPreviewUri(null)}
+            className="mt-6 px-4 py-2 rounded-full bg-white/90"
+          >
+            <Text className="text-foreground font-semibold">Close</Text>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: "transparent",
+  },
+  typeSelector: {
+    flexDirection: "row",
+    borderRadius: 999,
+    padding: 6,
+  },
+  typeSelectorButton: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "transparent",
+  },
+  typeSelectorButtonActive: {
+    backgroundColor: "#ffffff",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  typeSelectorText: {
+    fontWeight: "600",
+    fontSize: 14,
+  },
+  typeSelectorTextActive: {
+    color: "#1f2937", // foreground color (gray-800)
+  },
+  typeSelectorTextInactive: {
+    color: "#9ca3af", // muted-foreground color (gray-400)
+  },
+  hiddenInput: {
+    opacity: 0,
+    position: "absolute",
+  },
+  amountText: {
+    fontSize: 54,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  horizontalGap: {
+    columnGap: 12,
+  },
+  saveBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    backgroundColor: "rgba(17,24,39,0.6)",
+  },
+  previewBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.8)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  previewImage: {
+    width: "100%",
+    height: "70%",
+    borderRadius: 24,
+  },
+});
