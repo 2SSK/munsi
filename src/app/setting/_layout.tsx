@@ -17,6 +17,8 @@ export default function SettingsLayout() {
       <Stack.Screen name="backup" />
       <Stack.Screen name="feedback" />
       <Stack.Screen name="help" />
+      <Stack.Screen name="components" />
+      <Stack.Screen name="currency" />
     </Stack>
   );
 }

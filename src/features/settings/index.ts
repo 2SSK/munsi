@@ -2,7 +2,7 @@
 export * from './types';
 
 // Hooks
-// export * from './hooks';
+export * from './hooks/useCurrencyPreferences';
 
 // Services
 // export { settingsService } from './services/settingsService';
