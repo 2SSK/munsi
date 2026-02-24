@@ -53,7 +53,7 @@ type CurrencyPickerSheetProps = {
   onSelect: (currency: CurrencyOption) => void;
 };
 
-export function CurrencyPickerSheet({
+function CurrencyPickerSheet({
   visible,
   selectedCode,
   onClose,
@@ -187,3 +187,6 @@ export function CurrencyPickerSheet({
     </Modal>
   );
 }
+
+export { CurrencyPickerSheet };
+export default CurrencyPickerSheet;

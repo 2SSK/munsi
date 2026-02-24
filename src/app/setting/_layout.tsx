@@ -19,6 +19,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="help" />
       <Stack.Screen name="components" />
       <Stack.Screen name="currency" />
+      <Stack.Screen name="categories" />
     </Stack>
   );
 }

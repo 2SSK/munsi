@@ -31,7 +31,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { Stack, useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import {
   SafeAreaView,
   useSafeAreaInsets,
@@ -274,6 +274,11 @@ interface CategorySelectorProps {
   showErrors: boolean;
 }
 
+interface GroupedCategory {
+  parent: CategoryWithIcon;
+  children: CategoryWithIcon[];
+}
+
 function CategorySelector({
   categories,
   recent,
@@ -282,6 +287,38 @@ function CategorySelector({
   error,
   showErrors,
 }: CategorySelectorProps) {
+  const idMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  // Group categories: parents with their children, plus standalone categories
+  const { grouped, standalone } = useMemo(() => {
+    const parents = categories.filter((c) => !c.parentId);
+    const childrenMap = new Map<string, CategoryWithIcon[]>();
+
+    // Group children by parent
+    categories.forEach((c) => {
+      if (c.parentId) {
+        const existing = childrenMap.get(c.parentId) || [];
+        existing.push(c);
+        childrenMap.set(c.parentId, existing);
+      }
+    });
+
+    // Parents that have children become groups
+    const grouped: GroupedCategory[] = [];
+    const standalone: CategoryWithIcon[] = [];
+
+    parents.forEach((parent) => {
+      const children = childrenMap.get(parent.id) || [];
+      if (children.length > 0) {
+        grouped.push({ parent, children });
+      } else {
+        standalone.push(parent);
+      }
+    });
+
+    return { grouped, standalone };
+  }, [categories]);
+
   const handleSelect = useCallback(
     (id: string) => {
       Haptics.selectionAsync().catch(() => undefined);
@@ -290,9 +327,11 @@ function CategorySelector({
     [onChange],
   );
 
-  const renderChip = (category: CategoryWithIcon) => {
+  const renderChip = useCallback((category: CategoryWithIcon, showParent = false) => {
     const IconComponent = category.icon;
     const selected = category.id === value;
+    const parentName = category.parentId ? idMap.get(category.parentId as string)?.name : null;
+    const label = showParent && parentName ? `${parentName}: ${category.name}` : category.name;
     return (
       <Pressable
         key={category.id}
@@ -302,13 +341,15 @@ function CategorySelector({
           selected ? "bg-primary" : "bg-secondary",
         )}
       >
-        <Icon
-          as={IconComponent}
-          size={18}
-          className={
-            selected ? "text-primary-foreground" : "text-muted-foreground"
-          }
-        />
+        {IconComponent ? (
+          <Icon
+            as={IconComponent}
+            size={18}
+            className={
+              selected ? "text-primary-foreground" : "text-muted-foreground"
+            }
+          />
+        ) : null}
         <Text
           className={
             selected
@@ -316,14 +357,15 @@ function CategorySelector({
               : "text-foreground"
           }
         >
-          {category.name}
+          {label}
         </Text>
       </Pressable>
     );
-  };
+  }, [value, idMap, handleSelect]);
 
   return (
     <View>
+      {/* Recent categories */}
       <View className="mb-3">
         <Text className="text-sm text-muted-foreground mb-2">Recent</Text>
         <ScrollView
@@ -336,22 +378,48 @@ function CategorySelector({
               No recent categories yet
             </Text>
           ) : (
-            recent.map(renderChip)
+            recent.map((c) => renderChip(c, true))
           )}
         </ScrollView>
       </View>
-      <View>
-        <Text className="text-sm text-muted-foreground mb-2">
-          All Categories
+
+      {/* Grouped categories (parent + children) */}
+      {grouped.map(({ parent, children }) => (
+        <View key={parent.id} className="mb-3">
+          <Text className="text-sm text-muted-foreground mb-2">{parent.name}</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalGap}
+          >
+            {children.map((c) => renderChip(c, false))}
+          </ScrollView>
+        </View>
+      ))}
+
+      {/* Standalone categories (no children) */}
+      {standalone.length > 0 && (
+        <View>
+          <Text className="text-sm text-muted-foreground mb-2">
+            {grouped.length > 0 ? 'Other' : 'All Categories'}
+          </Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalGap}
+          >
+            {standalone.map((c) => renderChip(c, false))}
+          </ScrollView>
+        </View>
+      )}
+
+      {/* Empty state */}
+      {categories.length === 0 && (
+        <Text className="text-muted-foreground text-xs">
+          No categories yet. Tap "Manage" to add some.
         </Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalGap}
-        >
-          {categories.map(renderChip)}
-        </ScrollView>
-      </View>
+      )}
+
       {showErrors && error ? (
         <Text className="text-destructive text-xs mt-2">{error}</Text>
       ) : null}
@@ -729,6 +797,7 @@ export default function CreateTransactionScreen() {
 
   const accounts = usePersonalStore((state) => state.accounts);
   const categories = usePersonalStore((state) => state.categories);
+  const fetchCategoriesFromStorage = usePersonalStore((state) => state.fetchCategoriesFromStorage);
   const transactions = usePersonalStore((state) => state.transactions);
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
   const fetchCategories = usePersonalStore((state) => state.fetchCategories);
@@ -773,8 +842,16 @@ export default function CreateTransactionScreen() {
 
   useEffect(() => {
     fetchAccounts();
-    fetchCategories();
-  }, [fetchAccounts, fetchCategories]);
+    // prefer local categories which are loaded at app start
+    fetchCategoriesFromStorage();
+  }, [fetchAccounts, fetchCategoriesFromStorage]);
+
+  // Ensure categories are refreshed when the screen gains focus (e.g., after returning from Settings)
+  useFocusEffect(
+    useCallback(() => {
+      fetchCategoriesFromStorage().catch(() => undefined);
+    }, [fetchCategoriesFromStorage]),
+  );
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEYS.lastType)
@@ -1035,14 +1112,22 @@ export default function CreateTransactionScreen() {
               currencyFormatter={currencyFormatter}
             />
             {formState.type !== "transfer" && (
-              <CategorySelector
-                categories={categories}
-                recent={recentCategories}
-                value={formState.categoryId}
-                onChange={setCategory}
-                error={errors.categoryId}
-                showErrors={categoryErrorVisible}
-              />
+              <View>
+                <View className="flex-row justify-between items-center mb-2">
+                  <Text className="text-sm text-muted-foreground">Category</Text>
+                  <Pressable onPress={() => router.push('/setting/categories')}>
+                    <Text className="text-xs text-primary">Manage</Text>
+                  </Pressable>
+                </View>
+                <CategorySelector
+                  categories={categories}
+                  recent={recentCategories}
+                  value={formState.categoryId}
+                  onChange={setCategory}
+                  error={errors.categoryId}
+                  showErrors={categoryErrorVisible}
+                />
+              </View>
             )}
             {formState.type === "transfer" ? (
               <TransferAccountSelectors

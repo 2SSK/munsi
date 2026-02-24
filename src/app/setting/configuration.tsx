@@ -61,7 +61,9 @@ export default function ConfigurationScreen() {
                         as={IconComponent}
                         size={20}
                         className={
-                          isActive ? "text-primary-foreground" : "text-foreground"
+                          isActive
+                            ? "text-primary-foreground"
+                            : "text-foreground"
                         }
                       />
                       <Text
@@ -105,17 +107,12 @@ export default function ConfigurationScreen() {
             />
           </SettingsSection>
 
-          {/* Components Section */}
-          <SettingsSection title="Components" icon={Boxes}>
-            <View className="px-4 py-3 border-b border-border/50">
-              <Text className="text-sm text-muted-foreground">
-                Preview reusable UI building blocks for upcoming releases.
-              </Text>
-            </View>
+          {/* Categories Section */}
+          <SettingsSection title="Categories" icon={Boxes}>
             <SettingsRow
-              title="Components Library"
-              description="Browse the component catalog"
-              onPress={() => router.push("/setting/components")}
+              title="Manage Categories"
+              description="Create and edit expense categories"
+              onPress={() => router.push("/setting/categories")}
               isLast
             />
           </SettingsSection>

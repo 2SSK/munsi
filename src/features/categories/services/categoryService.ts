@@ -6,7 +6,32 @@ try {
   supabase = require('@/services/supabase/client').supabase;
 } catch (e) {
   supabase = {
-    from: () => ({ select: async () => ({ data: [], error: null }), insert: async () => ({ data: null, error: null }), update: async () => ({ data: null, error: null }), upsert: async () => ({ data: null, error: null }) }),
+    from: () => ({ 
+      select: () => ({ 
+        eq: () => ({ 
+          is: () => ({ 
+            order: async () => ({ data: [], error: null }) 
+          }),
+          maybeSingle: async () => ({ data: null, error: null })
+        }),
+        single: async () => ({ data: null, error: null })
+      }), 
+      insert: () => ({ 
+        select: () => ({ 
+          single: async () => ({ data: null, error: null }) 
+        }) 
+      }), 
+      update: () => ({ 
+        eq: () => ({ 
+          select: () => ({ 
+            single: async () => ({ data: null, error: null }) 
+          }) 
+        }) 
+      }), 
+      upsert: () => ({ 
+        select: async () => ({ data: [], error: null }) 
+      }) 
+    }),
     channel: () => ({ on: () => ({ subscribe: () => {} }), subscribe: () => {} }),
     removeChannel: () => {},
   };
@@ -18,7 +43,7 @@ const table = 'categories';
 export const categoryService = {
   async listForUser(userId: string): Promise<CategoryRecord[]> {
     const { data, error } = await supabase
-      .from<CategoryRecord>(table)
+      .from(table)
       .select('*')
       .eq('user_id', userId)
       .is('deleted_at', null)
@@ -30,7 +55,7 @@ export const categoryService = {
 
   async getById(id: string): Promise<CategoryRecord | null> {
     const { data, error } = await supabase
-      .from<CategoryRecord>(table)
+      .from(table)
       .select('*')
       .eq('id', id)
       .maybeSingle();
@@ -41,7 +66,7 @@ export const categoryService = {
 
   async create(payload: Partial<CategoryRecord>) {
     const { data, error } = await supabase
-      .from<CategoryRecord>(table)
+      .from(table)
       .insert({ ...payload })
       .select()
       .single();
@@ -52,7 +77,7 @@ export const categoryService = {
 
   async update(id: string, payload: Partial<CategoryRecord>) {
     const { data, error } = await supabase
-      .from<CategoryRecord>(table)
+      .from(table)
       .update({ ...payload })
       .eq('id', id)
       .select()
@@ -65,7 +90,7 @@ export const categoryService = {
   // Soft delete
   async delete(id: string) {
     const { data, error } = await supabase
-      .from<CategoryRecord>(table)
+      .from(table)
       .update({ deleted_at: new Date().toISOString() })
       .eq('id', id)
       .select()
@@ -78,7 +103,7 @@ export const categoryService = {
   async reorder(updates: { id: string; position: number }[]) {
     // batch update positions
     const { data, error } = await supabase
-      .from<CategoryRecord>(table)
+      .from(table)
       .upsert(updates, { onConflict: 'id' })
       .select();
 

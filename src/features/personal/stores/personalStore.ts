@@ -20,6 +20,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Transaction, Account } from '@/types';
 import type {
   CreateTransactionInput,
@@ -29,6 +30,8 @@ import type {
 } from '../types';
 import { personalApi } from '../api';
 import { calculateStats, calculateCategoryBreakdown, filterByDateRange } from '../utils';
+import { localCategoryService } from '../services/localCategoryService';
+import { CATEGORIES_STORAGE_KEY } from '@/types/category';
 
 // ==========================================
 // Types
@@ -42,6 +45,7 @@ export interface CategoryWithIcon {
   name: string;
   icon: any; // LucideIcon from lucide-react-native
   color: string;
+  parentId?: string | null;
 }
 
 /**
@@ -70,6 +74,11 @@ export interface PersonalState {
   fetchAccounts: () => Promise<void>;
   fetchCategories: () => Promise<void>;
   fetchAll: () => Promise<void>;
+
+  fetchCategoriesFromStorage: () => Promise<void>;
+  createCategoryLocal: (payload: { id: string; name: string; parentId?: string | null; color?: string }) => Promise<void>;
+  updateCategoryLocal: (id: string, updates: { name?: string; parentId?: string | null; color?: string }) => Promise<void>;
+  deleteCategoryLocal: (id: string) => Promise<void>;
 
   // Actions - CRUD
   createTransaction: (data: CreateTransactionInput) => Promise<Transaction>;
@@ -155,7 +164,7 @@ export const usePersonalStore = create<PersonalState>()(
         }
       },
 
-      fetchAccounts: async () => {
+  fetchAccounts: async () => {
         set({ isLoadingAccounts: true, error: null }, false, 'fetchAccounts/start');
         
         try {
@@ -170,14 +179,103 @@ export const usePersonalStore = create<PersonalState>()(
 
       fetchCategories: async () => {
         set({ isLoadingCategories: true, error: null }, false, 'fetchCategories/start');
-        
+
         try {
           const categories = await personalApi.categories.list();
           set({ categories, isLoadingCategories: false }, false, 'fetchCategories/success');
         } catch (error) {
-          console.error('[Personal] Fetch categories failed:', error);
-          const errorMessage = getErrorMessage(error);
-          set({ error: errorMessage, isLoadingCategories: false }, false, 'fetchCategories/error');
+          console.error('[Personal] Fetch categories failed, falling back to local storage:', error);
+          // Try reading from AsyncStorage as a frontend-only fallback
+          try {
+            const raw = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            // parsed items should be { id, name, color, iconName? }
+            const mapped = (parsed || []).map((p: any) => ({
+              id: p.id,
+              name: p.name,
+              color: p.color || '#2563eb',
+              icon: undefined,
+              parentId: p.parentId ?? null,
+            }));
+            set({ categories: mapped, isLoadingCategories: false }, false, 'fetchCategories/local');
+          } catch (e) {
+            const errorMessage = getErrorMessage(error);
+            set({ error: errorMessage, isLoadingCategories: false }, false, 'fetchCategories/error');
+          }
+        }
+      },
+
+      // Frontend-only: load categories from AsyncStorage (used by Settings and Create Transaction)
+      fetchCategoriesFromStorage: async () => {
+        set({ isLoadingCategories: true, error: null }, false, 'fetchCategoriesFromStorage/start');
+        try {
+          // Seed defaults on first launch
+          await localCategoryService.seedDefaultsIfNeeded();
+          
+          const local = await localCategoryService.fetchAll();
+          const mapped = (local || []).map((p: any) => ({
+            id: p.id,
+            name: p.name,
+            color: p.color || '#2563eb',
+            icon: undefined,
+            parentId: p.parentId ?? null,
+          }));
+          set({ categories: mapped, isLoadingCategories: false }, false, 'fetchCategoriesFromStorage/success');
+        } catch (error) {
+          console.error('[Personal] fetchCategoriesFromStorage failed:', error);
+          set({ isLoadingCategories: false, error: getErrorMessage(error) }, false, 'fetchCategoriesFromStorage/error');
+        }
+      },
+
+      // Local category management persisted to AsyncStorage
+      createCategoryLocal: async (payload: { id: string; name: string; parentId?: string | null; color?: string }) => {
+        const { categories } = get();
+        const newCat = {
+          id: payload.id,
+          name: payload.name,
+          icon: undefined,
+          color: payload.color || '#9ca3af',
+        };
+        // optimistic update
+        set({ categories: [newCat, ...categories] }, false, 'createCategoryLocal/optimistic');
+        try {
+          const existing = await localCategoryService.fetchAll();
+          await localCategoryService.persistAll([
+            { id: payload.id, name: payload.name, parentId: payload.parentId ?? null, color: payload.color },
+            ...existing,
+          ]);
+        } catch (e) {
+          console.error('[Personal] createCategoryLocal persist failed', e);
+        }
+      },
+
+      updateCategoryLocal: async (id: string, updates: { name?: string; parentId?: string | null; color?: string }) => {
+        const { categories } = get();
+        const previous = categories;
+        const next = categories.map((c) => (c.id === id ? { ...c, name: updates.name ?? c.name, color: updates.color ?? c.color } : c));
+        set({ categories: next }, false, 'updateCategoryLocal/optimistic');
+        try {
+          const existing = await localCategoryService.fetchAll();
+          const persisted = existing.map((c) => (c.id === id ? { ...c, name: updates.name ?? c.name, parentId: updates.parentId ?? c.parentId, color: updates.color ?? c.color } : c));
+          await localCategoryService.persistAll(persisted);
+        } catch (e) {
+          console.error('[Personal] updateCategoryLocal persist failed', e);
+          set({ categories: previous }, false, 'updateCategoryLocal/rollback');
+        }
+      },
+
+      deleteCategoryLocal: async (id: string) => {
+        const { categories } = get();
+        const previous = categories;
+        const next = categories.filter((c) => c.id !== id);
+        set({ categories: next }, false, 'deleteCategoryLocal/optimistic');
+        try {
+          const existing = await localCategoryService.fetchAll();
+          const persisted = existing.filter((c) => c.id !== id).map((c) => (c.parentId === id ? { ...c, parentId: null } : c));
+          await localCategoryService.persistAll(persisted);
+        } catch (e) {
+          console.error('[Personal] deleteCategoryLocal persist failed', e);
+          set({ categories: previous }, false, 'deleteCategoryLocal/rollback');
         }
       },
 
