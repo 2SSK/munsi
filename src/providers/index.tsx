@@ -19,6 +19,7 @@ import { View, Text } from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
 import { ThemeProvider } from './ThemeProvider';
 import { MockDataProvider } from './MockDataProvider';
+import { AuthProvider } from './AuthProvider';
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -62,12 +63,23 @@ export function Providers({ children }: ProvidersProps) {
   return (
     <SafeAreaProvider>
       <ErrorBoundary FallbackComponent={ErrorFallback}>
-        <MockDataProvider>
-          <ThemeProvider>
-            {children}
-            <PortalHost />
-          </ThemeProvider>
-        </MockDataProvider>
+        {/* Use mock provider in dev by default; switch to real AuthProvider when
+            EXPO_PUBLIC_USE_MOCKS is explicitly set to 'false' in env for staging/prod */}
+        {process.env.EXPO_PUBLIC_USE_MOCKS === 'false' ? (
+          <AuthProvider>
+            <ThemeProvider>
+              {children}
+              <PortalHost />
+            </ThemeProvider>
+          </AuthProvider>
+        ) : (
+          <MockDataProvider>
+            <ThemeProvider>
+              {children}
+              <PortalHost />
+            </ThemeProvider>
+          </MockDataProvider>
+        )}
       </ErrorBoundary>
     </SafeAreaProvider>
   );
