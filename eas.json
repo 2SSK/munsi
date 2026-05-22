@@ -5,7 +5,6 @@
   "build": {
     "development": {
       "channel": "development",
-      "development": true,
       "distribution": "internal",
       "android": {
         "buildType": "apk"
