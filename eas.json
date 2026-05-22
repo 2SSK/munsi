@@ -5,8 +5,11 @@
   "build": {
     "development": {
       "channel": "development",
-      "developmentClient": true,
-      "distribution": "internal"
+      "development": true,
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     },
     "production": {
       "channel": "production",
