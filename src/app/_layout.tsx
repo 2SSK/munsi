@@ -1,5 +1,4 @@
 import { Loader } from "@/components/Loader";
-import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { cssInterop } from "nativewind";
@@ -71,15 +70,6 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({
-    JetBrainsMono: require("../assets/fonts/JetBrainsMono-Medium.ttf"),
-    SpaceMono: require("../assets/fonts/SpaceMono-Regular.ttf"),
-  });
-
-  if (!fontsLoaded) {
-    return <Loader />;
-  }
-
   return (
     <Providers>
       <RootLayoutNav />

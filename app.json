@@ -38,33 +38,7 @@
       [
         "expo-font",
         {
-          "fonts": [
-            "./src/assets/fonts/JetBrainsMono-Medium.ttf"
-          ],
-          "android": {
-            "fonts": [
-              {
-                "fontFamily": "JetBrainsMono",
-                "fontDefinitions": [
-                  {
-                    "path": "./src/assets/fonts/JetBrainsMono-Medium.ttf",
-                    "weight": 700,
-                    "style": "normal"
-                  },
-                  {
-                    "path": "./src/assets/fonts/JetBrainsMono-Medium.ttf",
-                    "weight": 700
-                  }
-                ]
-              }
-            ]
-          },
-          "ios": {
-            "fonts": [
-              "./src/assets/fonts/JetBrainsMono-Medium.ttf",
-              "./src/assets/fonts/JetBrainsMono-Medium.ttf"
-            ]
-          }
+          "fonts": ["./src/assets/fonts/JetBrainsMono-Medium.ttf"]
         }
       ]
     ],
