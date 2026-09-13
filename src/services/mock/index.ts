@@ -21,6 +21,14 @@ export {
   DEMO_CREDENTIALS 
 } from './data';
 
+// People data (People tab + person detail screens)
+export { mockPeople, mockPersonTransactions } from './data';
+export type { Person, PersonTransaction } from './data';
+
+// Income source data (Business tab + business detail screens)
+export { mockIncomeSources, mockSourceTransactions } from './data';
+export type { IncomeSource, IncomeSourceType, SourceTransaction } from './data';
+
 // Legacy mock data (kept for backward compatibility with category icons)
 export {
   mockAccounts,

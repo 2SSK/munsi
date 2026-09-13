@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/lib/utils';
-import { mockPeople, mockPersonTransactions, Person } from '@/data/mockData';
+import { mockPeople, mockPersonTransactions, Person } from '@/services/mock';
+import { useCurrency } from '@/features/settings';
 
 export default function PersonDetailScreen() {
   const router = useRouter();
@@ -36,8 +37,8 @@ export default function PersonDetailScreen() {
   const transactions = mockPersonTransactions.filter(t => t.personId === person.id);
   const quickNotes = ['Payment', 'Loan', 'Refund', 'Gift', 'Shared expense', 'Services'];
 
-  const formatCurrency = (value: number) => 
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(value));
+  const { format } = useCurrency();
+  const formatCurrency = (value: number) => format(Math.abs(value));
 
   const handleOpenForm = (type: 'credit' | 'debit') => {
     setTransactionType(type);

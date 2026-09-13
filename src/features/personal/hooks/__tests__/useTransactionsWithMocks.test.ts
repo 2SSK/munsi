@@ -74,13 +74,14 @@ const testTransactions = [
 
 describe('useTransactions', () => {
   beforeEach(() => {
+    // Mock current date to Feb 17, 2026 BEFORE resetting the store so the
+    // store's "current month" is computed against the faked clock.
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2026-02-17'));
+
     // Reset store to initial state
     usePersonalStore.getState().reset();
     jest.clearAllMocks();
-    
-    // Mock current date to Feb 17, 2026
-    jest.useFakeTimers();
-    jest.setSystemTime(new Date('2026-02-17'));
   });
 
   afterEach(() => {

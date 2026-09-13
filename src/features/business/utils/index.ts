@@ -27,6 +27,10 @@
  * ```
  */
 
+import {
+  formatCurrency as formatCurrencyShared,
+  formatCurrencyCompact as formatCurrencyCompactShared,
+} from '@/shared/utils/formatters';
 import type {
   Business,
   BusinessTransaction,
@@ -158,31 +162,22 @@ export function formatLastActivity(dateString: string): string {
  * Format currency amount
  * 
  * @param amount - Amount to format
- * @param currency - Currency code (default: 'USD')
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Formatted currency string
  */
-export function formatCurrency(amount: number, currency: string = 'USD'): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(amount);
+export function formatCurrency(amount: number, currency?: string): string {
+  return formatCurrencyShared(amount, currency);
 }
 
 /**
  * Format currency as compact notation
  * 
  * @param amount - Amount to format
- * @returns Compact formatted string (e.g., "$1.2K", "$3.5M")
+ * @param currency - Currency code (defaults to the shared formatter's currency)
+ * @returns Compact formatted string (e.g., "₹1.2K", "₹3.5M")
  */
-export function formatCurrencyCompact(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(amount);
+export function formatCurrencyCompact(amount: number, currency?: string): string {
+  return formatCurrencyCompactShared(amount, currency);
 }
 
 // ==========================================

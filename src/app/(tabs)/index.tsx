@@ -1,68 +1,60 @@
-import React, { useState, useMemo } from 'react';
-import { View, Text, SectionList, Pressable } from 'react-native';
+import React, { useEffect, useMemo } from 'react';
+import { ActivityIndicator, View, Text, SectionList, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TransactionRow } from '@/components/TransactionRow';
 import { Icon } from '@/components/ui/icon';
-import { mockTransactions, groupTransactionsByDate } from '@/data/mockData';
+import {
+  usePersonalStore,
+  useMonthlyTransactions,
+  useMonthlyStats,
+} from '@/features/personal/stores/personalStore';
+import { groupTransactionsByDate } from '@/features/personal/utils';
+import { useCurrency } from '@/features/settings';
 
 export default function ExpensesScreen() {
   const router = useRouter();
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const selectedMonth = usePersonalStore((state) => state.selectedMonth);
+  const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
+  const isLoading = usePersonalStore((state) => state.isLoading);
+  const fetchAll = usePersonalStore((state) => state.fetchAll);
 
-  // Filter transactions for current month
-  const monthTransactions = useMemo(() => {
-    const monthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
-    const monthEnd = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0);
-    
-    return mockTransactions.filter(t => {
-      const date = new Date(t.date);
-      return date >= monthStart && date <= monthEnd;
-    });
-  }, [currentMonth]);
+  // Month transactions and stats come from the personal store (selected month)
+  const monthTransactions = useMonthlyTransactions();
+  const stats = useMonthlyStats();
+
+  // Hydrate from the service layer (mock mode) on mount
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
   const groupedTransactions = useMemo(() => 
     groupTransactionsByDate(monthTransactions), 
     [monthTransactions]
   );
 
-  // Statistics
-  const stats = useMemo(() => {
-    const expenses = monthTransactions
-      .filter(t => t.type === 'expense')
-      .reduce((sum, t) => sum + t.amount, 0);
-      
-    const income = monthTransactions
-      .filter(t => t.type === 'income')
-      .reduce((sum, t) => sum + t.amount, 0);
-      
-    return {
-      expenses,
-      income,
-      total: income - expenses
-    };
-  }, [monthTransactions]);
-
-  const formatCurrency = (value: number) => 
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value);
+  const { format } = useCurrency();
     
   const formatMonth = (date: Date) => 
     date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
 
+  // Selected month as a Date (store keeps it as "YYYY-MM")
+  const [year, month] = selectedMonth.split('-').map(Number);
+  const currentMonth = new Date(year, month - 1, 1);
+
   // Check if we're on the current month (can't go forward)
   const now = new Date();
-  const isCurrentMonth = currentMonth.getFullYear() === now.getFullYear() 
-    && currentMonth.getMonth() === now.getMonth();
+  const isCurrentMonth = year === now.getFullYear() 
+    && month - 1 === now.getMonth();
 
   const changeMonth = (direction: 'prev' | 'next') => {
     if (direction === 'next' && isCurrentMonth) return; // Block future months
-    setCurrentMonth(prev => {
-      const newDate = new Date(prev);
-      newDate.setMonth(prev.getMonth() + (direction === 'next' ? 1 : -1));
-      return newDate;
-    });
+    const offset = direction === 'next' ? 1 : -1;
+    const newDate = new Date(year, month - 1 + offset, 1);
+    const key = `${newDate.getFullYear()}-${String(newDate.getMonth() + 1).padStart(2, '0')}`;
+    setSelectedMonth(key);
   };
 
   return (
@@ -107,19 +99,19 @@ export default function ExpensesScreen() {
           <View className="flex-1 bg-card rounded-xl p-3 border border-border/50">
             <Text className="text-[10px] text-muted-foreground mb-0.5">Income</Text>
             <Text className="text-sm font-semibold text-success">
-              +{formatCurrency(stats.income)}
+              +{format(stats.income)}
             </Text>
           </View>
           <View className="flex-1 bg-card rounded-xl p-3 border border-border/50">
             <Text className="text-[10px] text-muted-foreground mb-0.5">Expenses</Text>
             <Text className="text-sm font-semibold text-expense">
-              -{formatCurrency(stats.expenses)}
+              -{format(stats.expenses)}
             </Text>
           </View>
           <View className="flex-1 bg-card rounded-xl p-3 border border-border/50">
             <Text className="text-[10px] text-muted-foreground mb-0.5">Balance</Text>
-            <Text className={`text-sm font-semibold ${stats.total >= 0 ? 'text-success' : 'text-expense'}`}>
-              {formatCurrency(stats.total)}
+            <Text className={`text-sm font-semibold ${stats.balance >= 0 ? 'text-success' : 'text-expense'}`}>
+              {format(stats.balance)}
             </Text>
           </View>
         </View>
@@ -138,15 +130,21 @@ export default function ExpensesScreen() {
         contentContainerStyle={{ paddingBottom: 100 }}
         stickySectionHeadersEnabled={false}
         ListEmptyComponent={
-          <View className="items-center justify-center py-20 px-5">
-            <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
-              <Icon as={Wallet} size={28} className="text-muted-foreground" />
+          isLoading && monthTransactions.length === 0 ? (
+            <View className="items-center justify-center py-20 px-5">
+              <ActivityIndicator color="#94a3b8" />
             </View>
-            <Text className="font-medium text-foreground mb-1">No transactions</Text>
-            <Text className="text-sm text-muted-foreground text-center">
-              Tap the + button to add your first transaction
-            </Text>
-          </View>
+          ) : (
+            <View className="items-center justify-center py-20 px-5">
+              <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
+                <Icon as={Wallet} size={28} className="text-muted-foreground" />
+              </View>
+              <Text className="font-medium text-foreground mb-1">No transactions</Text>
+              <Text className="text-sm text-muted-foreground text-center">
+                Tap the + button to add your first transaction
+              </Text>
+            </View>
+          )
         }
       />
 

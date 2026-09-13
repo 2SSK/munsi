@@ -19,7 +19,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { mockPeople } from "@/data/mockData";
+import { mockPeople } from "@/services/mock";
+import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils"; // Assuming cn utility exists
 
 export default function PeopleScreen() {
@@ -30,11 +31,9 @@ export default function PeopleScreen() {
   const [newPersonNote, setNewPersonNote] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
 
-  const formatCurrency = (value: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(Math.abs(value));
+  const { format } = useCurrency();
+
+  const formatCurrency = (value: number) => format(Math.abs(value));
 
   // Filter people based on search
   const filteredPeople = useMemo(() => {

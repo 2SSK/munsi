@@ -19,7 +19,7 @@ import {
   SettingsRow,
 } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
-import { useCurrencyPreferences } from "@/features/settings";
+import { useCurrency } from "@/features/settings";
 import { useTheme } from "@/providers";
 import { cn } from "@/lib/utils";
 
@@ -33,7 +33,7 @@ export default function ConfigurationScreen() {
   const { theme, setTheme } = useTheme();
   const [pushNotifications, setPushNotifications] = useState(true);
   const [reminders, setReminders] = useState(true);
-  const { baseCurrency } = useCurrencyPreferences();
+  const { currency } = useCurrency();
 
   return (
     <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
@@ -126,7 +126,7 @@ export default function ConfigurationScreen() {
               rightElement={
                 <View className="px-2 py-1 rounded-full bg-secondary">
                   <Text className="text-xs font-semibold text-secondary-foreground">
-                    {baseCurrency.code}
+                    {currency}
                   </Text>
                 </View>
               }

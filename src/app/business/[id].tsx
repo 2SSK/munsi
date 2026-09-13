@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/lib/utils';
-import { mockIncomeSources, mockSourceTransactions, IncomeSource } from '@/data/mockData';
+import { mockIncomeSources, mockSourceTransactions, IncomeSource } from '@/services/mock';
+import { useCurrency } from '@/features/settings';
 
 export default function BusinessDetailScreen() {
   const router = useRouter();
@@ -42,8 +43,8 @@ export default function BusinessDetailScreen() {
     other: 'Other',
   };
 
-  const formatCurrency = (value: number) => 
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(value));
+  const { format } = useCurrency();
+  const formatCurrency = (value: number) => format(Math.abs(value));
 
   // Calculate totals
   const totalIncome = transactions

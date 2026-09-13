@@ -66,6 +66,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
+import { useCurrency } from "@/features/settings";
 import type {
   CategoryWithIcon,
   PersonalState,
@@ -830,14 +831,16 @@ export default function CreateTransactionScreen() {
   const amountHeroRef = useRef<AmountHeroHandle>(null);
   const descriptionInputRef = useRef<TextInput>(null!);
 
+  const { currency } = useCurrency();
+
   const currencyFormatter = useMemo(
     () =>
       new Intl.NumberFormat("en-US", {
         style: "currency",
-        currency: "USD",
+        currency,
         maximumFractionDigits: 2,
       }),
-    [],
+    [currency],
   );
 
   useEffect(() => {

@@ -21,6 +21,7 @@
  * ```
  */
 
+import { formatCurrency, formatCurrencyCompact } from '@/shared/utils/formatters';
 import type { Person, PersonTransaction } from '@/types';
 import type {
   PersonStats,
@@ -352,24 +353,21 @@ export function groupPeopleByType(people: Person[]): PeopleByType {
  * Format balance for display with sign
  * 
  * @param balance - Balance amount
- * @param currency - Currency code (default: 'USD')
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Formatted balance string
  * 
  * @example
  * ```typescript
- * formatBalance(500); // "+$500.00"
- * formatBalance(-200); // "-$200.00"
- * formatBalance(0); // "$0.00"
+ * formatBalance(500); // "+₹500.00"
+ * formatBalance(-200); // "-₹200.00"
+ * formatBalance(0); // "₹0.00"
  * ```
  */
 export function formatBalance(
   balance: number,
-  currency: string = 'USD'
+  currency?: string
 ): string {
-  const formatted = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  }).format(Math.abs(balance));
+  const formatted = formatCurrency(Math.abs(balance), currency);
 
   if (balance > 0) {
     return `+${formatted}`;
@@ -384,21 +382,17 @@ export function formatBalance(
  * Format balance as compact notation
  * 
  * @param balance - Balance amount
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Compact formatted balance
  * 
  * @example
  * ```typescript
- * formatBalanceCompact(1500); // "+$1.5K"
- * formatBalanceCompact(-2500); // "-$2.5K"
+ * formatBalanceCompact(1500); // "+₹1.5K"
+ * formatBalanceCompact(-2500); // "-₹2.5K"
  * ```
  */
-export function formatBalanceCompact(balance: number): string {
-  const formatted = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(Math.abs(balance));
+export function formatBalanceCompact(balance: number, currency?: string): string {
+  const formatted = formatCurrencyCompact(Math.abs(balance), currency);
 
   if (balance > 0) {
     return `+${formatted}`;

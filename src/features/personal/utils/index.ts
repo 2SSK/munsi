@@ -21,6 +21,7 @@
  * ```
  */
 
+import { formatCurrency, formatCurrencyCompact } from '@/shared/utils/formatters';
 import type { Transaction, TransactionGroup, MonthlyStats } from '../types';
 
 // ==========================================
@@ -170,26 +171,23 @@ export function getMonthBoundaries(date: Date): { start: Date; end: Date } {
  * Format amount with currency symbol
  * 
  * @param amount - Amount to format
- * @param currency - Currency code (default: 'USD')
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @param showSign - Whether to show +/- sign
  * @returns Formatted amount string
  * 
  * @example
  * ```typescript
- * formatAmount(1234.56);              // "$1,234.56"
+ * formatAmount(1234.56);              // "₹1,234.56"
  * formatAmount(1234.56, 'EUR');       // "€1,234.56"
- * formatAmount(1234.56, 'USD', true); // "+$1,234.56"
+ * formatAmount(1234.56, 'INR', true); // "+₹1,234.56"
  * ```
  */
 export function formatAmount(
   amount: number,
-  currency: string = 'USD',
+  currency?: string,
   showSign: boolean = false
 ): string {
-  const formatted = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  }).format(Math.abs(amount));
+  const formatted = formatCurrency(Math.abs(amount), currency);
   
   if (showSign && amount !== 0) {
     return amount > 0 ? `+${formatted}` : `-${formatted}`;
@@ -202,21 +200,17 @@ export function formatAmount(
  * Format amount as compact notation
  * 
  * @param amount - Amount to format
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Compact formatted amount
  * 
  * @example
  * ```typescript
- * formatAmountCompact(1234);    // "$1.2K"
- * formatAmountCompact(1234567); // "$1.2M"
+ * formatAmountCompact(1234);    // "₹1.2K"
+ * formatAmountCompact(1234567); // "₹1.2M"
  * ```
  */
-export function formatAmountCompact(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(amount);
+export function formatAmountCompact(amount: number, currency?: string): string {
+  return formatCurrencyCompact(amount, currency);
 }
 
 // ==========================================

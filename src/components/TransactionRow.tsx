@@ -13,8 +13,9 @@ import {
   ArrowUpRight,
   MoreHorizontal
 } from 'lucide-react-native';
-import { Transaction } from '@/data/mockData';
+import type { Transaction } from '@/services/mock';
 import { Icon } from '@/components/ui/icon';
+import { formatCurrency } from '@/shared/utils';
 
 interface TransactionRowProps {
   transaction: Transaction;
@@ -55,11 +56,7 @@ export function TransactionRow({ transaction, onPress }: TransactionRowProps) {
   const CategoryIcon = categoryIcons[transaction.category] || MoreHorizontal;
   const styles = categoryStyles[transaction.category] || categoryStyles.other;
   
-  const formattedAmount = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
-  }).format(Math.abs(transaction.amount));
+  const formattedAmount = formatCurrency(Math.abs(transaction.amount));
 
   return (
     <Pressable

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { View, Text, ScrollView, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
@@ -11,10 +11,11 @@ import {
 } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
 import {
-  categorySpending,
-  mockAccounts,
-  mockTransactions,
-} from "@/data/mockData";
+  usePersonalStore,
+  useMonthlyStats,
+  useCategorySpending,
+} from "@/features/personal/stores/personalStore";
+import { useCurrency } from "@/features/settings";
 
 // Theme-aligned colors for pie chart legend dots
 const CHART_COLORS = [
@@ -28,29 +29,33 @@ const CHART_COLORS = [
 
 export default function StatsScreen() {
   const router = useRouter();
+  const accounts = usePersonalStore((state) => state.accounts);
+  const fetchAll = usePersonalStore((state) => state.fetchAll);
 
-  const formatCurrency = (value: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(value);
+  const stats = useMonthlyStats();
+  const categorySpending = useCategorySpending();
+
+  // Hydrate the store if it hasn't been loaded yet (mock mode)
+  useEffect(() => {
+    if (accounts.length === 0) {
+      fetchAll();
+    }
+  }, [accounts.length, fetchAll]);
+
+  const { format: formatCurrency } = useCurrency();
 
   const totalSpending = categorySpending.reduce(
     (sum, c) => sum + c.amount,
     0,
   );
-  const totalBalance = mockAccounts.reduce(
+  const totalBalance = accounts.reduce(
     (sum, acc) => sum + acc.balance,
     0,
   );
 
-  // Calculate income / expense totals from mock transactions
-  const totalIncome = mockTransactions
-    .filter((t) => t.type === "income")
-    .reduce((s, t) => s + t.amount, 0);
-  const totalExpense = mockTransactions
-    .filter((t) => t.type === "expense")
-    .reduce((s, t) => s + t.amount, 0);
+  // Cash flow totals come from the store's monthly stats
+  const totalIncome = stats.income;
+  const totalExpense = stats.expenses;
   const incomePercent =
     totalIncome + totalExpense > 0
       ? Math.round((totalIncome / (totalIncome + totalExpense)) * 100)
@@ -176,7 +181,7 @@ export default function StatsScreen() {
           </View>
 
           <View className="gap-4">
-            {mockAccounts.map((account) => {
+            {accounts.map((account) => {
               const percentage =
                 Math.abs(account.balance / totalBalance) * 100;
               return (

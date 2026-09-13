@@ -12,7 +12,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { mockIncomeSources, IncomeSource } from "@/data/mockData";
+import { mockIncomeSources, IncomeSource } from "@/services/mock";
+import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils";
 
 export default function BusinessScreen() {
@@ -22,11 +23,7 @@ export default function BusinessScreen() {
   const [newSourceType, setNewSourceType] =
     useState<IncomeSource["type"]>("salary");
 
-  const formatCurrency = (value: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(value);
+  const { format: formatCurrency } = useCurrency();
 
   const totalMonthlyIncome = mockIncomeSources.reduce(
     (sum, s) => sum + s.monthlyIncome,

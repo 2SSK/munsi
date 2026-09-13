@@ -40,6 +40,11 @@ module.exports = {
     ')',
   ],
 
+  // Runs before test files are imported — sets the Supabase env vars that
+  // src/services/supabase/client.ts reads at module scope, so the client is
+  // constructible in tests (no global @supabase/supabase-js mock).
+  setupFiles: ['<rootDir>/jest-setup.ts'],
+
   // Setup files run after test framework
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
 

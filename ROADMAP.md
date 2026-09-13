@@ -1,0 +1,350 @@
+# Munsi — Implementation Roadmap
+
+Live tracking document. Check boxes off as you complete each item. Keep this file updated with the codebase.
+
+**Confirmed decisions (2026-09-13):**
+- Auth: **Google OAuth only** for v1 (phone OTP deferred — costs per SMS, revisit post-launch)
+- Currency: **INR default**, user-selectable via Settings → Currency
+- Architecture: **clean, modular, simple** — feature-scoped modules, single writer per feature (store), service interfaces as the only mock↔API seam, no dead code, no backward-compat layers
+
+**Global quality gates (every phase):**
+```bash
+npm run type-check   # must pass
+npm run test         # must stay green (target: 280/280)
+npm run lint         # no warnings
+git commit           # small, focused commits per task
+```
+
+---
+
+## Progress Tracker
+
+| Phase | Status |
+|-------|--------|
+| 0 — Stabilize | ✅ Complete (2026-09-13) |
+| 1 — Complete demo-data frontend | ⬜ |
+| 2 — Auth (Google OAuth) | ⬜ |
+| 3 — Supabase integration | ⬜ |
+| 4 — Backup + export/import | ⬜ |
+| 5 — v2 backlog | ⬜ |
+
+---
+
+## Architecture Principles (restate constantly)
+
+1. **One seam between mock and real data.** Service interfaces live in `src/services/types.ts`. Mock implementations:
+   `src/services/mock/*`. Real implementations: `src/services/api/*` (currently stubs throwing `NOT_IMPLEMENTED`). Screens NEVER touch either directly — they go through feature stores (`src/features/<feature>/stores/*`).
+2. **Stores are the single writer.** Optimistic CRUD lives in the store, not the screen. Screens call store actions; stores call services.
+3. **One canonical route per screen.** Duplicates get deleted, not reconciled (see Phase 0.5).
+4. **One formatter.** `formatCurrency(amount, currency)` lives in `src/shared/utils/formatters.ts`. Feature utils (`business/utils`, `people/utils`, `personal/utils`) currently each define their own with `USD` defaults — they must delegate to the shared one.
+5. **Feature modules own their domain.** `src/features/{personal,people,business,categories,settings}/` each contain `types`, `api`, `stores`, `hooks`, `services`, `utils`, `components`, `screens`.
+6. **Persisted user settings** (currency, passcode) live in one place: the settings feature, backed by AsyncStorage.
+
+---
+
+## Phase 0 — Stabilize
+
+**Objective:** green tests, one data layer, no duplicates, INR correct. Everything after this gets easier because the ground is solid.
+
+**Scope:** tests + data-layer consolidation + currency + cleanup. No new features.
+
+### 0.1 — Fix the 10 failing tests
+
+Files: 
+- `src/features/personal/hooks/__tests__/useMonthlyTransactions.test.ts` (6 failures — month navigation)
+- `src/features/personal/hooks/__tests__/useTransactions.test.ts` (1 — selected-month format)
+- `src/features/personal/hooks/__tests__/useTransactionsWithMocks.test.ts` (1)
+- `src/features/personal/stores/__tests__/personalStore.test.ts` (2 — initial state, month boundaries)
+- `src/providers/__tests__/Providers.test.tsx` (suite error — see 0.2)
+
+- [x] Read each failing test + its unit. The code was refactored (store now holds month state); the *tests* are stale, not the code. Update expectations to the current, correct behavior — do not revert the refactor.
+- [x] Verify month-boundary logic is actually correct (e.g. Jan 31 → Feb, Dec → Jan) while fixing the tests. If the code is wrong, fix the code and write the correct expectation. Found + fixed one genuine bug: `reset()` froze the month at module-import time; it now recomputes at call time.
+- [x] `npm run test` → 295/295 green (suite previously errored before running its 11 tests; all 19 suites now run).
+
+### 0.2 — Mock Supabase env in Jest
+
+Problem: `Providers.test.tsx` fails because the supabase client throws `supabaseUrl is required` — Jest never gets `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+
+- [x] Create `jest-setup.ts` beside the jest config, setting:
+  ```ts
+  process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://local.test.supabase.co'
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY = 'test-anon-key'
+  ```
+- [x] Wire it in the jest config (`setupFiles: ['<rootDir>/jest-setup.ts']` in `jest.config.js` — the repo's actual config).
+- [x] Prefer this over mocking `@supabase/supabase-js` globally — the client itself should be constructible in tests; mock at the service boundary instead.
+
+### 0.3 — One data layer
+
+Problem: two overlapping layers — deprecated barrel `src/data/mockData.ts` (screens import it directly) and the decomposed `src/services/mock/*` (used by feature api layers).
+
+- [x] `grep -rn "@/data/mockData" src/app src/features` → listed every consumer (Personal/People/Business tabs, detail screens, stats, TransactionRow).
+- [x] Points using the barrels' *data only*: switched to the feature api layer's mock mode / stores; `categorySpending` became a personal-store selector (`useCategorySpending`) consumed by stats.
+- [x] String helpers/constants (`mockPeople`, `mockIncomeSources`) → `src/services/mock/data/people.ts` + `incomeSources.ts`, exported via `src/services/mock/*`.
+- [x] Delete `src/data/mockData.ts` and the `@/data` alias usage. No consumer left behind (grep confirms zero refs).
+
+### 0.4 — Screens read stores, not data files
+
+- [x] `src/app/(tabs)/index.tsx` (Personal tab): reads the `personal` store (`usePersonalStore`, `useMonthlyTransactions`, `useMonthlyStats`), hydrates via `fetchAll()` (mock mode) on mount.
+- [x] `src/app/(tabs)/people.tsx`: re-pointed to `@/services/mock`; full store wiring deferred to Phase 1 (1.2) as scoped.
+- [x] `src/app/(tabs)/business.tsx` + `src/app/business/[id].tsx`: re-pointed to `@/services/mock`; store wiring deferred to 1.3 as scoped.
+- [x] `src/app/stats.tsx`: computes from `useMonthlyStats`/`useCategorySpending`/`usePersonalStore`; no mock imports.
+
+### 0.5 — Currency: INR default, selectable
+
+- [x] `src/shared/utils/formatters.ts`: default `currency` param changed from `'USD'` to `'INR'`.
+- [x] Delegate: `personal/utils`, `people/utils`, `business/utils` format helpers call the shared `formatCurrency` (pass through currency param, no local defaults).
+- [x] Compact formatter (`formatCurrencyCompact`) — added to shared, feature utils delegate.
+- [x] `src/features/settings/`: `settingsStore` added (Zustand + AsyncStorage persist, `currency` default `'INR'`), plus `constants.ts` (CURRENCIES list) and `useCurrency()` hook; 4 unit tests cover it.
+- [x] `src/app/setting/currency.tsx`: reads/writes the settings store; CURRENCIES constant-list rows with the active one checked; simplified (old picker-sheet + FX toggles deleted as obsolete).
+- [x] `useCurrency()` hook used across Personal tab, Stats, People detail, Business detail, Accounts, Settings→Configuration, Create-transaction (memo reacts to the selected currency). All hardcoded `'USD'` in screens removed (grep zero).
+- [x] Mock data is INR-flavored and now renders as ₹ via the shared formatter.
+
+### 0.6 — Kill duplicates
+
+AGENTS.md rule: delete obsolete paths, no compatibility layers.
+
+- [x] Create-transaction: `src/app/transaction/create.tsx` + the whole `src/app/transaction/` dir deleted; `src/app/create-transaction.tsx` remains the FAB target (and `src/features/personal/components/create-transaction/*` legacy components deleted — the screen now uses its own form).
+- [x] Categories: `src/app/settings/categories/` deleted; `src/app/setting/categories/` kept as the canonical route. No route refs to the deleted path remain.
+- [x] Test config: `mock-api/` json-server is not on disk and is referenced nowhere — mock mode is in-memory (`USE_MOCK_MODE` in `personalApi`), nothing to remove. The `mock-api` npm script remains in package.json but is harmless; consider removing it when the API swap lands (Phase 3).
+
+### Phase 0 — Acceptance
+
+- [x] `npm run validate` green — type-check clean, **295/295 tests across 19 suites** (278 pre-existing + 11 previously-erroring Providers tests + 4 new settings-store tests + 2 net-new from source fixes... counted via runner: 295 total).
+- [x] Personal tab renders ₹, correct months, from the store (mock mode).
+- [x] No imports of `@/data/mockData` remain (`grep -rn` confirms zero).
+- [x] Single `formatCurrency` in shared; feature utils delegate.
+- [x] `npm run type-check` passes after duplicate deletions.
+
+---
+
+## Phase 1 — Complete the demo-data frontend
+
+**Objective:** every screen fully functional against mock data through the store→service seam. Shapes must match the Supabase tables (compare against `supabase/migrations/001_init_schema.sql`) so Phase 3 is a pure service swap.
+
+### 1.1 — Transactions: edit, delete, search
+
+- [ ] `TransactionRow` (already accepts `onPress`): render it — tapping one opens a transaction detail/edit sheet (reuse create-transaction form component with an `update` mode).
+- [ ] Long-press (or delete button in the sheet) → confirm dialog → store `remove()` (optimistic, already in `personalStore`).
+- [ ] Search box on Personal tab → store selector filtering by category/note/payee.
+- [ ] Sync `personalStore` transactions shape to `transactions` table columns (check `id, user_id, account_id, category_id, type, amount, currency, date, note, created_at, updated_at`).
+
+### 1.2 — People: lend/borrow with interest + settle-up
+
+Schema anchors: `people`, `people_transactions` (has `interest`? verify columns in `001_init_schema.sql`; if not, add `interest_rate` to `people` in a new migration *later* — mock first, keep the model plain).
+
+- [ ] `people` store: `list/add/update/remove/settleUp`, hydrated from mock services.
+- [ ] Screen data model: `Person` + `PersonTransaction[]` ledger matching the tables.
+- [ ] **Interest (ByajKhata pattern):** optional `interestRate` per person (monthly %, applied manually or a `recomputeInterest()` store action — no cron in v1). Show accrued vs. paid interest in the ledger.
+- [ ] **Settle-up flow:** "Settle" button → creates a balancing `people_transaction` (payment), ledger shows net balance → 0.
+- [ ] **"Balance as of date":** ledger date filter showing net balance at any past date.
+- [ ] `src/app/(tabs)/people.tsx` + `src/app/people/[id].tsx`: full CRUD via store. Add person persists to the store (in-memory in mock mode).
+
+### 1.3 — Business: income sources + brick kiln P&L
+
+Schema anchors: `businesses`, `business_transactions`. Model BUSINESS as an income/expense stream, not just "salary".
+
+- [ ] `business` store: `list/add/update/remove`, hydrated from mock services.
+- [ ] **Brick kiln as a first-class business** ("Shah's Brick Kiln" seed): income (brick sales) + expense categories specific to kiln ops — raw materials (coal, clay), labour, transport/trucking, utilities. Reuse the categories tree (`parent_id`).
+- [ ] Monthly P&L view per business: `income − expenses` grouped by expense category — the money metric you actually care about.
+- [ ] `src/app/(tabs)/business.tsx` + `src/app/business/[id].tsx`: CRUD via store; add-source screen replaced by the same create-transaction form scoped to business mode (or a simple inline form — keep it simple).
+
+### 1.4 — Accounts: real CRUD + recomputed balances
+
+Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
+
+- [ ] `accounts` store: `list/add/update/remove`; balances recomputed from the transaction store (sum by `account_id`) instead of a stored stale number.
+- [ ] `src/app/setting/accounts.tsx`: add/edit/delete + active toggle; edit opens a small form (name, type, currency, opening balance).
+- [ ] Card type: show available credit (limit − balance) when `type='credit'`.
+
+### 1.5 — Categories: consolidated tree with subcategories
+
+- [ ] `categories` store hydrated from mock; `CategoryBase` model already has `parent_id`, `icon`, `color`, `position` — build the tree selector.
+- [ ] Category editor (consolidated screen from 0.6): add/edit/delete category + subcategory; pick icon (lucide set) + color.
+- [ ] Create-transaction form: category picker renders the tree (subcats nested).
+- [ ] Match `categories` table columns exactly.
+
+### 1.6 — Stats from stores
+
+- [ ] `src/app/stats.tsx`: replace mock imports — month picker + category pie/bars computed by store selectors (expense by category, income vs expense, top payees).
+- [ ] Add net worth line (accounts + lend/borrow net) if cheap; otherwise defer to v2 (5.x).
+
+### 1.7 — README refresh
+
+- [ ] Update to document: 4 tabs, feature architecture, mock/API seam + the switch, how to run tests, how to run mock mode, planned phases.
+
+### Phase 1 — Acceptance
+
+- [ ] Every screen works end-to-end on demo data; zero UI-only screens.
+- [ ] All mock models mirror Supabase table columns (diff against `001_init_schema.sql`).
+- [ ] `npm run validate` green; screens render correct ₹ and months.
+- [ ] `grep` for hardcoded `'USD'` in UI files → zero.
+
+---
+
+## Phase 2 — Auth: Google OAuth only
+
+**Objective:** sign in with Google → Supabase session → profile row exists → private routes guarded.
+
+**Supabase console setup (manual, one-time):**
+- [ ] Enable Google provider in Supabase Dashboard → Authentication → Providers; add your Google OAuth client ID/secret (from Google Cloud Console).
+- [ ] Add redirect URL: `mscom.sk.munsi://` (verify scheme from `app.json` — it's `munsi` unless EAS changed it; Supabase needs the *exact* callback, commonly `munsi://login-callback` or the `makeRedirectUri` output).
+- [ ] Note: phone OTP is deferred — do NOT enable it (SMS costs).
+
+### 2.1 — Dependencies
+
+- [ ] `npx expo install expo-web-browser expo-auth-session expo-crypto`
+- [ ] Confirm `app.json` scheme is set (it is: `munsi`) — this is the deep-link anchor.
+
+### 2.2 — Login screen
+
+- [ ] `src/app/login.tsx` (or `src/app/(auth)/login.tsx`): Munsi logo/title + "Continue with Google" button — single action, Tokyo Night styling.
+- [ ] Implement via Supabase OAuth pattern:
+  ```ts
+  import * as WebBrowser from 'expo-web-browser'
+  import { makeRedirectUri } from 'expo-auth-session'
+  const redirectTo = makeRedirectUri()           // munsi:// (deep link)
+  await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true } })
+  WebBrowser.openAuthSessionAsync(url, redirectTo)
+  ```
+  `onAuthStateChange` in `AuthProvider` receives `SIGNED_IN` — no polling needed.
+
+### 2.3 — Session → profile sync & guards
+
+- [ ] `src/providers/AuthProvider.tsx`: on `SIGNED_IN`, upsert `profiles` row (`id, email, full_name, avatar_url, default_currency='INR'`) — direct insert from `database.types.ts`, or the existing `upsert_profile` RPC if present in `002_rpcs.sql`.
+- [ ] Route guard in root layout (`src/app/_layout.tsx`): `session === null && route !== login` → redirect `/login`; show `AuthProvider`'s loading state while restoring session from AsyncStorage.
+- [ ] Settings screen: show signed-in email + Sign out button (calls `signOut`, clears local stores/cache).
+
+### 2.4 — Manual E2E verification
+
+- [ ] Fresh install (dev build or Expo Go with `scheme`): tap Google → browser → deep link back → app signed in.
+- [ ] Kill & relaunch → still signed in (AsyncStorage session restore).
+- [ ] Sign out → private routes redirect to `/login`.
+
+### Phase 2 — Acceptance
+
+- [ ] Sign-in/out works on a device, survives app restart.
+- [ ] `profiles` row created for the user with `default_currency='INR'`.
+- [ ] Unauthenticated users cannot reach tab screens.
+- [ ] `npm run validate` green.
+
+---
+
+## Phase 3 — Supabase integration (mock → API swap)
+
+**Objective:** every store reads/writes Supabase through the existing service seam. No architectural change — implement the stubs.
+
+### 3.0 — Schema sync (before coding)
+
+- [ ] `npx supabase gen types typescript --project-id llkyvmrsadrwiawbfcyt > src/types/database.types.ts` (project id from the file header)
+- [ ] Diff local mock models vs. table columns; note discrepancies this phase fixes.
+
+### 3.1 — Implement API services (currently `throw ServiceError.notImplemented`)
+
+Files: `src/services/api/accountService.ts`, `transactionService.ts`, `client.ts`, `index.ts`; feature stubs: `people/api/peopleApi.ts`, `business/api/businessApi.ts`, `personal/api/personalApi.ts`, `categories/*`.
+
+- [ ] `client.ts`: real HTTP layer via the existing supabase client (`src/services/supabase/client.ts`) — or if stores call services directly, implement services against supabase-js. No separate fetch wrapper needed; keep it simple.
+- [ ] `apiUserService`: `me()`, `updateProfile()` → `profiles` table.
+- [ ] `apiAccountService`: CRUD → `accounts` (RLS scopes to `user_id`).
+- [ ] `apiTransactionService`: CRUD + `getByMonth` → `transactions` (+ joins: category, account).
+- [ ] `people` + `people_transactions` services (incl. interest + settle-up writes).
+- [ ] `business` + `business_transactions` services.
+- [ ] `categories` service (tree query).
+- [ ] Every service maps DB Row ⇄ feature types; errors wrapped (existing `ServiceError` pattern).
+
+### 3.2 — Wire stores to API services
+
+- [ ] Feature stores accept the service via constructor/injection (they already take mocks) — pass API implementations. Use one env flag to choose:
+  ```ts
+  // src/config/index.ts
+  export const useApi = process.env.EXPO_PUBLIC_USE_API === 'true'
+  ```
+- [ ] Keep the flag default OFF until 3.4 lands; flip it per-feature as each service is verified.
+
+### 3.3 — Seed remote DB with demo dataset
+
+- [ ] Script under `supabase/seed/` (or `scripts/`): insert the same mock dataset (accounts, categories, transactions, people, businesses) for the test user — so local mock screens and remote screens look identical.
+- [ ] Verify seed idempotency (safe re-run).
+
+### 3.4 — Cutover & cleanup (only after all features verified)
+
+- [ ] Flip `EXPO_PUBLIC_USE_API=true`; run the full manual pass of every screen.
+- [ ] Delete mock services + mock-mode code paths + the flag (AGENTS.md: no compatibility layers). `src/services/mock/*`, mock branches in feature apis, `mock-api/` json-server file if unused.
+- [ ] `grep -rn "mockTransactions\|mockPeople\|mockAccounts\|mockIncomeSources" src` → zero.
+- [ ] Confirm RLS: a second (different) Supabase user can't read the first user's rows.
+
+### Phase 3 — Acceptance
+
+- [ ] All data on-device comes from Supabase (verify network tab / remove airplane mode test).
+- [ ] RLS enforced (cross-user isolation verified in console).
+- [ ] Zero mock imports remain; `EXPO_PUBLIC_USE_API` flag deleted.
+- [ ] `npm run validate` green.
+
+---
+
+## Phase 4 — Backup + export/import
+
+**Objective:** never lose data; get data out as xlsx/PDF; get it back in via import.
+
+### 4.1 — Dependencies
+
+- [ ] `npx expo install expo-file-system expo-sharing expo-document-picker`
+- [ ] `npm i xlsx` (SheetJS, Hermes-compatible) · `npm i pdf-lib` · `npm i file-saver`? — file-saver not needed in RN; use `expo-file-system` + `expo-sharing` only.
+
+### 4.2 — JSON backup / restore (Settings → Backup)
+
+- [ ] **Backup:** store `exportState()` selector → build one JSON payload {version, exportedAt, accounts, categories, transactions, people, peopleTransactions, businesses, businessTransactions, settings} → write to `FileSystem.documentDirectory` → `Sharing.shareAsync` (native share sheet → Drive/WhatsApp/files).
+- [ ] **Restore:** `expo-document-picker` → read file → validate `version` + shape → staged preview (counts per table) → confirm → transactional write through stores/services (all-or-nothing: on failure, leave data untouched).
+- [ ] Passcode screen (`src/app/setting/passcode.tsx`): NOW make it persist (AsyncStorage, small hash — not security-grade, note it) since backup contains sensitive data. Wire the "require passcode to restore" checkbox if present.
+
+### 4.3 — Excel export/import (xlsx)
+
+- [ ] **Export:** current month / custom date range → `.xlsx` workbook with sheets: Transactions (date, type, amount, currency, category, subcategory, account, note), Accounts, People with balances.
+- [ ] SheetJS: build workbook in memory → `XLSX.write(..., {type:'base64'})` → `expo-file-system` write → `expo-sharing` share.
+- [ ] **Import:** document picker → `XLSX.read` → map columns (enforce the export header names) → validate rows → upsert through services. Show row-level errors (date/amount parse failures) before committing.
+
+### 4.4 — PDF statements (pdf-lib)
+
+- [ ] **Monthly summary PDF:** header (month, totals, top categories) + transaction table → share/save.
+- [ ] **Per-person khata PDF** (People tab → person → statement): transactions list + accrued interest + **balance as of date** footer (ByajKhata parity) — the differentiator for lend/borrow.
+- [ ] pdf-lib: build doc in pure JS, `save()` → base64 → write → share (same pattern as xlsx).
+
+### Phase 4 — Acceptance
+
+- [ ] Backup → wipe-path (or fresh install) → restore → identical data.
+- [ ] xlsx export opens in Excel/Sheets; import round-trips (export → re-import → same numbers).
+- [ ] PDFs generate for a month and a person; shareable via system sheet.
+- [ ] Restore is validated before write (bad/mismatched file cannot corrupt current data).
+- [ ] `npm run validate` green.
+
+---
+
+## Phase 5 — v2 Backlog (deliberately NOT scheduled)
+
+Pick up only after Phases 0–4 ship and you've used the app for real. Schema runway already exists for all of these.
+
+- [ ] **5.1 Budgets** per category/month (`budgets` table exists; `scheduled-runner` edge function exists for monthly rollover) → progress bars on Personal tab.
+- [ ] **5.2 Recurring transactions** (salary, EMI) auto-insert (`recurring_transactions` exists; `scheduled-runner` already deployed).
+- [ ] **5.3 Receipts/photos** per transaction (`attachments` table + storage policies exist) → camera/image picker → attach.
+- [ ] **5.4 Net-wort view** (accounts + lend/borrow net) on Stats.
+- [ ] **5.5 Offline-first:** local cache + sync queue (only after API is stable — it's real complexity).
+- [ ] **5.6 Phone OTP login** — revisit ONLY if SMS cost is acceptable (~₹0.5–1 per OTP via TextLocal/Twilio) and you actually want it.
+- [ ] **5.7 Real passcode security** (expo-secure-store + proper hash) once backups hold sensitive data.
+
+---
+
+## Open Items (tracked, low urgency)
+
+- [ ] README fully up to date after Phase 1 (item 1.7; revisit after 3.4).
+- [ ] `src/services/mock/` currently contains both `data/` and `services/` — confirm the final split during 0.3 so mock services mirror the interface seam 1:1.
+- [ ] Verify `people_transactions` / `business_transactions` columns in `001_init_schema.sql` support interest fields; if missing, add a Phase-4/5 migration rather than squeezing into the mock model.
+- [ ] Decide PDF in v1 vs. v1.1 by Week 4 — scope guardrail, not commitment.
+
+---
+
+## Definition of Done — every phase
+
+- [ ] `npm run validate` green (type-check + full test suite)
+- [ ] No dead code / no duplicate routes / no mock imports after cutover
+- [ ] Every screen in the phase works on a device (Expo Go or dev build), dark + light theme
+- [ ] Roadmap checkboxes updated + any new open items appended
+- [ ] Small, focused commits with clear messages, pushed to `dev`

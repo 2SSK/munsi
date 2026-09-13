@@ -5,6 +5,7 @@ import { SettingsHeader, SettingsRow, SettingsButton } from "@/components/settin
 import { Icon } from "@/components/ui/icon";
 import { Account, AccountType } from "@/types";
 import { cn } from "@/lib/utils";
+import { useCurrency } from "@/features/settings";
 
 // Mock data - replace with actual data source
 const mockAccounts: Account[] = [
@@ -35,11 +36,7 @@ const accountIconColors: Record<AccountType, string> = {
 };
 
 export default function AccountsScreen() {
-  const formatCurrency = (value: number) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-    }).format(value);
+  const { format: formatCurrency } = useCurrency();
 
   const handleAddAccount = () => {
     // Navigate to add account screen or show modal

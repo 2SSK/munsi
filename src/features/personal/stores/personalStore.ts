@@ -490,7 +490,10 @@ export const usePersonalStore = create<PersonalState>()(
       // ==========================================
 
       reset: () => {
-        set(initialState, false, 'reset');
+        // Recompute the current month instead of reusing initialState.selectedMonth
+        // (frozen at module load): a reset must restore the *current* month, which
+        // may have rolled over since the module was imported.
+        set({ ...initialState, selectedMonth: getCurrentMonthString() }, false, 'reset');
       },
 
       setError: (error: string | null) => {
@@ -624,5 +627,63 @@ export function useIsLoading(): boolean {
       state.isLoadingTransactions ||
       state.isLoadingAccounts ||
       state.isLoadingCategories
+  );
+}
+
+/**
+ * Category spending item for display (Spending by Category)
+ */
+export interface CategorySpendingItem {
+  /** Display name of the category */
+  category: string;
+  /** Total spent in the selected month */
+  amount: number;
+  /** Percentage of total spending (0-100) */
+  percent: number;
+}
+
+/**
+ * Get category spending breakdown for the selected month
+ *
+ * Computes expense-only totals grouped by category, mapped to display names,
+ * ordered by amount descending. Replaces the static `categorySpending`
+ * constant that used to live in the deprecated mock data barrel.
+ *
+ * @returns Category spending items for the selected month
+ */
+export function useCategorySpending(): CategorySpendingItem[] {
+  return usePersonalStore(
+    useShallow((state) => {
+      const { transactions, categories, selectedMonth } = state;
+      const [year, month] = selectedMonth.split('-').map(Number);
+
+      const monthStart = new Date(year, month - 1, 1);
+      const monthEnd = new Date(year, month, 0);
+
+      const monthTransactions = transactions.filter((t) => {
+        const date = new Date(t.date);
+        return date >= monthStart && date <= monthEnd;
+      });
+
+      // Spending = expenses only
+      const expenseTransactions = monthTransactions.filter(
+        (t) => t.type === 'expense'
+      );
+      const breakdown = calculateCategoryBreakdown(expenseTransactions);
+      const nameById = new Map(categories.map((c) => [c.id, c.name]));
+
+      const total = Array.from(breakdown.values()).reduce(
+        (sum, amount) => sum + amount,
+        0
+      );
+
+      return Array.from(breakdown.entries())
+        .map(([categoryId, amount]) => ({
+          category: nameById.get(categoryId) ?? categoryId,
+          amount,
+          percent: total > 0 ? Math.round((amount / total) * 100) : 0,
+        }))
+        .sort((a, b) => b.amount - a.amount);
+    })
   );
 }

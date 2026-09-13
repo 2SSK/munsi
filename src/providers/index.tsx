@@ -36,7 +36,9 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
         Something went wrong
       </Text>
       <Text style={{ fontSize: 14, color: '#6b7280', textAlign: 'center', marginBottom: 20 }}>
-        {error instanceof Error ? error.message : 'An unexpected error occurred'}
+        {error instanceof Error && error.message
+          ? error.message
+          : 'An unexpected error occurred'}
       </Text>
       <Text
         style={{ fontSize: 16, color: '#3b82f6', textDecorationLine: 'underline' }}
