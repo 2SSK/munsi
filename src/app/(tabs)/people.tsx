@@ -1,58 +1,86 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
   ScrollView,
+  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  Plus,
-  ChevronRight,
-  User,
-  Search,
-  Phone,
-  Users,
-} from "lucide-react-native";
+import { Plus, ChevronRight, User, Search } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { mockPeople } from "@/services/mock";
 import { useCurrency } from "@/features/settings";
-import { cn } from "@/lib/utils"; // Assuming cn utility exists
+import { cn } from "@/lib/utils";
+import { usePeopleStore, useFilteredPeople } from "@/features/people";
 
 export default function PeopleScreen() {
   const router = useRouter();
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [newPersonName, setNewPersonName] = useState("");
-  const [newPersonPhone, setNewPersonPhone] = useState("");
   const [newPersonNote, setNewPersonNote] = useState("");
+  const [newPersonInterestRate, setNewPersonInterestRate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
+
+  const fetchPeople = usePeopleStore((state) => state.fetchPeople);
+  const createPerson = usePeopleStore((state) => state.createPerson);
 
   const { format } = useCurrency();
 
   const formatCurrency = (value: number) => format(Math.abs(value));
 
-  // Filter people based on search
-  const filteredPeople = useMemo(() => {
-    if (!searchQuery.trim()) return mockPeople;
-    const query = searchQuery.toLowerCase();
-    return mockPeople.filter(
-      (person) =>
-        person.name.toLowerCase().includes(query) ||
-        person.note?.toLowerCase().includes(query),
-    );
-  }, [searchQuery]);
+  useEffect(() => {
+    fetchPeople();
+  }, [fetchPeople]);
 
-  const handleAddPerson = () => {
-    // In a real app, this would add the person
-    setShowAddSheet(false);
-    setNewPersonName("");
-    setNewPersonPhone("");
-    setNewPersonNote("");
-  };
+  // Filter people based on search (store-backed)
+  const filteredPeople = useFilteredPeople(
+    { query: searchQuery },
+    "name"
+  );
+
+  const handleAddPerson = useCallback(() => {
+    const name = newPersonName.trim();
+    if (!name) {
+      Alert.alert("Name required", "Enter a name to add a person.");
+      return;
+    }
+
+    // Parse optional monthly interest rate (0-100), ignore empty
+    let interestRate: number | undefined;
+    if (newPersonInterestRate.trim()) {
+      const parsed = Number(newPersonInterestRate.trim());
+      if (Number.isNaN(parsed) || parsed < 0 || parsed > 100) {
+        Alert.alert(
+          "Invalid interest rate",
+          "Enter a rate between 0 and 100."
+        );
+        return;
+      }
+      interestRate = parsed;
+    }
+
+    setIsSaving(true);
+    createPerson({ name, note: newPersonNote.trim() || undefined, interestRate })
+      .then(() => {
+        setShowAddSheet(false);
+        setNewPersonName("");
+        setNewPersonNote("");
+        setNewPersonInterestRate("");
+      })
+      .catch((error) => {
+        console.error("[People] Add person failed:", error);
+        Alert.alert(
+          "Error",
+          error instanceof Error ? error.message : "Failed to add person"
+        );
+      })
+      .finally(() => setIsSaving(false));
+  }, [createPerson, newPersonName, newPersonInterestRate, newPersonNote]);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
@@ -100,6 +128,9 @@ export default function PeopleScreen() {
                   </Text>
                   <Text className="text-sm text-muted-foreground mt-0.5">
                     {person.transactionCount} transactions
+                    {person.interestRate
+                      ? ` · ${person.interestRate}%/mo`
+                      : ""}
                   </Text>
                 </View>
 
@@ -204,37 +235,6 @@ export default function PeopleScreen() {
 
           <View>
             <Text className="text-sm text-muted-foreground mb-2 font-medium">
-              Phone Number
-            </Text>
-            <View className="flex-row gap-2">
-              <View className="flex-1 relative">
-                <View className="absolute left-3 top-3.5 z-10">
-                  <Icon
-                    as={Phone}
-                    size={16}
-                    className="text-muted-foreground"
-                  />
-                </View>
-                <TextInput
-                  value={newPersonPhone}
-                  onChangeText={setNewPersonPhone}
-                  placeholder="Enter phone number"
-                  keyboardType="phone-pad"
-                  placeholderTextColor="#94a3b8"
-                  className="w-full bg-secondary text-foreground rounded-xl pl-10 pr-4 py-3.5 border-0 font-medium"
-                />
-              </View>
-              <TouchableOpacity
-                className="w-12 h-12 bg-secondary rounded-xl items-center justify-center"
-                activeOpacity={0.7}
-              >
-                <Icon as={Users} size={20} className="text-muted-foreground" />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          <View>
-            <Text className="text-sm text-muted-foreground mb-2 font-medium">
               Note (optional)
             </Text>
             <TextInput
@@ -246,10 +246,24 @@ export default function PeopleScreen() {
             />
           </View>
 
+          <View>
+            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+              Monthly interest rate % (optional)
+            </Text>
+            <TextInput
+              value={newPersonInterestRate}
+              onChangeText={setNewPersonInterestRate}
+              placeholder="e.g., 2 for 2% per month"
+              placeholderTextColor="#94a3b8"
+              keyboardType="decimal-pad"
+              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
+            />
+          </View>
+
           <View className="mt-2">
-            <Button size="lg" onPress={handleAddPerson}>
+            <Button size="lg" onPress={handleAddPerson} disabled={isSaving}>
               <Text className="text-primary-foreground font-medium">
-                Add Person
+                {isSaving ? "Adding..." : "Add Person"}
               </Text>
             </Button>
           </View>

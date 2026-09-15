@@ -70,6 +70,7 @@ export interface Person {
   note?: string;
   balance: number; // positive = they owe you, negative = you owe them
   transactionCount: number;
+  interestRate?: number; // monthly % rate (ByajKhata pattern)
 }
 
 export interface PersonTransaction {
@@ -79,6 +80,7 @@ export interface PersonTransaction {
   amount: number;
   type: 'credit' | 'debit'; // credit = they gave you, debit = you gave them
   date: string;
+  category?: 'principal' | 'interest'; // mock-only; Supabase column TBD
 }
 
 // ==================== Income Source Types ====================

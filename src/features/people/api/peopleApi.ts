@@ -56,6 +56,7 @@ const mockPeople: Person[] = [
     id: 'person-1',
     name: 'Alice Johnson',
     note: 'Freelance design client',
+    interestRate: 2,
     balance: 850.0,
     transactionCount: 5,
   },
@@ -77,6 +78,7 @@ const mockPeople: Person[] = [
     id: 'person-4',
     name: 'David Wilson',
     note: 'Personal loan',
+    interestRate: 1.5,
     balance: -500.0,
     transactionCount: 3,
   },
@@ -343,6 +345,7 @@ const peopleApi = {
         id: `person_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
         name: data.name,
         note: data.note,
+        interestRate: data.interestRate,
         balance: 0,
         transactionCount: 0,
       };
@@ -453,6 +456,7 @@ const peopleApi = {
         amount: data.amount,
         type: data.type,
         date: data.date,
+        category: data.category,
       };
 
       // Add to transactions

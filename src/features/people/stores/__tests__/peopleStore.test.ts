@@ -511,4 +511,323 @@ describe('peopleStore', () => {
       expect(totalBalance).toBe(-700);
     });
   });
+
+  // ==========================================
+  // Person Transaction Actions Tests
+  // ==========================================
+
+  describe('createPersonTransaction', () => {
+    beforeEach(async () => {
+      (peopleApi.list as jest.Mock).mockResolvedValueOnce(mockPeople);
+      await act(async () => {
+        await usePeopleStore.getState().fetchPeople();
+      });
+    });
+
+    it('should add a transaction optimistically and replace temp with real txn', async () => {
+      const realTxn: PersonTransaction = {
+        id: 'ptxn-real-1',
+        personId: 'person-1',
+        description: 'Payment received',
+        amount: 100,
+        type: 'credit',
+        date: '2026-02-20',
+      };
+      (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(realTxn);
+
+      const result = await act(async () => {
+        return usePeopleStore.getState().createPersonTransaction({
+          personId: 'person-1',
+          description: 'Payment received',
+          amount: 100,
+          type: 'credit',
+          date: '2026-02-20',
+        });
+      });
+
+      const state = usePeopleStore.getState();
+      // Temp replaced by real txn
+      expect(state.personTransactions['person-1']).toContainEqual(realTxn);
+      expect(
+        state.personTransactions['person-1'].some((t) =>
+          t.id.startsWith('temp_ptxn_')
+        )
+      ).toBe(false);
+      // Balance updated: 500 + 100 = 600
+      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(600);
+      expect(
+        state.people.find((p) => p.id === 'person-1')?.transactionCount
+      ).toBe(6);
+      expect(result).toEqual(realTxn);
+    });
+
+    it('should rollback transaction and person balance on error', async () => {
+      (peopleApi.createTransaction as jest.Mock).mockRejectedValueOnce(
+        new Error('Create failed')
+      );
+
+      await act(async () => {
+        try {
+          await usePeopleStore.getState().createPersonTransaction({
+            personId: 'person-1',
+            description: 'Payment received',
+            amount: 100,
+            type: 'credit',
+            date: '2026-02-20',
+          });
+          fail('Should have thrown');
+        } catch (e) {
+          // Expected
+        }
+      });
+
+      const state = usePeopleStore.getState();
+      expect(state.personTransactions['person-1']).toBeUndefined();
+      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(500);
+      expect(state.error).toBe('Create failed');
+    });
+  });
+
+  // ==========================================
+  // Interest & Settle-up Actions Tests
+  // ==========================================
+
+  describe('recomputeInterest', () => {
+    const interestPeople: Person[] = [
+      {
+        id: 'person-1',
+        name: 'Alice Johnson',
+        note: 'Freelance client',
+        balance: 500.0,
+        transactionCount: 5,
+        interestRate: 2,
+      },
+      {
+        id: 'person-2',
+        name: 'Bob Smith',
+        note: 'Landlord',
+        balance: -200.0,
+        transactionCount: 12,
+        interestRate: 5,
+      },
+      {
+        id: 'person-3',
+        name: 'Carol Davis',
+        balance: 0,
+        transactionCount: 3,
+        interestRate: 2,
+      },
+      {
+        id: 'person-4',
+        name: 'No Rate Person',
+        balance: 100,
+        transactionCount: 2,
+      },
+    ];
+
+    beforeEach(async () => {
+      (peopleApi.list as jest.Mock).mockResolvedValueOnce(interestPeople);
+      await act(async () => {
+        await usePeopleStore.getState().fetchPeople();
+      });
+    });
+
+    it('should accrue credit interest when they owe you (positive balance)', async () => {
+      // 500 * 2% = 10
+      const interestTxn: PersonTransaction = {
+        id: 'ptxn-int-1',
+        personId: 'person-1',
+        description: 'Interest accrued',
+        amount: 10,
+        type: 'credit',
+        date: '2026-02-20',
+        category: 'interest',
+      };
+      (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(
+        interestTxn
+      );
+
+      await act(async () => {
+        await usePeopleStore.getState().recomputeInterest('person-1');
+      });
+
+      expect(peopleApi.createTransaction).toHaveBeenCalledWith({
+        personId: 'person-1',
+        description: expect.stringContaining('Interest accrued'),
+        amount: 10,
+        type: 'credit',
+        date: expect.any(String),
+        category: 'interest',
+      });
+
+      const state = usePeopleStore.getState();
+      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(510);
+      expect(state.personTransactions['person-1']).toContainEqual(interestTxn);
+    });
+
+    it('should accrue debit interest when you owe them (negative balance)', async () => {
+      // 200 * 5% = 10
+      const interestTxn: PersonTransaction = {
+        id: 'ptxn-int-2',
+        personId: 'person-2',
+        description: 'Interest accrued',
+        amount: 10,
+        type: 'debit',
+        date: '2026-02-20',
+        category: 'interest',
+      };
+      (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(
+        interestTxn
+      );
+
+      await act(async () => {
+        await usePeopleStore.getState().recomputeInterest('person-2');
+      });
+
+      expect(peopleApi.createTransaction).toHaveBeenCalledWith({
+        personId: 'person-2',
+        description: expect.stringContaining('Interest accrued'),
+        amount: 10,
+        type: 'debit',
+        date: expect.any(String),
+        category: 'interest',
+      });
+
+      const state = usePeopleStore.getState();
+      expect(state.people.find((p) => p.id === 'person-2')?.balance).toBe(-210);
+    });
+
+    it('should throw if no interest rate is set', async () => {
+      await act(async () => {
+        try {
+          await usePeopleStore.getState().recomputeInterest('person-4');
+          fail('Should have thrown');
+        } catch (e) {
+          expect((e as Error).message).toContain(
+            'Set an interest rate on this person first'
+          );
+        }
+      });
+    });
+
+    it('should throw if balance is zero', async () => {
+      await act(async () => {
+        try {
+          await usePeopleStore.getState().recomputeInterest('person-3');
+          fail('Should have thrown');
+        } catch (e) {
+          expect((e as Error).message).toContain(
+            'Nothing to accrue interest on'
+          );
+        }
+      });
+    });
+
+    it('should throw if person not found', async () => {
+      await act(async () => {
+        try {
+          await usePeopleStore.getState().recomputeInterest('non-existent');
+          fail('Should have thrown');
+        } catch (e) {
+          expect((e as Error).message).toContain('not found');
+        }
+      });
+    });
+  });
+
+  describe('settleUp', () => {
+    beforeEach(async () => {
+      (peopleApi.list as jest.Mock).mockResolvedValueOnce(mockPeople);
+      await act(async () => {
+        await usePeopleStore.getState().fetchPeople();
+      });
+    });
+
+    it('should settle a positive balance with a debit entry', async () => {
+      // person-1 owes 500 → they pay → debit 500
+      const settleTxn: PersonTransaction = {
+        id: 'ptxn-set-1',
+        personId: 'person-1',
+        description: 'Settle up',
+        amount: 500,
+        type: 'debit',
+        date: '2026-02-20',
+        category: 'principal',
+      };
+      (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(
+        settleTxn
+      );
+
+      await act(async () => {
+        await usePeopleStore.getState().settleUp('person-1');
+      });
+
+      expect(peopleApi.createTransaction).toHaveBeenCalledWith({
+        personId: 'person-1',
+        description: 'Settle up',
+        amount: 500,
+        type: 'debit',
+        date: expect.any(String),
+        category: 'principal',
+      });
+
+      const state = usePeopleStore.getState();
+      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(0);
+      expect(state.personTransactions['person-1']).toContainEqual(settleTxn);
+    });
+
+    it('should settle a negative balance with a credit entry', async () => {
+      // person-2 owes 1200 → we pay → credit 1200
+      const settleTxn: PersonTransaction = {
+        id: 'ptxn-set-2',
+        personId: 'person-2',
+        description: 'Settle up',
+        amount: 1200,
+        type: 'credit',
+        date: '2026-02-20',
+        category: 'principal',
+      };
+      (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(
+        settleTxn
+      );
+
+      await act(async () => {
+        await usePeopleStore.getState().settleUp('person-2');
+      });
+
+      expect(peopleApi.createTransaction).toHaveBeenCalledWith({
+        personId: 'person-2',
+        description: 'Settle up',
+        amount: 1200,
+        type: 'credit',
+        date: expect.any(String),
+        category: 'principal',
+      });
+
+      const state = usePeopleStore.getState();
+      expect(state.people.find((p) => p.id === 'person-2')?.balance).toBe(0);
+    });
+
+    it('should throw if already settled', async () => {
+      await act(async () => {
+        try {
+          await usePeopleStore.getState().settleUp('person-3');
+          fail('Should have thrown');
+        } catch (e) {
+          expect((e as Error).message).toContain('already settled');
+        }
+      });
+    });
+
+    it('should throw if person not found', async () => {
+      await act(async () => {
+        try {
+          await usePeopleStore.getState().settleUp('non-existent');
+          fail('Should have thrown');
+        } catch (e) {
+          expect((e as Error).message).toContain('not found');
+        }
+      });
+    });
+  });
 });

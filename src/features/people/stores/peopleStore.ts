@@ -24,9 +24,11 @@ import type { Person, PersonTransaction } from '@/types';
 import type {
   CreatePersonInput,
   UpdatePersonInput,
+  CreatePersonTransactionInput,
   PersonFilters,
   PersonStats,
   PeopleByType,
+  InterestSummary,
 } from '../types';
 import { peopleApi } from '../api/peopleApi';
 import {
@@ -66,6 +68,15 @@ export interface PeopleState {
   updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
   deletePerson: (id: string) => Promise<void>;
 
+  // Actions - Interest & Settle-up (ByajKhata pattern)
+  recomputeInterest: (personId: string) => Promise<PersonTransaction>;
+  settleUp: (personId: string) => Promise<PersonTransaction>;
+
+  // Actions - Person Transaction
+  createPersonTransaction: (
+    data: CreatePersonTransactionInput
+  ) => Promise<PersonTransaction>;
+
   // Actions - Selection
   setSelectedPerson: (id: string | null) => void;
 
@@ -102,6 +113,13 @@ function getErrorMessage(error: unknown): string {
     return error.message;
   }
   return 'An unexpected error occurred. Please try again.';
+}
+
+/**
+ * Round money to 2 decimal places to avoid floating-point drift
+ */
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 // ==========================================
@@ -355,6 +373,208 @@ export const usePeopleStore = create<PeopleState>()(
       },
 
       // ==========================================
+      // Interest & Settle-up Actions (ByajKhata)
+      // ==========================================
+
+      recomputeInterest: async (personId: string) => {
+        const { people, personTransactions } = get();
+        const person = people.find((p) => p.id === personId);
+        if (!person) {
+          throw new Error(`Person ${personId} not found`);
+        }
+        if (!person.interestRate || person.interestRate <= 0) {
+          throw new Error('Set an interest rate on this person first');
+        }
+        if (person.balance === 0) {
+          throw new Error('Nothing to accrue interest on (balance is 0)');
+        }
+
+        // Interest accrues toward whoever holds the debt:
+        // balance > 0 → they owe you → credit entry (they owe more)
+        // balance < 0 → you owe them → debit entry (you owe more)
+        const type = person.balance > 0 ? 'credit' : 'debit';
+        const amount = roundMoney(
+          (Math.abs(person.balance) * person.interestRate) / 100
+        );
+
+        const now = new Date();
+        const monthLabel = now.toLocaleString('en-US', {
+          month: 'long',
+          year: 'numeric',
+        });
+
+        const transaction = await peopleApi.createTransaction({
+          personId,
+          description: `Interest accrued - ${monthLabel}`,
+          amount,
+          type,
+          date: now.toISOString(),
+          category: 'interest',
+        });
+
+        // Sync local state (person balance + cached ledger)
+        set(
+          (state) => ({
+            personTransactions: {
+              ...state.personTransactions,
+              [personId]: [
+                transaction,
+                ...(state.personTransactions[personId] || []),
+              ],
+            },
+            people: state.people.map((p) =>
+              p.id === personId
+                ? {
+                    ...p,
+                    balance: p.balance + (type === 'credit' ? amount : -amount),
+                    transactionCount: p.transactionCount + 1,
+                  }
+                : p
+            ),
+          }),
+          false,
+          'recomputeInterest/success'
+        );
+
+        return transaction;
+      },
+
+      settleUp: async (personId: string) => {
+        const { people, personTransactions } = get();
+        const person = people.find((p) => p.id === personId);
+        if (!person) {
+          throw new Error(`Person ${personId} not found`);
+        }
+        if (person.balance === 0) {
+          throw new Error('This person is already settled');
+        }
+
+        // Settle by creating a balancing entry in the opposite direction:
+        // balance > 0 → they pay you → debit entry brings them back to 0
+        // balance < 0 → you pay them → credit entry brings you back to 0
+        const type = person.balance > 0 ? 'debit' : 'credit';
+        const amount = roundMoney(Math.abs(person.balance));
+
+        const now = new Date();
+        const transaction = await peopleApi.createTransaction({
+          personId,
+          description: 'Settle up',
+          amount,
+          type,
+          date: now.toISOString(),
+          category: 'principal',
+        });
+
+        set(
+          (state) => ({
+            personTransactions: {
+              ...state.personTransactions,
+              [personId]: [
+                transaction,
+                ...(state.personTransactions[personId] || []),
+              ],
+            },
+            people: state.people.map((p) =>
+              p.id === personId
+                ? {
+                    ...p,
+                    balance: 0,
+                    transactionCount: p.transactionCount + 1,
+                  }
+                : p
+            ),
+          }),
+          false,
+          'settleUp/success'
+        );
+
+        return transaction;
+      },
+
+      // ==========================================
+      // Person Transaction Actions
+      // ==========================================
+
+      createPersonTransaction: async (
+        data: CreatePersonTransactionInput
+      ) => {
+        const { people, personTransactions } = get();
+        const person = people.find((p) => p.id === data.personId);
+
+        // Optimistic entry (temp id until the API confirms)
+        const tempId = `temp_ptxn_${Date.now()}`;
+        const optimisticTxn: PersonTransaction = {
+          id: tempId,
+          personId: data.personId,
+          description: data.description,
+          amount: data.amount,
+          type: data.type,
+          date: data.date,
+          category: data.category,
+        };
+
+        set(
+          (state) => ({
+            personTransactions: {
+              ...state.personTransactions,
+              [data.personId]: [
+                optimisticTxn,
+                ...(state.personTransactions[data.personId] || []),
+              ],
+            },
+            people: state.people.map((p) =>
+              p.id === data.personId
+                ? {
+                    ...p,
+                    balance:
+                      p.balance +
+                      (data.type === 'credit' ? data.amount : -data.amount),
+                    transactionCount: p.transactionCount + 1,
+                  }
+                : p
+            ),
+          }),
+          false,
+          'createPersonTransaction/optimistic'
+        );
+
+        try {
+          const txn = await peopleApi.createTransaction(data);
+
+          // Replace temp with real txn
+          set(
+            (state) => ({
+              personTransactions: {
+                ...state.personTransactions,
+                [data.personId]: (
+                  state.personTransactions[data.personId] || []
+                ).map((t) => (t.id === tempId ? txn : t)),
+              },
+            }),
+            false,
+            'createPersonTransaction/success'
+          );
+
+          return txn;
+        } catch (error) {
+          console.error('[People] Create transaction failed:', error);
+
+          // Rollback to captured pre-action state
+          set(
+            {
+              personTransactions,
+              people,
+              error: getErrorMessage(error),
+            } as Partial<PeopleState>,
+            false,
+            'createPersonTransaction/rollback'
+          );
+
+          throw error;
+        }
+      },
+
+      // ==========================================
       // Selection Actions
       // ==========================================
 
@@ -493,6 +713,65 @@ export function useTotalBalance(): number {
   return usePeopleStore(
     useShallow((state) => {
       return state.people.reduce((sum, p) => sum + p.balance, 0);
+    })
+  );
+}
+
+/**
+ * Interest breakdown for a person (ByajKhata pattern)
+ *
+ * @param personId - Person ID
+ * @returns Interest rate plus net interest accrued from interest-category entries
+ */
+export function useInterestSummary(personId: string): InterestSummary {
+  return usePeopleStore(
+    useShallow((state) => {
+      const person = state.people.find((p) => p.id === personId);
+      const transactions = state.personTransactions[personId] || [];
+
+      const rate = person?.interestRate ?? null;
+
+      // Net directional value of interest entries (credit adds, debit subtracts)
+      let net = 0;
+      for (const t of transactions) {
+        if (t.category === 'interest') {
+          net += t.type === 'credit' ? t.amount : -t.amount;
+        }
+      }
+
+      return {
+        rate,
+        accrued: roundMoney(net),
+        net: roundMoney(net),
+      };
+    })
+  );
+}
+
+/**
+ * Net balance for a person as of a given date (inclusive)
+ *
+ * @param personId - Person ID
+ * @param asOfDate - Balance cutoff date (ISO string); defaults to now
+ * @returns Net balance at that date (positive = they owe you)
+ */
+export function useBalanceAsOfDate(
+  personId: string,
+  asOfDate?: string
+): number {
+  return usePeopleStore(
+    useShallow((state) => {
+      const transactions = state.personTransactions[personId] || [];
+      const cutoff = asOfDate ? new Date(asOfDate) : new Date();
+
+      let balance = 0;
+      for (const t of transactions) {
+        if (new Date(t.date) <= cutoff) {
+          balance += t.type === 'credit' ? t.amount : -t.amount;
+        }
+      }
+
+      return roundMoney(balance);
     })
   );
 }

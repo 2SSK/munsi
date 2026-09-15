@@ -134,12 +134,13 @@ AGENTS.md rule: delete obsolete paths, no compatibility layers.
 
 Schema anchors: `people`, `people_transactions` (has `interest`? verify columns in `001_init_schema.sql`; if not, add `interest_rate` to `people` in a new migration *later* — mock first, keep the model plain).
 
-- [ ] `people` store: `list/add/update/remove/settleUp`, hydrated from mock services.
-- [ ] Screen data model: `Person` + `PersonTransaction[]` ledger matching the tables.
-- [ ] **Interest (ByajKhata pattern):** optional `interestRate` per person (monthly %, applied manually or a `recomputeInterest()` store action — no cron in v1). Show accrued vs. paid interest in the ledger.
-- [ ] **Settle-up flow:** "Settle" button → creates a balancing `people_transaction` (payment), ledger shows net balance → 0.
-- [ ] **"Balance as of date":** ledger date filter showing net balance at any past date.
-- [ ] `src/app/(tabs)/people.tsx` + `src/app/people/[id].tsx`: full CRUD via store. Add person persists to the store (in-memory in mock mode).
+- [x] `people` store: `list/add/update/remove/settleUp`, hydrated from mock services.
+- [x] Screen data model: `Person` + `PersonTransaction[]` ledger matching the tables.
+- [x] **Interest (ByajKhata pattern):** optional `interestRate` per person (monthly %, applied manually or a `recomputeInterest()` store action — no cron in v1). Show accrued vs. paid interest in the ledger.
+- [x] **Settle-up flow:** "Settle" button → creates a balancing `people_transaction` (payment), ledger shows net balance → 0.
+- [x] **"Balance as of date":** ledger date filter showing net balance at any past date.
+- [x] `src/app/(tabs)/people.tsx` + `src/app/people/[id].tsx`: full CRUD via store. Add person persists to the store (in-memory in mock mode).
+- [ ] **Deferred (Supabase phase):** `interest_rate` column on `people` + `interest` on `people_transactions` migration; `category` (`'principal'|'interest'`) column; phone field on person (UI placeholder `Phone` icon removed — schema has no phone column).
 
 ### 1.3 — Business: income sources + brick kiln P&L
 

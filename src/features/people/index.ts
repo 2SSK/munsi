@@ -40,6 +40,8 @@ export {
   usePeopleByType,
   useFilteredPeople,
   useTotalBalance,
+  useInterestSummary,
+  useBalanceAsOfDate,
   useIsLoading,
   type PeopleState,
 } from './stores';

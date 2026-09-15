@@ -35,6 +35,8 @@ export interface CreatePersonInput {
   name: string;
   /** Optional note about the person */
   note?: string;
+  /** Optional monthly interest rate (%) — ByajKhata pattern */
+  interestRate?: number;
 }
 
 /**
@@ -46,6 +48,8 @@ export interface UpdatePersonInput {
   name?: string;
   /** Note about the person */
   note?: string;
+  /** Optional monthly interest rate (%) — ByajKhata pattern */
+  interestRate?: number;
 }
 
 /**
@@ -73,6 +77,8 @@ export interface CreatePersonTransactionInput {
   type: 'credit' | 'debit';
   /** Transaction date (ISO format) */
   date: string;
+  /** Transaction category — mock-only; interest entries are highlighted in the ledger */
+  category?: 'principal' | 'interest';
 }
 
 /**
@@ -87,6 +93,8 @@ export interface UpdatePersonTransactionInput {
   type?: 'credit' | 'debit';
   /** Transaction date (ISO format) */
   date?: string;
+  /** Transaction category — mock-only */
+  category?: 'principal' | 'interest';
 }
 
 // ==========================================
@@ -134,6 +142,18 @@ export interface PersonStats {
   transactionCount: number;
   /** Date of last transaction */
   lastActivity: string | null;
+}
+
+/**
+ * Interest breakdown for a person (ByajKhata pattern)
+ */
+export interface InterestSummary {
+  /** Monthly interest rate (%), or null if not configured */
+  rate: number | null;
+  /** Net interest accrued via interest-category entries */
+  accrued: number;
+  /** Normalized credit/debit sum of interest-category entries */
+  net: number;
 }
 
 /**
@@ -186,6 +206,15 @@ export interface PeopleState {
   createPerson: (data: CreatePersonInput) => Promise<Person>;
   updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
   deletePerson: (id: string) => Promise<void>;
+
+  // Actions - Interest & Settle-up (ByajKhata pattern)
+  recomputeInterest: (personId: string) => Promise<PersonTransaction>;
+  settleUp: (personId: string) => Promise<PersonTransaction>;
+
+  // Actions - Person Transactions
+  createPersonTransaction: (
+    data: CreatePersonTransactionInput
+  ) => Promise<PersonTransaction>;
   
   // Actions - Selection
   setSelectedPerson: (id: string | null) => void;
