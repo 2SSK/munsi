@@ -123,10 +123,12 @@ AGENTS.md rule: delete obsolete paths, no compatibility layers.
 
 ### 1.1 — Transactions: edit, delete, search
 
-- [ ] `TransactionRow` (already accepts `onPress`): render it — tapping one opens a transaction detail/edit sheet (reuse create-transaction form component with an `update` mode).
-- [ ] Long-press (or delete button in the sheet) → confirm dialog → store `remove()` (optimistic, already in `personalStore`).
-- [ ] Search box on Personal tab → store selector filtering by category/note/payee.
-- [ ] Sync `personalStore` transactions shape to `transactions` table columns (check `id, user_id, account_id, category_id, type, amount, currency, date, note, created_at, updated_at`).
+- [x] Tap a `TransactionRow` → opens `/create-transaction` in edit mode (`transactionId` param); form prefills from the store, `TypeSelector` hidden (type is fixed to income/expense in edit), CTA becomes "Save Changes", header "Edit Expense/Income".
+- [x] Delete button in edit mode → confirm dialog → store `remove()` (optimistic) → back to the list.
+- [x] Search box on Personal tab → store `searchQuery` → `useFilteredTransactions` matches description, category name, or account name (case-insensitive); empty-state differentiates "No results" from "No transactions".
+- [x] Create-transaction form hook: edit-aware submit (`updateTransaction(id)` vs `createTransaction`), `initializeForm()` prefill via `INITIALIZE` action; AccountPills balance no longer hardcodes `$`.
+- [~] Sync `personalStore` transactions shape to `transactions` table columns — **deferred to the Supabase phase** (shape stays demo-friendly; simplest-implementation decision).
+- [x] Verified: `npm run validate` green — type-check clean, **308/308 tests across 20 suites** (295 + 4 new store search tests + 9 new `useTransactionForm` tests).
 
 ### 1.2 — People: lend/borrow with interest + settle-up
 

@@ -41,7 +41,7 @@ import {
   createInitialFormState,
 } from '../types/transactionForm';
 import { usePersonalStore } from '../stores/personalStore';
-import type { CreateTransactionInput } from '../types';
+import type { CreateTransactionInput, UpdateTransactionInput } from '../types';
 
 // ==========================================
 // Reducer
@@ -81,6 +81,11 @@ function formReducer(state: TransactionFormState, action: TransactionFormAction)
       return { ...state, toAccountId: action.payload };
     case 'SET_ACCOUNT':
       return { ...state, accountId: action.payload };
+    case 'INITIALIZE':
+      // Replace the whole state with a fresh base + provided overrides.
+      // Used by the edit flow to prefill the form from an existing
+      // transaction without carrying over stale values.
+      return createInitialFormState(action.payload);
     case 'RESET':
       return createInitialFormState();
     default:
@@ -119,6 +124,8 @@ export interface UseTransactionFormReturn {
   setFromAccount: (accountId: string | null) => void;
   /** Set destination account for transfer */
   setToAccount: (accountId: string | null) => void;
+  /** Prefill the form (edit mode). Replaces state with fresh base + overrides */
+  initializeForm: (initial: Partial<TransactionFormState>) => void;
   /** Pick image from gallery */
   pickImage: () => Promise<void>;
   /** Take photo with camera */
@@ -127,10 +134,22 @@ export interface UseTransactionFormReturn {
   removeAttachment: (uri: string) => void;
   /** Reset form to initial state */
   resetForm: () => void;
-  /** Validate and submit form */
+  /** Validate and submit form (creates or updates per options.transactionId) */
   handleSubmit: () => Promise<boolean>;
   /** Get combined datetime */
   getCombinedDateTime: () => Date;
+}
+
+/**
+ * Options for the transaction form
+ */
+export interface TransactionFormOptions {
+  /**
+   * When set, the form runs in edit mode: submitting calls
+   * `updateTransaction(transactionId, ...)` instead of `createTransaction(...)`.
+   * Prefill the fields with `initializeForm`.
+   */
+  transactionId?: string | null;
 }
 
 // ==========================================
@@ -183,13 +202,21 @@ function validateForm(state: TransactionFormState): TransactionFormErrors {
  * Handles form validation, image picking, and submission to the store.
  * 
  * @param onSuccess - Callback called after successful submission
+ * @param options - Optional configuration. Pass `{ transactionId }` to run in
+ * edit mode: submission updates the existing transaction instead of creating.
  * @returns Form state, actions, and handlers
  */
-export function useTransactionForm(onSuccess?: () => void): UseTransactionFormReturn {
-  const [formState, dispatch] = useReducer(formReducer, null, createInitialFormState);
+export function useTransactionForm(
+  onSuccess?: () => void,
+  options?: TransactionFormOptions,
+): UseTransactionFormReturn {
+  const [formState, dispatch] = useReducer(formReducer, undefined, createInitialFormState);
   const [isSubmitting, setIsSubmitting] = useReducer((_: boolean, value: boolean) => value, false);
   
   const createTransaction = usePersonalStore((state) => state.createTransaction);
+  const updateTransaction = usePersonalStore((state) => state.updateTransaction);
+
+  const editingId = options?.transactionId ?? null;
 
   // ==========================================
   // Computed Values
@@ -240,6 +267,10 @@ export function useTransactionForm(onSuccess?: () => void): UseTransactionFormRe
 
   const removeAttachment = useCallback((uri: string) => {
     dispatch({ type: 'REMOVE_ATTACHMENT', payload: uri });
+  }, []);
+
+  const initializeForm = useCallback((initial: Partial<TransactionFormState>) => {
+    dispatch({ type: 'INITIALIZE', payload: initial });
   }, []);
 
   const resetForm = useCallback(() => {
@@ -364,7 +395,19 @@ export function useTransactionForm(onSuccess?: () => void): UseTransactionFormRe
       const amount = parseFloat(formState.amount);
       const dateTime = getCombinedDateTime();
 
-      if (formState.type === 'transfer') {
+      if (editingId) {
+        // Edit mode: single update; the screen disables switching to
+        // transfer while editing, so type stays income/expense.
+        const input: UpdateTransactionInput = {
+          type: formState.type as 'income' | 'expense',
+          amount,
+          category: formState.categoryId!,
+          description: formState.description,
+          date: dateTime.toISOString(),
+          account: formState.accountId!,
+        };
+        await updateTransaction(editingId, input);
+      } else if (formState.type === 'transfer') {
         // Create transfer transactions
         const transferInput: CreateTransferInput = {
           fromAccountId: formState.fromAccountId!,
@@ -430,6 +473,8 @@ export function useTransactionForm(onSuccess?: () => void): UseTransactionFormRe
     formState,
     getCombinedDateTime,
     createTransaction,
+    updateTransaction,
+    editingId,
     resetForm,
     onSuccess,
   ]);
@@ -455,6 +500,7 @@ export function useTransactionForm(onSuccess?: () => void): UseTransactionFormRe
     pickImage,
     takePhoto,
     removeAttachment,
+    initializeForm,
     resetForm,
     handleSubmit,
     getCombinedDateTime,

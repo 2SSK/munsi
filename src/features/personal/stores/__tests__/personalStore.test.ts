@@ -5,8 +5,8 @@
  * Selector hooks are tested separately as integration tests.
  */
 
-import { act } from '@testing-library/react-native';
-import { usePersonalStore } from '../personalStore';
+import { act, renderHook } from '@testing-library/react-native';
+import { usePersonalStore, useFilteredTransactions } from '../personalStore';
 import { personalApi } from '../../api';
 import type { Transaction } from '@/types';
 
@@ -90,6 +90,7 @@ describe('personalStore', () => {
       expect(state.selectedMonth).toBe('2026-02');
       expect(state.selectedAccountId).toBeNull();
       expect(state.selectedCategoryId).toBeNull();
+      expect(state.searchQuery).toBe('');
     });
   });
 
@@ -411,6 +412,14 @@ describe('personalStore', () => {
       expect(usePersonalStore.getState().selectedCategoryId).toBe('cat-1');
     });
 
+    it('should set search query', () => {
+      act(() => {
+        usePersonalStore.getState().setSearchQuery('groceries');
+      });
+
+      expect(usePersonalStore.getState().searchQuery).toBe('groceries');
+    });
+
     it('should clear account filter with null', () => {
       act(() => {
         usePersonalStore.getState().setSelectedAccount('acc-1');
@@ -428,6 +437,7 @@ describe('personalStore', () => {
         usePersonalStore.getState().setSelectedMonth('2026-01');
         usePersonalStore.getState().setSelectedAccount('acc-1');
         usePersonalStore.getState().setSelectedCategory('cat-1');
+        usePersonalStore.getState().setSearchQuery('groceries');
       });
 
       act(() => {
@@ -438,6 +448,7 @@ describe('personalStore', () => {
       expect(state.selectedMonth).toBe('2026-02'); // Current month
       expect(state.selectedAccountId).toBeNull();
       expect(state.selectedCategoryId).toBeNull();
+      expect(state.searchQuery).toBe('');
     });
   });
 
@@ -522,6 +533,83 @@ describe('personalStore', () => {
       
       expect(monthStart.getDate()).toBe(1);
       expect(monthEnd.getDate()).toBe(28); // Feb 2026
+    });
+  });
+
+  // ==========================================
+  // Search Selector Tests
+  // ==========================================
+
+  describe('useFilteredTransactions with search', () => {
+    beforeEach(async () => {
+      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.categories.list as jest.Mock).mockResolvedValueOnce([
+        { id: 'food', name: 'Food', icon: null, color: 'orange' },
+        { id: 'salary', name: 'Salary', icon: null, color: 'green' },
+      ]);
+      (personalApi.accounts.list as jest.Mock).mockResolvedValueOnce([
+        { id: 'cash', name: 'Cash', type: 'cash', balance: 500 },
+        { id: 'bank', name: 'Bank', type: 'bank', balance: 2000 },
+      ]);
+
+      await act(async () => {
+        await usePersonalStore.getState().fetchAll();
+      });
+    });
+
+    it('returns all selected-month transactions for empty query', () => {
+      const { result } = renderHook(() => useFilteredTransactions());
+      // Jan 15 tx is outside the selected month (2026-02)
+      expect(result.current.map((t) => t.id)).toEqual(['2', '3']);
+    });
+
+    it('filters by description text', () => {
+      act(() => {
+        usePersonalStore.getState().setSearchQuery('income');
+      });
+      const { result } = renderHook(() => useFilteredTransactions());
+      expect(result.current.map((t) => t.id)).toEqual(['3']);
+    });
+
+    it('filters by category name', () => {
+      act(() => {
+        usePersonalStore.getState().setSearchQuery('salary');
+      });
+      const { result } = renderHook(() => useFilteredTransactions());
+      expect(result.current.map((t) => t.id)).toEqual(['3']);
+    });
+
+    it('filters by account name', () => {
+      act(() => {
+        usePersonalStore.getState().setSearchQuery('cash');
+      });
+      const { result } = renderHook(() => useFilteredTransactions());
+      expect(result.current.map((t) => t.id)).toEqual(['2']);
+    });
+
+    it('is case-insensitive', () => {
+      act(() => {
+        usePersonalStore.getState().setSearchQuery('February TRANSACTION');
+      });
+      const { result } = renderHook(() => useFilteredTransactions());
+      expect(result.current.map((t) => t.id)).toEqual(['2']);
+    });
+
+    it('returns empty when nothing matches', () => {
+      act(() => {
+        usePersonalStore.getState().setSearchQuery('zzzz');
+      });
+      const { result } = renderHook(() => useFilteredTransactions());
+      expect(result.current).toEqual([]);
+    });
+
+    it('combines with the month filter', () => {
+      act(() => {
+        usePersonalStore.getState().setSelectedMonth('2026-01');
+        usePersonalStore.getState().setSearchQuery('cash');
+      });
+      const { result } = renderHook(() => useFilteredTransactions());
+      expect(result.current.map((t) => t.id)).toEqual(['1']);
     });
   });
 });

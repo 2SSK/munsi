@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo } from 'react';
-import { ActivityIndicator, View, Text, SectionList, Pressable } from 'react-native';
+import { ActivityIndicator, View, Text, SectionList, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet } from 'lucide-react-native';
+import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet, Search, X } from 'lucide-react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TransactionRow } from '@/components/TransactionRow';
 import { Icon } from '@/components/ui/icon';
 import {
   usePersonalStore,
-  useMonthlyTransactions,
+  useFilteredTransactions,
   useMonthlyStats,
 } from '@/features/personal/stores/personalStore';
 import { groupTransactionsByDate } from '@/features/personal/utils';
@@ -18,11 +18,14 @@ export default function ExpensesScreen() {
   const router = useRouter();
   const selectedMonth = usePersonalStore((state) => state.selectedMonth);
   const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
+  const searchQuery = usePersonalStore((state) => state.searchQuery);
+  const setSearchQuery = usePersonalStore((state) => state.setSearchQuery);
   const isLoading = usePersonalStore((state) => state.isLoading);
   const fetchAll = usePersonalStore((state) => state.fetchAll);
 
   // Month transactions and stats come from the personal store (selected month)
-  const monthTransactions = useMonthlyTransactions();
+  // useFilteredTransactions applies month + account + category + search filters
+  const visibleTransactions = useFilteredTransactions();
   const stats = useMonthlyStats();
 
   // Hydrate from the service layer (mock mode) on mount
@@ -31,8 +34,8 @@ export default function ExpensesScreen() {
   }, [fetchAll]);
 
   const groupedTransactions = useMemo(() => 
-    groupTransactionsByDate(monthTransactions), 
-    [monthTransactions]
+    groupTransactionsByDate(visibleTransactions), 
+    [visibleTransactions]
   );
 
   const { format } = useCurrency();
@@ -115,13 +118,45 @@ export default function ExpensesScreen() {
             </Text>
           </View>
         </View>
+
+        {/* Search */}
+        <View className="mt-3">
+          <View className="flex-row items-center bg-secondary rounded-xl px-3 h-10 gap-2">
+            <Icon as={Search} size={16} className="text-muted-foreground" />
+            <TextInput
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              placeholder="Search transactions..."
+              placeholderTextColor="#94a3b8"
+              className="flex-1 text-sm text-foreground"
+              returnKeyType="search"
+              autoCorrect={false}
+              autoCapitalize="none"
+            />
+            {searchQuery.length > 0 && (
+              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+                <Icon as={X} size={16} className="text-muted-foreground" />
+              </Pressable>
+            )}
+          </View>
+        </View>
       </View>
 
       {/* Transaction List */}
       <SectionList
         sections={groupedTransactions}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <TransactionRow transaction={item} />}
+        renderItem={({ item }) => (
+          <TransactionRow
+            transaction={item}
+            onPress={() =>
+              router.push({
+                pathname: '/create-transaction',
+                params: { transactionId: item.id },
+              })
+            }
+          />
+        )}
         renderSectionHeader={({ section: { label } }) => (
           <View className="bg-background px-5 py-2 border-b border-border/30">
             <Text className="text-xs font-semibold text-muted-foreground uppercase">{label}</Text>
@@ -130,7 +165,7 @@ export default function ExpensesScreen() {
         contentContainerStyle={{ paddingBottom: 100 }}
         stickySectionHeadersEnabled={false}
         ListEmptyComponent={
-          isLoading && monthTransactions.length === 0 ? (
+          isLoading && visibleTransactions.length === 0 ? (
             <View className="items-center justify-center py-20 px-5">
               <ActivityIndicator color="#94a3b8" />
             </View>
@@ -139,10 +174,21 @@ export default function ExpensesScreen() {
               <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
                 <Icon as={Wallet} size={28} className="text-muted-foreground" />
               </View>
-              <Text className="font-medium text-foreground mb-1">No transactions</Text>
-              <Text className="text-sm text-muted-foreground text-center">
-                Tap the + button to add your first transaction
-              </Text>
+              {searchQuery.trim() ? (
+                <>
+                  <Text className="font-medium text-foreground mb-1">No results</Text>
+                  <Text className="text-sm text-muted-foreground text-center">
+                    Nothing matches "{searchQuery.trim()}"
+                  </Text>
+                </>
+              ) : (
+                <>
+                  <Text className="font-medium text-foreground mb-1">No transactions</Text>
+                  <Text className="text-sm text-muted-foreground text-center">
+                    Tap the + button to add your first transaction
+                  </Text>
+                </>
+              )}
             </View>
           )
         }

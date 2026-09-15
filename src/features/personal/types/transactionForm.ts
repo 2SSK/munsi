@@ -86,12 +86,19 @@ export type TransactionFormAction =
   | { type: 'SET_FROM_ACCOUNT'; payload: string | null }
   | { type: 'SET_TO_ACCOUNT'; payload: string | null }
   | { type: 'SET_ACCOUNT'; payload: string | null }
+  | { type: 'INITIALIZE'; payload: Partial<TransactionFormState> }
   | { type: 'RESET' };
 
 /**
  * Initial form state factory
+ *
+ * @param initial - Optional overrides applied on top of a fresh state. Used
+ * by the edit flow to prefill the form from an existing transaction while
+ * always starting from a clean date/time base.
  */
-export function createInitialFormState(): TransactionFormState {
+export function createInitialFormState(
+  initial?: Partial<TransactionFormState>,
+): TransactionFormState {
   const now = new Date();
   return {
     type: 'expense',
@@ -104,5 +111,6 @@ export function createInitialFormState(): TransactionFormState {
     fromAccountId: null,
     toAccountId: null,
     accountId: null,
+    ...initial,
   };
 }

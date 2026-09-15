@@ -60,6 +60,7 @@ import {
 } from "lucide-react-native";
 
 import { cn } from "@/shared/utils/cn";
+import { formatCurrency } from "@/shared/utils";
 import { SettingsHeader } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
@@ -470,7 +471,7 @@ const AccountPills = React.memo(
               {item.name}
             </Text>
             <Text className="text-xs text-muted-foreground mt-1">
-              ${item.balance.toLocaleString()}
+              {formatCurrency(item.balance)}
             </Text>
           </Pressable>
         );
@@ -796,12 +797,18 @@ export default function CreateTransactionScreen() {
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
 
+  // Edit mode: when a transactionId is provided we prefill the form and
+  // submit an update (and expose a Delete action) instead of creating.
+  const { transactionId } = useLocalSearchParams<{ transactionId?: string }>();
+  const isEditing = !!transactionId;
+
   const accounts = usePersonalStore((state) => state.accounts);
   const categories = usePersonalStore((state) => state.categories);
   const fetchCategoriesFromStorage = usePersonalStore((state) => state.fetchCategoriesFromStorage);
   const transactions = usePersonalStore((state) => state.transactions);
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
   const fetchCategories = usePersonalStore((state) => state.fetchCategories);
+  const deleteTransaction = usePersonalStore((state) => state.deleteTransaction);
 
   const {
     formState,
@@ -816,11 +823,14 @@ export default function CreateTransactionScreen() {
     setAccount,
     setFromAccount,
     setToAccount,
+    initializeForm,
     pickImage,
     takePhoto,
     removeAttachment,
     handleSubmit,
-  } = useTransactionForm();
+  } = useTransactionForm(undefined, {
+    transactionId: isEditing ? transactionId : null,
+  });
 
   const [isSaving, setIsSaving] = useState(false);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -855,6 +865,38 @@ export default function CreateTransactionScreen() {
       fetchCategoriesFromStorage().catch(() => undefined);
     }, [fetchCategoriesFromStorage]),
   );
+
+  // Edit mode: prefill the form from the existing transaction in the store.
+  // Runs once per transactionId (not on every focus) to avoid resetting
+  // user edits when returning to the screen.
+  const hasInitializedEdit = useRef(false);
+  useEffect(() => {
+    if (!isEditing || !transactionId || hasInitializedEdit.current) return;
+
+    const existing = usePersonalStore
+      .getState()
+      .transactions.find((t) => t.id === transactionId);
+    if (!existing) {
+      Alert.alert(
+        "Transaction not found",
+        "It may have been deleted.",
+        [{ text: "OK", onPress: () => router.back() }],
+      );
+      return;
+    }
+
+    const date = new Date(existing.date);
+    hasInitializedEdit.current = true;
+    initializeForm({
+      type: existing.type,
+      amount: String(existing.amount),
+      date,
+      time: date,
+      categoryId: existing.category ?? null,
+      description: existing.description ?? "",
+      accountId: existing.account || null,
+    });
+  }, [initializeForm, isEditing, router, transactionId]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEYS.lastType)
@@ -903,6 +945,7 @@ export default function CreateTransactionScreen() {
   }, [categoryMap, transactions]);
 
   useEffect(() => {
+    if (isEditing) return; // Edit mode prefills the account already
     if (!accounts.length) return;
     if (formState.type === "transfer") {
       if (!formState.fromAccountId) {
@@ -923,6 +966,7 @@ export default function CreateTransactionScreen() {
     formState.fromAccountId,
     formState.toAccountId,
     formState.type,
+    isEditing,
     mostUsedAccountId,
     setAccount,
     setFromAccount,
@@ -1017,6 +1061,16 @@ export default function CreateTransactionScreen() {
   }, [errors.amount, handleSubmit, isSaving, isValid, router]);
 
   const headerTitle = useMemo(() => {
+    if (isEditing) {
+      switch (formState.type) {
+        case "income":
+          return "Edit Income";
+        case "transfer":
+          return "Edit Transfer";
+        default:
+          return "Edit Expense";
+      }
+    }
     switch (formState.type) {
       case "expense":
         return "Add Expense";
@@ -1027,9 +1081,10 @@ export default function CreateTransactionScreen() {
       default:
         return "New Transaction";
     }
-  }, [formState.type]);
+  }, [formState.type, isEditing]);
 
   const ctaLabel = useMemo(() => {
+    if (isEditing) return "Save Changes";
     switch (formState.type) {
       case "expense":
         return "Add Expense";
@@ -1040,7 +1095,7 @@ export default function CreateTransactionScreen() {
       default:
         return "Save Transaction";
     }
-  }, [formState.type]);
+  }, [formState.type, isEditing]);
 
   const handleClose = useCallback(() => {
     if (formState.amount || formState.description) {
@@ -1056,6 +1111,30 @@ export default function CreateTransactionScreen() {
     }
     router.back();
   }, [formState.amount, formState.description, router]);
+
+  const handleDelete = useCallback(() => {
+    if (!transactionId) return;
+    Alert.alert("Delete transaction?", "This action cannot be undone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          deleteTransaction(transactionId)
+            .then(() => router.back())
+            .catch((error) => {
+              console.error("[CreateTransaction] Delete failed:", error);
+              Alert.alert(
+                "Error",
+                error instanceof Error
+                  ? error.message
+                  : "Failed to delete transaction",
+              );
+            });
+        },
+      },
+    ]);
+  }, [deleteTransaction, router, transactionId]);
 
   const amountErrorVisible = !!errors.amount && hasAttemptedSubmit;
   const categoryErrorVisible = !!errors.categoryId && hasAttemptedSubmit;
@@ -1104,7 +1183,34 @@ export default function CreateTransactionScreen() {
             }}
             keyboardShouldPersistTaps="handled"
           >
-            <TypeSelector value={formState.type} onChange={handleTypeChange} />
+            {isEditing ? (
+              <View className="flex-row items-center justify-center gap-2 py-3">
+                <View
+                  className={cn(
+                    "px-4 py-1.5 rounded-full",
+                    formState.type === "income"
+                      ? "bg-[rgba(34,197,94,0.12)]"
+                      : "bg-[rgba(239,68,68,0.12)]",
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      "font-semibold text-sm",
+                      formState.type === "income"
+                        ? "text-[#16a34a]"
+                        : "text-[#ef4444]",
+                    )}
+                  >
+                    {formState.type === "income" ? "Income" : "Expense"}
+                  </Text>
+                </View>
+                <Text className="text-xs text-muted-foreground">
+                  Type is fixed while editing
+                </Text>
+              </View>
+            ) : (
+              <TypeSelector value={formState.type} onChange={handleTypeChange} />
+            )}
             <AmountHeroSection
               ref={amountHeroRef}
               value={formState.amount}
@@ -1195,6 +1301,19 @@ export default function CreateTransactionScreen() {
             className="bg-card border-t border-muted-foreground/10"
             style={[styles.saveBar, { paddingBottom: insets.bottom }]}
           >
+            {isEditing ? (
+              <Pressable
+                onPress={handleDelete}
+                className="py-2 items-center"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel="Delete transaction"
+              >
+                <Text className="text-destructive font-semibold text-sm">
+                  Delete Transaction
+                </Text>
+              </Pressable>
+            ) : null}
             <Button
               onPress={handleSave}
               disabled={!isValid || isSaving}

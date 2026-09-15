@@ -68,6 +68,7 @@ export interface PersonalState {
   selectedMonth: string; // YYYY-MM format
   selectedAccountId: string | null;
   selectedCategoryId: string | null;
+  searchQuery: string;
 
   // Actions - Data Fetching
   fetchTransactions: (filters?: TransactionFilters) => Promise<void>;
@@ -89,6 +90,7 @@ export interface PersonalState {
   setSelectedMonth: (month: string) => void;
   setSelectedAccount: (accountId: string | null) => void;
   setSelectedCategory: (categoryId: string | null) => void;
+  setSearchQuery: (query: string) => void;
   clearFilters: () => void;
 
   // Actions - State Management
@@ -111,6 +113,7 @@ const initialState = {
   selectedMonth: getCurrentMonthString(),
   selectedAccountId: null,
   selectedCategoryId: null,
+  searchQuery: '',
 };
 
 /**
@@ -473,12 +476,17 @@ export const usePersonalStore = create<PersonalState>()(
         set({ selectedCategoryId: categoryId }, false, 'setSelectedCategory');
       },
 
+      setSearchQuery: (query: string) => {
+        set({ searchQuery: query }, false, 'setSearchQuery');
+      },
+
       clearFilters: () => {
         set(
           {
             selectedMonth: getCurrentMonthString(),
             selectedAccountId: null,
             selectedCategoryId: null,
+            searchQuery: '',
           },
           false,
           'clearFilters'
@@ -588,7 +596,9 @@ export function useCategoryBreakdown(): Record<string, number> {
 export function useFilteredTransactions(): Transaction[] {
   return usePersonalStore(
     useShallow((state) => {
-      let { transactions, selectedMonth, selectedAccountId, selectedCategoryId } = state;
+      let { transactions, selectedMonth, selectedAccountId, selectedCategoryId, searchQuery } = state;
+      const categories = state.categories;
+      const accounts = state.accounts;
       
       // Filter by month
       if (selectedMonth) {
@@ -610,6 +620,30 @@ export function useFilteredTransactions(): Transaction[] {
       // Filter by category
       if (selectedCategoryId) {
         transactions = transactions.filter((t) => t.category === selectedCategoryId);
+      }
+
+      // Filter by free-text search (description, category name, account name)
+      if (searchQuery.trim()) {
+        const query = searchQuery.trim().toLowerCase();
+        const categoryNameById = new Map(
+          categories.map((c) => [c.id, c.name.toLowerCase()])
+        );
+        const accountNameById = new Map(
+          accounts.map((a) => [a.id, a.name.toLowerCase()])
+        );
+
+        transactions = transactions.filter((t) => {
+          const description = (t.description ?? '').toLowerCase();
+          const categoryName =
+            categoryNameById.get(t.category) ?? t.category.toLowerCase();
+          const accountName =
+            accountNameById.get(t.account) ?? t.account.toLowerCase();
+          return (
+            description.includes(query) ||
+            categoryName.includes(query) ||
+            accountName.includes(query)
+          );
+        });
       }
       
       return transactions;
