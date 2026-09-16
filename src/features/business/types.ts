@@ -341,3 +341,26 @@ export interface BusinessTypeGroup {
   /** Total income for this type */
   totalIncome: number;
 }
+
+// ==========================================
+// Profit & Loss Types
+// ==========================================
+
+/**
+ * Monthly profit & loss for a single business.
+ * The money metric: income − expenses grouped by expense category.
+ */
+export interface MonthlyPnL {
+  /** Business ID the P&L covers */
+  businessId: string;
+  /** Month key (YYYY-MM) */
+  month: string;
+  /** Total income for the month */
+  income: number;
+  /** Total expenses for the month */
+  expenses: number;
+  /** Net = income − expenses */
+  net: number;
+  /** Expense breakdown by category (uncategorized -> 'other') */
+  byCategory: Record<string, number>;
+}

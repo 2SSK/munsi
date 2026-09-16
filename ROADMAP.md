@@ -146,10 +146,11 @@ Schema anchors: `people`, `people_transactions` (has `interest`? verify columns 
 
 Schema anchors: `businesses`, `business_transactions`. Model BUSINESS as an income/expense stream, not just "salary".
 
-- [ ] `business` store: `list/add/update/remove`, hydrated from mock services.
-- [ ] **Brick kiln as a first-class business** ("Shah's Brick Kiln" seed): income (brick sales) + expense categories specific to kiln ops — raw materials (coal, clay), labour, transport/trucking, utilities. Reuse the categories tree (`parent_id`).
-- [ ] Monthly P&L view per business: `income − expenses` grouped by expense category — the money metric you actually care about.
-- [ ] `src/app/(tabs)/business.tsx` + `src/app/business/[id].tsx`: CRUD via store; add-source screen replaced by the same create-transaction form scoped to business mode (or a simple inline form — keep it simple).
+- [x] `business` store: `list/add/update/remove`, hydrated from mock services.
+- [x] **Brick kiln as a first-class business** ("Shah's Brick Kiln" seed): income (brick sales) + expense categories specific to kiln ops — raw materials (coal, clay), labour, transport/trucking, utilities. (Categories constants defined in `business/utils` as `BUSINESS_CATEGORIES`; formal tree with `parent_id` deferred to the categories feature in 1.5.)
+- [x] Monthly P&L view per business: `income − expenses` grouped by expense category — the money metric you actually care about. `calculateMonthlyPnL` util + memoized `useBusinessMonthlyPnL` selector + month navigation on the detail screen.
+- [x] `src/app/(tabs)/business.tsx` + `src/app/business/[id].tsx`: CRUD via store; add-source screen replaced by the same create-transaction form scoped to business mode (with category chips). Business tab (list + add via store, no raw mock imports).
+- [ ] **Deferred (Supabase/categories phase):** replace `BUSINESS_CATEGORIES` constants with the categories tree (`parent_id`) when 1.5 lands; `businesses.description`/`transaction_count` denormalized column sync in real API mode.
 
 ### 1.4 — Accounts: real CRUD + recomputed balances
 

@@ -12,6 +12,7 @@ export {
   useSelectedBusinessStats,
   useBusinessStats,
   useBusinessTransactions,
+  useBusinessMonthlyPnL,
   useActiveBusinesses,
   useIsLoading,
   type BusinessState,

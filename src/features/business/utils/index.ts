@@ -41,6 +41,7 @@ import type {
   SortDirection,
   BusinessTypeGroup,
   IncomeSourceType,
+  MonthlyPnL,
 } from '../types';
 
 // ==========================================
@@ -70,6 +71,48 @@ export const INCOME_TYPE_COLORS: Record<IncomeSourceType, string> = {
   rental: 'cyan',
   other: 'gray',
 };
+
+// ==========================================
+// Expense Category Utilities (kiln ops)
+// ==========================================
+
+/**
+ * Canonical brick-kiln expense categories.
+ * Mirrors values stored in `business_transactions.category` and used by the
+ * monthly P&L breakdown. Reused by the transaction form and P&L view.
+ */
+export const BUSINESS_CATEGORIES = [
+  'sales',
+  'coal',
+  'clay',
+  'labour',
+  'transport',
+  'utilities',
+  'other',
+] as const;
+
+export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
+
+/**
+ * Display labels for business categories
+ */
+export const CATEGORY_LABELS: Record<BusinessCategory, string> = {
+  sales: 'Sales',
+  coal: 'Coal',
+  clay: 'Clay',
+  labour: 'Labour',
+  transport: 'Transport',
+  utilities: 'Utilities',
+  other: 'Other',
+};
+
+/**
+ * Get display label for a business expense/income category
+ */
+export function getCategoryLabel(category: string | null | undefined): string {
+  if (!category) return 'Other';
+  return CATEGORY_LABELS[category as BusinessCategory] || category;
+}
 
 /**
  * Get display label for income source type
@@ -318,6 +361,64 @@ export function calculateSingleBusinessStats(
     averageMonthly,
     trend,
     momChange,
+  };
+}
+
+// ==========================================
+// Profit & Loss
+// ==========================================
+
+/**
+ * Monthly profit & loss for a business.
+ * Income − expenses grouped by expense category (uncategorized → 'other').
+ *
+ * @param businessId - Business to compute P&L for
+ * @param transactions - All business transactions (will be filtered)
+ * @param month - Target month key 'YYYY-MM' (defaults to current month)
+ */
+export function calculateMonthlyPnL(
+  businessId: string,
+  transactions: BusinessTransaction[],
+  month?: string
+): MonthlyPnL {
+  const target = month || (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  const [yearStr, monthStr] = target.split('-');
+  const year = Number(yearStr);
+  const monthIdx = Number(monthStr) - 1; // 0-indexed
+
+  const monthStart = new Date(year, monthIdx, 1);
+  const monthEnd = new Date(year, monthIdx + 1, 0, 23, 59, 59, 999);
+
+  let income = 0;
+  let expenses = 0;
+  const byCategory: Record<string, number> = {};
+
+  for (const txn of transactions) {
+    if (txn.businessId !== businessId) continue;
+
+    const d = new Date(txn.date);
+    if (d < monthStart || d > monthEnd) continue;
+
+    if (txn.type === 'income') {
+      income += txn.amount;
+    } else {
+      expenses += txn.amount;
+      const cat = txn.category || 'other';
+      byCategory[cat] = (byCategory[cat] || 0) + txn.amount;
+    }
+  }
+
+  return {
+    businessId,
+    month: target,
+    income: Math.round(income * 100) / 100,
+    expenses: Math.round(expenses * 100) / 100,
+    net: Math.round((income - expenses) * 100) / 100,
+    byCategory,
   };
 }
 

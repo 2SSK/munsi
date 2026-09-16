@@ -30,9 +30,14 @@ import type {
   BusinessFilters,
   BusinessStats,
   SingleBusinessStats,
+  MonthlyPnL,
 } from '../types';
 import { businessApi } from '../api';
-import { calculateBusinessStats, calculateSingleBusinessStats } from '../utils';
+import {
+  calculateBusinessStats,
+  calculateMonthlyPnL,
+  calculateSingleBusinessStats,
+} from '../utils';
 
 // ==========================================
 // Types
@@ -515,6 +520,26 @@ export const useBusinessStore = create<BusinessState>()(
 // ==========================================
 
 /**
+ * Memo cache for useBusinessMonthlyPnL.
+ *
+ * The P&L result contains a nested `byCategory` record, so returning a fresh
+ * object every call would fail useShallow's equality check and cause an
+ * infinite re-render loop. We cache by the transactions array reference +
+ * businessId + month so the SAME object reference is returned while inputs
+ * are unchanged.
+ */
+const pnlCache = new WeakMap<object, { businessId: string; month: string | undefined; result: MonthlyPnL }>();
+
+const EMPTY_PNL: MonthlyPnL = Object.freeze({
+  businessId: '',
+  month: '',
+  income: 0,
+  expenses: 0,
+  net: 0,
+  byCategory: Object.freeze({}),
+});
+
+/**
  * Get the currently selected business
  * 
  * @returns Selected business or null
@@ -598,5 +623,38 @@ export function useIsLoading(): boolean {
       state.isLoading ||
       state.isLoadingBusinesses ||
       state.isLoadingTransactions
+  );
+}
+
+/**
+ * Monthly profit & loss for a business.
+ * Defaults to the currently selected business and current month.
+ *
+ * @param businessId - Business ID (optional, uses selected)
+ * @param month       - 'YYYY-MM' key (optional, uses current month)
+ */
+export function useBusinessMonthlyPnL(
+  businessId?: string,
+  month?: string
+): MonthlyPnL {
+  return useBusinessStore(
+    useShallow((state) => {
+      const targetId = businessId || state.selectedBusinessId;
+      if (!targetId) {
+        return EMPTY_PNL;
+      }
+      const transactions = state.transactions;
+      const cached = pnlCache.get(transactions);
+      if (
+        cached &&
+        cached.businessId === targetId &&
+        (cached.month === month || (month === undefined && cached.month === undefined))
+      ) {
+        return cached.result;
+      }
+      const result = calculateMonthlyPnL(targetId, transactions, month);
+      pnlCache.set(transactions, { businessId: targetId, month, result });
+      return result;
+    })
   );
 }

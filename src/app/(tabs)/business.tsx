@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   View,
   Text,
   TouchableOpacity,
   ScrollView,
   TextInput,
+  ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Plus, ChevronRight, Briefcase, TrendingUp } from "lucide-react-native";
@@ -12,7 +13,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
-import { mockIncomeSources, IncomeSource } from "@/services/mock";
+import {
+  useBusinessStore,
+  getTypeLabel,
+  formatLastActivity,
+  IncomeSourceType,
+} from "@/features/business";
 import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils";
 
@@ -21,27 +27,40 @@ export default function BusinessScreen() {
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [newSourceName, setNewSourceName] = useState("");
   const [newSourceType, setNewSourceType] =
-    useState<IncomeSource["type"]>("salary");
+    useState<IncomeSourceType>("salary");
+  const [isSaving, setIsSaving] = useState(false);
 
-  const { format: formatCurrency } = useCurrency();
+  const businesses = useBusinessStore((state) => state.businesses);
+  const isLoading = useBusinessStore((state) => state.isLoading);
+  const fetchAll = useBusinessStore((state) => state.fetchAll);
+  const createBusiness = useBusinessStore((state) => state.createBusiness);
 
-  const totalMonthlyIncome = mockIncomeSources.reduce(
-    (sum, s) => sum + s.monthlyIncome,
-    0,
-  );
+  const { format } = useCurrency();
+  const formatCurrency = (value: number) => format(Math.abs(value));
 
-  const sourceTypeLabels: Record<IncomeSource["type"], string> = {
-    salary: "Salary",
-    business: "Business",
-    freelance: "Freelance",
-    investment: "Investment",
-    other: "Other",
-  };
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
 
-  const handleAddSource = () => {
-    setShowAddSheet(false);
-    setNewSourceName("");
-  };
+  const handleAddSource = useCallback(() => {
+    const name = newSourceName.trim();
+    if (!name) {
+      setShowAddSheet(false);
+      setNewSourceName("");
+      return;
+    }
+
+    setIsSaving(true);
+    createBusiness({ name, type: newSourceType })
+      .then(() => {
+        setShowAddSheet(false);
+        setNewSourceName("");
+      })
+      .catch((error) => {
+        console.error("[Business] Add source failed:", error);
+      })
+      .finally(() => setIsSaving(false));
+  }, [createBusiness, newSourceName, newSourceType]);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
@@ -50,7 +69,7 @@ export default function BusinessScreen() {
         contentContainerClassName="pb-24"
         contentInsetAdjustmentBehavior="never"
       >
-        {/* Total Income Card */}
+        {/* Total Monthly Income Card */}
         <View className="px-5 pb-4 mt-4">
           <View className="bg-card rounded-2xl p-5 border border-border/50">
             <View className="flex-row items-center gap-2 mb-2">
@@ -60,10 +79,12 @@ export default function BusinessScreen() {
               </Text>
             </View>
             <Text className="text-3xl font-bold tabular-nums text-green-500">
-              {formatCurrency(totalMonthlyIncome)}
+              {formatCurrency(
+                businesses.reduce((sum, s) => sum + s.monthlyIncome, 0),
+              )}
             </Text>
             <Text className="text-sm text-muted-foreground mt-1">
-              From {mockIncomeSources.length} sources
+              From {businesses.length} sources
             </Text>
           </View>
         </View>
@@ -84,9 +105,16 @@ export default function BusinessScreen() {
             </TouchableOpacity>
           </View>
 
-          {mockIncomeSources.length > 0 ? (
+          {isLoading ? (
+            <View className="py-20 items-center">
+              <ActivityIndicator size="small" />
+              <Text className="text-sm text-muted-foreground mt-3">
+                Loading sources...
+              </Text>
+            </View>
+          ) : businesses.length > 0 ? (
             <View className="gap-3">
-              {mockIncomeSources.map((source) => (
+              {businesses.map((source) => (
                 <TouchableOpacity
                   key={source.id}
                   onPress={() => router.push(`/business/${source.id}`)}
@@ -107,7 +135,8 @@ export default function BusinessScreen() {
                       {source.name}
                     </Text>
                     <Text className="text-sm text-muted-foreground mt-0.5">
-                      {sourceTypeLabels[source.type]} • {source.lastActivity}
+                      {getTypeLabel(source.type)} •{" "}
+                      {formatLastActivity(source.lastActivity)}
                     </Text>
                   </View>
 
@@ -191,11 +220,8 @@ export default function BusinessScreen() {
             </Text>
             <View className="flex-row flex-wrap gap-2">
               {(
-                Object.entries(sourceTypeLabels) as [
-                  IncomeSource["type"],
-                  string,
-                ][]
-              ).map(([type, label]) => (
+                ["salary", "business", "freelance", "investment", "rental", "other"] as IncomeSourceType[]
+              ).map((type) => (
                 <TouchableOpacity
                   key={type}
                   onPress={() => setNewSourceType(type)}
@@ -215,7 +241,7 @@ export default function BusinessScreen() {
                         : "text-foreground",
                     )}
                   >
-                    {label}
+                    {getTypeLabel(type)}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -223,9 +249,9 @@ export default function BusinessScreen() {
           </View>
 
           <View className="mt-2">
-            <Button size="lg" onPress={handleAddSource}>
+            <Button size="lg" onPress={handleAddSource} disabled={isSaving}>
               <Text className="text-primary-foreground font-medium">
-                Add Source
+                {isSaving ? "Adding..." : "Add Source"}
               </Text>
             </Button>
           </View>
