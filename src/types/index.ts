@@ -31,15 +31,30 @@ export interface Transaction {
 
 // ==================== Account Types ====================
 
-export type AccountType = 'cash' | 'bank' | 'credit' | 'wallet';
+/**
+ * Account types matching the DB CHECK constraint:
+ * ('cash','bank','credit','wallet','investment','other')
+ *
+ * @note `investment` and `other` are added for DB parity.
+ * @note `creditLimit` is mock-only (no DB column) — same pattern as
+ *       `Person.interestRate`. Deferred schema column if needed later.
+ */
+export type AccountType = 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
 
 export interface Account {
   id: string;
   name: string;
   type: AccountType;
+  /** Opening balance (set at creation; used as base for live recompute). */
   balance: number;
   pending?: number;
   color?: string;
+  /** Currency ISO-4217 code. @mock-only — schema column deferred. */
+  currency?: string;
+  /** Available credit limit for credit-type cards. @mock-only — schema column deferred. */
+  creditLimit?: number;
+  /** Account active/inactive toggle. @mock-only — schema column deferred. */
+  isActive?: boolean;
 }
 
 // ==================== Category Types ====================

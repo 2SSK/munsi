@@ -6,7 +6,7 @@
  */
 
 import { act, renderHook } from '@testing-library/react-native';
-import { usePersonalStore, useFilteredTransactions } from '../personalStore';
+import { usePersonalStore, useFilteredTransactions, useComputedBalance } from '../personalStore';
 import { personalApi } from '../../api';
 import type { Transaction } from '@/types';
 
@@ -21,6 +21,9 @@ jest.mock('../../api', () => ({
     },
     accounts: {
       list: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
     },
     categories: {
       list: jest.fn(),
@@ -610,6 +613,184 @@ describe('personalStore', () => {
       });
       const { result } = renderHook(() => useFilteredTransactions());
       expect(result.current.map((t) => t.id)).toEqual(['1']);
+    });
+  });
+
+  // ==========================================
+  // Account CRUD Tests
+  // ==========================================
+
+  describe('createAccount', () => {
+    it('should create an account and add it to the store', async () => {
+      const newAccount = {
+        id: 'acc-1',
+        name: 'HDFC Savings',
+        type: 'bank' as const,
+        balance: 1000,
+        currency: 'INR',
+        isActive: true,
+      };
+      (personalApi.accounts.create as jest.Mock).mockResolvedValue(newAccount);
+
+      await act(async () => {
+        const result = await usePersonalStore.getState().createAccount({
+          name: 'HDFC Savings',
+          type: 'bank',
+          balance: 1000,
+          currency: 'INR',
+        });
+        expect(result).toEqual(newAccount);
+      });
+
+      expect(usePersonalStore.getState().accounts).toContainEqual(newAccount);
+    });
+
+    it('should set error and rethrow when create fails', async () => {
+      (personalApi.accounts.create as jest.Mock).mockRejectedValue(new Error('boom'));
+
+      await expect(
+        usePersonalStore.getState().createAccount({ name: 'X', type: 'cash' })
+      ).rejects.toThrow('boom');
+
+      expect(usePersonalStore.getState().error).toBe('boom');
+      expect(usePersonalStore.getState().accounts).toEqual([]);
+    });
+  });
+
+  describe('updateAccount', () => {
+    beforeEach(async () => {
+      usePersonalStore.setState({
+        accounts: [
+          { id: 'acc-1', name: 'Cash', type: 'cash', balance: 500, isActive: true },
+        ],
+      });
+    });
+
+    it('should update account optimistically then confirm with server response', async () => {
+      const updated = { id: 'acc-1', name: 'Cash 2', type: 'cash', balance: 500, isActive: true };
+      (personalApi.accounts.update as jest.Mock).mockResolvedValue(updated);
+
+      await act(async () => {
+        const result = await usePersonalStore.getState().updateAccount('acc-1', { name: 'Cash 2' });
+        expect(result).toEqual(updated);
+      });
+
+      expect(usePersonalStore.getState().accounts).toEqual([updated]);
+    });
+
+    it('should rollback on update error', async () => {
+      (personalApi.accounts.update as jest.Mock).mockRejectedValue(new Error('boom'));
+
+      await expect(
+        usePersonalStore.getState().updateAccount('acc-1', { name: 'Cash 2' })
+      ).rejects.toThrow('boom');
+
+      // Rolled back to the original
+      expect(usePersonalStore.getState().accounts).toEqual([
+        { id: 'acc-1', name: 'Cash', type: 'cash', balance: 500, isActive: true },
+      ]);
+      expect(usePersonalStore.getState().error).toBe('boom');
+    });
+
+    it('should throw if account not found', async () => {
+      await expect(
+        usePersonalStore.getState().updateAccount('nope', { name: 'X' })
+      ).rejects.toThrow('Account nope not found');
+      // No optimistic mutation happened
+      expect(usePersonalStore.getState().accounts[0].name).toBe('Cash');
+    });
+  });
+
+  describe('deleteAccount', () => {
+    beforeEach(async () => {
+      usePersonalStore.setState({
+        accounts: [
+          { id: 'acc-1', name: 'Cash', type: 'cash', balance: 500, isActive: true },
+          { id: 'acc-2', name: 'Bank', type: 'bank', balance: 2000, isActive: true },
+        ],
+      });
+    });
+
+    it('should delete optimistically and remove from store', async () => {
+      (personalApi.accounts.remove as jest.Mock).mockResolvedValue(undefined);
+
+      await act(async () => {
+        await usePersonalStore.getState().deleteAccount('acc-1');
+      });
+
+      expect(usePersonalStore.getState().accounts.map((a) => a.id)).toEqual(['acc-2']);
+    });
+
+    it('should rollback on delete error', async () => {
+      (personalApi.accounts.remove as jest.Mock).mockRejectedValue(new Error('boom'));
+
+      await expect(
+        usePersonalStore.getState().deleteAccount('acc-1')
+      ).rejects.toThrow('boom');
+
+      expect(usePersonalStore.getState().accounts.map((a) => a.id)).toEqual(['acc-1', 'acc-2']);
+      expect(usePersonalStore.getState().error).toBe('boom');
+    });
+
+    it('should throw if account not found', async () => {
+      await expect(
+        usePersonalStore.getState().deleteAccount('nope')
+      ).rejects.toThrow('Account nope not found');
+    });
+  });
+
+  // ==========================================
+  // useComputedBalance Selector Tests
+  // ==========================================
+
+  describe('useComputedBalance', () => {
+    beforeEach(() => {
+      usePersonalStore.setState({
+        accounts: [
+          { id: 'acc-cash', name: 'Cash', type: 'cash', balance: 500, isActive: true },
+          { id: 'acc-credit', name: 'Credit Card', type: 'credit', balance: 0, creditLimit: 5000, isActive: true },
+        ],
+        transactions: [
+          { id: 't1', description: 'Coffee', amount: 100, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-01' },
+          { id: 't2', description: 'Salary', amount: 1000, type: 'income', category: 'salary', account: 'Cash', date: '2026-02-05' },
+          // Credit card transactions use the card NAME, matching account.name
+          { id: 't3', description: 'Groceries', amount: 600, type: 'expense', category: 'food', account: 'Credit Card', date: '2026-02-06' },
+          // Non-matching transaction (different account)
+          { id: 't4', description: 'Other', amount: 999, type: 'expense', category: 'food', account: 'Unrelated', date: '2026-02-07' },
+        ],
+      });
+    });
+
+    it('recomputes balance as opening + income − expenses for the matching account', () => {
+      const { result } = renderHook(() => useComputedBalance('acc-cash'));
+      // 500 + 1000 (income) − 100 (expense) = 1400
+      expect(result.current).toBe(1400);
+    });
+
+    it('handles credit account balances (expenses deepen negative balance)', () => {
+      const { result } = renderHook(() => useComputedBalance('acc-credit'));
+      // 0 + 0 − 600 = -600
+      expect(result.current).toBe(-600);
+    });
+
+    it('ignores transactions for other accounts', () => {
+      const { result } = renderHook(() => useComputedBalance('acc-cash'));
+      // t4 (Unrelated) is not counted
+      expect(result.current).toBe(1400);
+    });
+
+    it('returns 0 for unknown or null account id', () => {
+      const { result } = renderHook(() => useComputedBalance('nope'));
+      expect(result.current).toBe(0);
+    });
+
+    it('returns opening balance when no transactions match', () => {
+      // Empty the store's transactions
+      act(() => {
+        usePersonalStore.setState({ transactions: [] });
+      });
+      const { result } = renderHook(() => useComputedBalance('acc-cash'));
+      expect(result.current).toBe(500);
     });
   });
 });

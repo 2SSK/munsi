@@ -27,9 +27,13 @@ import {
 export interface Account {
   id: string;
   name: string;
-  type: 'bank' | 'cash' | 'credit' | 'wallet';
+  type: 'bank' | 'cash' | 'credit' | 'wallet' | 'investment' | 'other';
   balance: number;
   pending?: number;
+  color?: string;
+  currency?: string;
+  creditLimit?: number;
+  isActive?: boolean;
 }
 
 export interface Transaction {
@@ -54,12 +58,12 @@ export interface Category {
 // ==========================================
 
 export const mockAccounts: Account[] = [
-  { id: '1', name: 'Main Checking', type: 'bank', balance: 5420.75, pending: 125.00 },
-  { id: '2', name: 'Savings', type: 'bank', balance: 12850.00 },
-  { id: '3', name: 'Cash', type: 'cash', balance: 340.00 },
-  { id: '4', name: 'Apple Card', type: 'credit', balance: -1245.32 },
-  { id: '5', name: 'Venmo', type: 'wallet', balance: 89.50 },
-  { id: '6', name: 'PayPal', type: 'wallet', balance: 215.80 },
+  { id: '1', name: 'Main Checking', type: 'bank', balance: 5420.75, pending: 125.00, color: '#004B8D', currency: 'USD' },
+  { id: '2', name: 'Savings', type: 'bank', balance: 12850.00, color: '#10B981', currency: 'USD' },
+  { id: '3', name: 'Cash', type: 'cash', balance: 340.00, color: '#F59E0B', currency: 'USD' },
+  { id: '4', name: 'Apple Card', type: 'credit', balance: -1245.32, creditLimit: 5000, color: '#F58220', currency: 'USD' },
+  { id: '5', name: 'Venmo', type: 'wallet', balance: 89.50, color: '#008CFF', currency: 'USD' },
+  { id: '6', name: 'PayPal', type: 'wallet', balance: 215.80, color: '#003087', currency: 'USD' },
 ];
 
 export const mockTransactions: Transaction[] = [

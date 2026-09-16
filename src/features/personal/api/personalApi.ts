@@ -29,6 +29,8 @@ import type {
   CreateTransactionInput, 
   UpdateTransactionInput, 
   TransactionFilters,
+  CreateAccountInput,
+  UpdateAccountInput,
 } from '../types';
 import { mockTransactions, mockAccounts, mockCategories } from '@/services/mock';
 
@@ -256,24 +258,17 @@ const transactionApi = {
 const accountApi = {
   /**
    * Fetch all accounts
-   * 
-   * @returns Promise resolving to array of accounts
    */
   async list(): Promise<Account[]> {
     if (USE_MOCK_MODE) {
       await simulateDelay();
       return [...mockAccounts];
     }
-    
-    // TODO: Implement real API call
     throw new Error('Real API not implemented yet');
   },
 
   /**
    * Get a single account by ID
-   * 
-   * @param id - Account ID
-   * @returns Promise resolving to account
    */
   async getById(id: string): Promise<Account> {
     if (USE_MOCK_MODE) {
@@ -284,8 +279,73 @@ const accountApi = {
       }
       return account;
     }
-    
-    // TODO: Implement real API call
+    throw new Error('Real API not implemented yet');
+  },
+
+  /**
+   * Create a new account
+   *
+   * @note `balance` acts as the opening balance; displayed balance is
+   *       recomputed live from transactions (see computeAccountBalance).
+   */
+  async create(data: CreateAccountInput): Promise<Account> {
+    if (USE_MOCK_MODE) {
+      await simulateDelay(200);
+
+      const newAccount: Account = {
+        id: `acc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        name: data.name,
+        type: data.type,
+        balance: data.balance ?? 0,
+        color: data.color,
+        currency: data.currency,
+        creditLimit: data.creditLimit,
+        isActive: true,
+      };
+
+      mockAccounts.unshift(newAccount);
+      return newAccount;
+    }
+    throw new Error('Real API not implemented yet');
+  },
+
+  /**
+   * Update an existing account
+   */
+  async update(id: string, data: UpdateAccountInput): Promise<Account> {
+    if (USE_MOCK_MODE) {
+      await simulateDelay(150);
+
+      const index = mockAccounts.findIndex(a => a.id === id);
+      if (index === -1) {
+        throw new Error(`Account ${id} not found`);
+      }
+
+      const updated: Account = {
+        ...mockAccounts[index],
+        ...data,
+      };
+      mockAccounts[index] = updated;
+      return updated;
+    }
+    throw new Error('Real API not implemented yet');
+  },
+
+  /**
+   * Delete an account
+   */
+  async remove(id: string): Promise<void> {
+    if (USE_MOCK_MODE) {
+      await simulateDelay(150);
+
+      const index = mockAccounts.findIndex(a => a.id === id);
+      if (index === -1) {
+        throw new Error(`Account ${id} not found`);
+      }
+
+      mockAccounts.splice(index, 1);
+      return;
+    }
     throw new Error('Real API not implemented yet');
   },
 };

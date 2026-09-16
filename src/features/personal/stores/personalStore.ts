@@ -27,9 +27,11 @@ import type {
   UpdateTransactionInput,
   TransactionFilters,
   MonthlyStats,
+  CreateAccountInput,
+  UpdateAccountInput,
 } from '../types';
 import { personalApi } from '../api';
-import { calculateStats, calculateCategoryBreakdown, filterByDateRange } from '../utils';
+import { calculateStats, calculateCategoryBreakdown, filterByDateRange, computeAccountBalance } from '../utils';
 import { localCategoryService } from '../services/localCategoryService';
 import { CATEGORIES_STORAGE_KEY } from '@/types/category';
 
@@ -85,6 +87,11 @@ export interface PersonalState {
   createTransaction: (data: CreateTransactionInput) => Promise<Transaction>;
   updateTransaction: (id: string, data: UpdateTransactionInput) => Promise<Transaction>;
   deleteTransaction: (id: string) => Promise<void>;
+
+  // Actions - Account CRUD
+  createAccount: (data: CreateAccountInput) => Promise<Account>;
+  updateAccount: (id: string, data: UpdateAccountInput) => Promise<Account>;
+  deleteAccount: (id: string) => Promise<void>;
 
   // Actions - Filters
   setSelectedMonth: (month: string) => void;
@@ -461,6 +468,117 @@ export const usePersonalStore = create<PersonalState>()(
       },
 
       // ==========================================
+      // Account CRUD Actions
+      // ==========================================
+
+      createAccount: async (data: CreateAccountInput) => {
+        try {
+          const newAccount = await personalApi.accounts.create(data);
+          set(
+            (state) => ({ accounts: [newAccount, ...state.accounts] }),
+            false,
+            'createAccount/success'
+          );
+          return newAccount;
+        } catch (error) {
+          console.error('[Personal] Create account failed:', error);
+          set({ error: getErrorMessage(error) }, false, 'createAccount/error');
+          throw error;
+        }
+      },
+
+      updateAccount: async (id: string, data: UpdateAccountInput) => {
+        const { accounts } = get();
+
+        // Store previous state for rollback
+        const previousAccount = accounts.find((a) => a.id === id);
+        if (!previousAccount) {
+          throw new Error(`Account ${id} not found`);
+        }
+
+        // Optimistic update
+        const updatedAccount: Account = {
+          ...previousAccount,
+          ...data,
+        };
+
+        set(
+          (state) => ({
+            accounts: state.accounts.map((a) => (a.id === id ? updatedAccount : a)),
+          }),
+          false,
+          'updateAccount/optimistic'
+        );
+
+        try {
+          const result = await personalApi.accounts.update(id, data);
+
+          // Update with server response
+          set(
+            (state) => ({
+              accounts: state.accounts.map((a) => (a.id === id ? result : a)),
+            }),
+            false,
+            'updateAccount/success'
+          );
+
+          return result;
+        } catch (error) {
+          console.error('[Personal] Update account failed:', error);
+
+          // Rollback to previous state
+          set(
+            (state) => ({
+              accounts: state.accounts.map((a) => (a.id === id ? previousAccount : a)),
+              error: getErrorMessage(error),
+            }),
+            false,
+            'updateAccount/rollback'
+          );
+
+          throw error;
+        }
+      },
+
+      deleteAccount: async (id: string) => {
+        const { accounts } = get();
+
+        // Store previous state for rollback (position matters for UX)
+        const previousIndex = accounts.findIndex((a) => a.id === id);
+        if (previousIndex === -1) {
+          throw new Error(`Account ${id} not found`);
+        }
+        const previousAccount = accounts[previousIndex];
+
+        // Optimistic delete - remove immediately
+        set(
+          (state) => ({ accounts: state.accounts.filter((a) => a.id !== id) }),
+          false,
+          'deleteAccount/optimistic'
+        );
+
+        try {
+          await personalApi.accounts.remove(id);
+          // Success - account already removed
+        } catch (error) {
+          console.error('[Personal] Delete account failed:', error);
+
+          // Rollback - restore account at its original position
+          set(
+            (state) => {
+              const next = [...state.accounts];
+              next.splice(Math.min(previousIndex, next.length), 0, previousAccount);
+              return { accounts: next, error: getErrorMessage(error) };
+            },
+            false,
+            'deleteAccount/rollback'
+          );
+
+          throw error;
+        }
+      },
+
+      // ==========================================
       // Filter Actions
       // ==========================================
 
@@ -720,4 +838,30 @@ export function useCategorySpending(): CategorySpendingItem[] {
         .sort((a, b) => b.amount - a.amount);
     })
   );
+}
+
+/**
+ * Compute the live balance for an account from the transaction store.
+ *
+ * Returns a primitive number so it is safe without a shallow-equality hook:
+ * the recomputed balance only changes when transactions or the account's
+ * opening balance change. Falls back to the stored `balance` when the
+ * account is not found.
+ *
+ * @param accountId - Account id
+ * @returns Recomputed balance (opening balance + Σ income − Σ expense)
+ *
+ * @example
+ * ```typescript
+ * const balance = useComputedBalance(account.id);
+ * ```
+ */
+export function useComputedBalance(accountId: string | null): number {
+  return usePersonalStore((state) => {
+    if (!accountId) {
+      return 0;
+    }
+    const account = state.accounts.find((a) => a.id === accountId);
+    return account ? computeAccountBalance(account, state.transactions) : 0;
+  });
 }

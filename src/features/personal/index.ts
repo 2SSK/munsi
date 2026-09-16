@@ -39,6 +39,7 @@ export {
   useCategoryBreakdown as useStoreCategoryBreakdown,
   useFilteredTransactions as useStoreFilteredTransactions,
   useIsLoading,
+  useComputedBalance,
   type PersonalState,
   type CategoryWithIcon,
 } from './stores';

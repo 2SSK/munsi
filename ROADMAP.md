@@ -156,9 +156,10 @@ Schema anchors: `businesses`, `business_transactions`. Model BUSINESS as an inco
 
 Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
-- [ ] `accounts` store: `list/add/update/remove`; balances recomputed from the transaction store (sum by `account_id`) instead of a stored stale number.
-- [ ] `src/app/setting/accounts.tsx`: add/edit/delete + active toggle; edit opens a small form (name, type, currency, opening balance).
-- [ ] Card type: show available credit (limit − balance) when `type='credit'`.
+- [x] `accounts` store: `list/add/update/remove`; balances recomputed from the transaction store (sum by account **name** matching) instead of a stored stale number. `Account.balance` is now the **opening balance** (set at creation); the displayed balance is `computeAccountBalance(account, transactions)` = opening + Σ(income) − Σ(expense), recomputed live via the `useComputedBalance(accountId)` selector. Optimistic create/update/delete with position-preserving rollback.
+- [x] `src/app/setting/accounts.tsx`: store-backed list with add/edit/delete + active toggle (Switch); AccountEditorModal form (name, type chips across 6 types, currency chips, opening balance, credit limit when `type='credit'`); `AccountType` widened to `cash | bank | credit | wallet | investment | other` (DB CHECK parity).
+- [x] Card type: show available credit (`creditLimit + min(0, computedBalance)`) when `type='credit'`.
+- [ ] **Deferred (Supabase phase):** `currency`/`credit_limit`/`is_active` are mock-only fields — add the real `accounts` schema columns + `credit_limit`/`currency`/`is_active` in the DB; migrate balance matching from account **name** to `account_id` FK (mock transactions keep names today).
 
 ### 1.5 — Categories: consolidated tree with subcategories
 

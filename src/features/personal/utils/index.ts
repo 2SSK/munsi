@@ -23,6 +23,7 @@
 
 import { formatCurrency, formatCurrencyCompact } from '@/shared/utils/formatters';
 import type { Transaction, TransactionGroup, MonthlyStats } from '../types';
+import type { Account } from '@/types';
 
 // ==========================================
 // Date Utilities
@@ -506,4 +507,92 @@ export function searchTransactions(
   return transactions.filter(t =>
     t.description.toLowerCase().includes(lowerQuery)
   );
+}
+
+// ==========================================
+// Account Balance Utilities
+// ==========================================
+
+/**
+ * Matches a transaction to an account by name (case-insensitive).
+ *
+ * The mock transaction data stores the account **name** (e.g. 'HDFC Savings')
+ * in `Transaction.account`, not the account id, so balance recomputation
+ * matches on name.
+ *
+ * @param transaction - Transaction to test
+ * @param account - Account to match against
+ * @returns True when the transaction belongs to the account
+ */
+function transactionBelongsToAccount(transaction: Transaction, account: Account): boolean {
+  const name = transaction.account?.trim().toLowerCase() ?? '';
+  return name === account.name.trim().toLowerCase();
+}
+
+/**
+ * Compute the live balance for an account.
+ *
+ * `account.balance` is the opening balance captured at creation. The displayed
+ * balance is recomputed live from the transaction store:
+ *
+ * ```
+ * balance = openingBalance + Σ(income) − Σ(expense)
+ * ```
+ *
+ * This replaces storing a stale balance that goes out of date as transactions
+ * are added/edited/deleted.
+ *
+ * @param account - Account with `balance` treated as opening balance
+ * @param transactions - Full transaction list
+ * @returns Recomputed balance (rounded to 2dp)
+ *
+ * @example
+ * ```typescript
+ * const balance = computeAccountBalance(account, transactions);
+ * ```
+ */
+export function computeAccountBalance(account: Account, transactions: Transaction[]): number {
+  let total = account.balance;
+
+  for (const txn of transactions) {
+    if (!transactionBelongsToAccount(txn, account)) continue;
+
+    if (txn.type === 'income') {
+      total += txn.amount;
+    } else if (txn.type === 'expense') {
+      total -= txn.amount;
+    }
+  }
+
+  return Math.round(total * 100) / 100;
+}
+
+/**
+ * Compute available credit for a credit-type account.
+ *
+ * Credit accounts store their balance as a **negative** outstanding amount
+ * (e.g. −1245.32 = ₹1,245 owed). Available credit is therefore
+ * `creditLimit − outstanding`, which with a negative balance equals
+ * `creditLimit + balance`. Positive (credit) balances do not extend the
+ * limit beyond the approved amount.
+ *
+ * @note `creditLimit` is a mock-only field (no DB column). When absent,
+ *       returns null.
+ *
+ * @param account - Account (credit type)
+ * @param computedBalance - Recomputed balance (from computeAccountBalance)
+ * @returns Available credit, or null when the account has no credit limit
+ *
+ * @example
+ * ```typescript
+ * const available = computeAvailableCredit(account, balance);
+ * // creditLimit 5000, balance -1245.32 → 3754.68
+ * ```
+ */
+export function computeAvailableCredit(account: Account, computedBalance: number): number | null {
+  if (typeof account.creditLimit !== 'number') return null;
+  // Balance is negative for outstanding; positive credit balances don't
+  // extend available credit beyond the limit.
+  const outstanding = Math.min(0, computedBalance);
+  return Math.round((account.creditLimit + outstanding) * 100) / 100;
 }

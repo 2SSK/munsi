@@ -68,4 +68,6 @@ export const accountTypeMeta: Record<Account['type'], { label: string; icon: str
   cash: { label: 'Cash', icon: 'banknote' },
   credit: { label: 'Credit Card', icon: 'credit-card' },
   wallet: { label: 'Digital Wallet', icon: 'wallet' },
+  investment: { label: 'Investment', icon: 'trending-up' },
+  other: { label: 'Other', icon: 'more-horizontal' },
 };

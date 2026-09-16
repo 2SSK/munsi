@@ -13,6 +13,7 @@ export {
   useCategoryBreakdown,
   useFilteredTransactions,
   useIsLoading,
+  useComputedBalance,
   type PersonalState,
   type CategoryWithIcon,
 } from './personalStore';
