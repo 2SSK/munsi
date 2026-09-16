@@ -32,29 +32,35 @@ import {
 import { SettingsHeader } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
+import {
+  resolveCategoryIcon,
+  resolveIconName,
+} from "@/features/personal/constants/categoryIcons";
 import CategoryEditorModal from "@/features/settings/components/CategoryEditorModal";
-import { cn } from "@/shared/utils/cn";
+import type { CategoryType } from "@/types/category";
 
 export default function CategoriesSettingsScreen() {
   const categories = usePersonalStore((s) => s.categories);
-  const fetchCategoriesFromStorage = usePersonalStore(
-    (s) => s.fetchCategoriesFromStorage
-  );
-  const deleteCategoryLocal = usePersonalStore((s) => s.deleteCategoryLocal);
+  const fetchCategories = usePersonalStore((s) => s.fetchCategories);
+  const deleteCategory = usePersonalStore((s) => s.deleteCategory);
 
   const [editing, setEditing] = useState<{
     id: string;
     name: string;
+    type?: "expense" | "income";
+    color?: string;
+    iconName?: string;
     parentId?: string | null;
   } | null>(null);
+  const [initialParentId, setInitialParentId] = useState<string | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [expandedParents, setExpandedParents] = useState<Set<string>>(
     new Set()
   );
 
   useEffect(() => {
-    fetchCategoriesFromStorage();
-  }, [fetchCategoriesFromStorage]);
+    fetchCategories();
+  }, [fetchCategories]);
 
   // Separate parents and children
   const parents = useMemo(
@@ -87,13 +93,30 @@ export default function CategoriesSettingsScreen() {
   }, []);
 
   const openNew = useCallback((parentId?: string | null) => {
-    setEditing(parentId ? { id: "", name: "", parentId } : null);
+    setInitialParentId(parentId ?? null);
+    setEditing(null);
     setModalVisible(true);
   }, []);
 
   const handleEdit = useCallback(
-    (c: { id: string; name: string; parentId?: string | null }) => {
-      setEditing(c);
+    (c: {
+      id: string;
+      name: string;
+      type?: CategoryType;
+      color?: string;
+      icon?: any;
+      parentId?: string | null;
+    }) => {
+      setInitialParentId(c.parentId ?? null);
+      setEditing({
+        id: c.id,
+        name: c.name,
+        // Editor only manages expense/income; transfer is system-driven
+        type: c.type === "income" ? "income" : "expense",
+        color: c.color,
+        iconName: resolveIconName(c.icon),
+        parentId: c.parentId,
+      });
       setModalVisible(true);
     },
     []
@@ -105,7 +128,7 @@ export default function CategoriesSettingsScreen() {
 
       const doDelete = () => {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        deleteCategoryLocal(category.id);
+        deleteCategory(category.id);
       };
 
       if (Platform.OS === "ios") {
@@ -113,7 +136,7 @@ export default function CategoriesSettingsScreen() {
           {
             title: `Delete "${category.name}"?`,
             message: hasChildren
-              ? "This will also remove all subcategories."
+              ? "Subcategories will be kept and moved to the top level."
               : undefined,
             options: ["Cancel", "Delete"],
             destructiveButtonIndex: 1,
@@ -126,7 +149,9 @@ export default function CategoriesSettingsScreen() {
       } else {
         Alert.alert(
           `Delete "${category.name}"?`,
-          hasChildren ? "This will also remove all subcategories." : undefined,
+          hasChildren
+            ? "Subcategories will be kept and moved to the top level."
+            : undefined,
           [
             { text: "Cancel", style: "cancel" },
             { text: "Delete", style: "destructive", onPress: doDelete },
@@ -134,11 +159,18 @@ export default function CategoriesSettingsScreen() {
         );
       }
     },
-    [childrenMap, deleteCategoryLocal]
+    [childrenMap, deleteCategory]
   );
 
   const handleLongPress = useCallback(
-    (category: { id: string; name: string; parentId?: string | null }) => {
+    (category: {
+      id: string;
+      name: string;
+      parentId?: string | null;
+      type?: CategoryType;
+      color?: string;
+      icon?: any;
+    }) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
       if (Platform.OS === "ios") {
@@ -171,11 +203,19 @@ export default function CategoriesSettingsScreen() {
   const renderParent = ({
     item,
   }: {
-    item: { id: string; name: string; color: string; parentId?: string | null };
+    item: {
+      id: string;
+      name: string;
+      color: string;
+      icon?: any;
+      type?: CategoryType;
+      parentId?: string | null;
+    };
   }) => {
     const children = childrenMap[item.id] || [];
     const hasChildren = children.length > 0;
     const isExpanded = expandedParents.has(item.id);
+    const itemIcon = item.icon ?? resolveCategoryIcon(item.name);
 
     return (
       <View className="mb-2">
@@ -198,11 +238,16 @@ export default function CategoriesSettingsScreen() {
               <View className="w-[18px]" />
             )}
             <View
-              className="w-3 h-3 rounded-full"
+              className="w-8 h-8 rounded-full items-center justify-center"
               style={{ backgroundColor: item.color || "#9ca3af" }}
-            />
+            >
+              <Icon as={itemIcon} size={16} className="text-white" />
+            </View>
             <Text className="font-semibold text-foreground flex-1">
               {item.name}
+            </Text>
+            <Text className="text-[10px] uppercase text-muted-foreground mr-2">
+              {item.type ?? "expense"}
             </Text>
             {hasChildren && (
               <Text className="text-xs text-muted-foreground mr-2">
@@ -240,9 +285,15 @@ export default function CategoriesSettingsScreen() {
               >
                 <View className="flex-row items-center gap-2 flex-1">
                   <View
-                    className="w-2 h-2 rounded-full"
+                    className="w-6 h-6 rounded-full items-center justify-center"
                     style={{ backgroundColor: child.color || "#9ca3af" }}
-                  />
+                  >
+                    <Icon
+                      as={child.icon ?? resolveCategoryIcon(child.name)}
+                      size={12}
+                      className="text-white"
+                    />
+                  </View>
                   <Text className="text-foreground">{child.name}</Text>
                 </View>
                 <View className="flex-row items-center gap-1">
@@ -349,8 +400,10 @@ export default function CategoriesSettingsScreen() {
           onClose={() => {
             setModalVisible(false);
             setEditing(null);
+            setInitialParentId(null);
           }}
           editing={editing}
+          initialParentId={initialParentId}
         />
       </SafeAreaView>
     </>

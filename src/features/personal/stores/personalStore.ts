@@ -29,6 +29,8 @@ import type {
   MonthlyStats,
   CreateAccountInput,
   UpdateAccountInput,
+  CreateCategoryInput,
+  UpdateCategoryInput,
 } from '../types';
 import { personalApi } from '../api';
 import { calculateStats, calculateCategoryBreakdown, filterByDateRange, computeAccountBalance } from '../utils';
@@ -47,6 +49,7 @@ export interface CategoryWithIcon {
   name: string;
   icon: any; // LucideIcon from lucide-react-native
   color: string;
+  type: 'expense' | 'income' | 'transfer';
   parentId?: string | null;
 }
 
@@ -79,9 +82,14 @@ export interface PersonalState {
   fetchAll: () => Promise<void>;
 
   fetchCategoriesFromStorage: () => Promise<void>;
-  createCategoryLocal: (payload: { id: string; name: string; parentId?: string | null; color?: string }) => Promise<void>;
-  updateCategoryLocal: (id: string, updates: { name?: string; parentId?: string | null; color?: string }) => Promise<void>;
+  createCategoryLocal: (payload: { id: string; name: string; type?: 'expense' | 'income'; parentId?: string | null; color?: string }) => Promise<void>;
+  updateCategoryLocal: (id: string, updates: { name?: string; type?: 'expense' | 'income'; parentId?: string | null; color?: string }) => Promise<void>;
   deleteCategoryLocal: (id: string) => Promise<void>;
+
+  // Actions - Category CRUD (API-backed)
+  createCategory: (data: CreateCategoryInput) => Promise<CategoryWithIcon>;
+  updateCategory: (id: string, data: UpdateCategoryInput) => Promise<CategoryWithIcon>;
+  deleteCategory: (id: string) => Promise<void>;
 
   // Actions - CRUD
   createTransaction: (data: CreateTransactionInput) => Promise<Transaction>;
@@ -199,12 +207,13 @@ export const usePersonalStore = create<PersonalState>()(
           try {
             const raw = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
             const parsed = raw ? JSON.parse(raw) : [];
-            // parsed items should be { id, name, color, iconName? }
+            // parsed items should be { id, name, color, type?, iconName?, parentId? }
             const mapped = (parsed || []).map((p: any) => ({
               id: p.id,
               name: p.name,
               color: p.color || '#2563eb',
               icon: undefined,
+              type: p.type ?? 'expense',
               parentId: p.parentId ?? null,
             }));
             set({ categories: mapped, isLoadingCategories: false }, false, 'fetchCategories/local');
@@ -228,6 +237,7 @@ export const usePersonalStore = create<PersonalState>()(
             name: p.name,
             color: p.color || '#2563eb',
             icon: undefined,
+            type: p.type ?? 'expense',
             parentId: p.parentId ?? null,
           }));
           set({ categories: mapped, isLoadingCategories: false }, false, 'fetchCategoriesFromStorage/success');
@@ -238,20 +248,22 @@ export const usePersonalStore = create<PersonalState>()(
       },
 
       // Local category management persisted to AsyncStorage
-      createCategoryLocal: async (payload: { id: string; name: string; parentId?: string | null; color?: string }) => {
+      createCategoryLocal: async (payload: { id: string; name: string; type?: 'expense' | 'income'; parentId?: string | null; color?: string }) => {
         const { categories } = get();
+        const type = payload.type ?? 'expense';
         const newCat = {
           id: payload.id,
           name: payload.name,
           icon: undefined,
           color: payload.color || '#9ca3af',
+          type,
         };
         // optimistic update
         set({ categories: [newCat, ...categories] }, false, 'createCategoryLocal/optimistic');
         try {
           const existing = await localCategoryService.fetchAll();
           await localCategoryService.persistAll([
-            { id: payload.id, name: payload.name, parentId: payload.parentId ?? null, color: payload.color },
+            { id: payload.id, name: payload.name, type, parentId: payload.parentId ?? null, color: payload.color },
             ...existing,
           ]);
         } catch (e) {
@@ -259,14 +271,14 @@ export const usePersonalStore = create<PersonalState>()(
         }
       },
 
-      updateCategoryLocal: async (id: string, updates: { name?: string; parentId?: string | null; color?: string }) => {
+      updateCategoryLocal: async (id: string, updates: { name?: string; type?: 'expense' | 'income'; parentId?: string | null; color?: string }) => {
         const { categories } = get();
         const previous = categories;
-        const next = categories.map((c) => (c.id === id ? { ...c, name: updates.name ?? c.name, color: updates.color ?? c.color } : c));
+        const next = categories.map((c) => (c.id === id ? { ...c, name: updates.name ?? c.name, type: updates.type ?? c.type, color: updates.color ?? c.color } : c));
         set({ categories: next }, false, 'updateCategoryLocal/optimistic');
         try {
           const existing = await localCategoryService.fetchAll();
-          const persisted = existing.map((c) => (c.id === id ? { ...c, name: updates.name ?? c.name, parentId: updates.parentId ?? c.parentId, color: updates.color ?? c.color } : c));
+          const persisted = existing.map((c) => (c.id === id ? { ...c, name: updates.name ?? c.name, type: updates.type ?? c.type, parentId: updates.parentId ?? c.parentId, color: updates.color ?? c.color } : c));
           await localCategoryService.persistAll(persisted);
         } catch (e) {
           console.error('[Personal] updateCategoryLocal persist failed', e);
@@ -286,6 +298,121 @@ export const usePersonalStore = create<PersonalState>()(
         } catch (e) {
           console.error('[Personal] deleteCategoryLocal persist failed', e);
           set({ categories: previous }, false, 'deleteCategoryLocal/rollback');
+        }
+      },
+
+      // ==========================================
+      // Category CRUD Actions (API-backed)
+      // ==========================================
+
+      createCategory: async (data: CreateCategoryInput) => {
+        try {
+          const newCategory = await personalApi.categories.create(data);
+          set(
+            (state) => ({ categories: [newCategory, ...state.categories] }),
+            false,
+            'createCategory/success'
+          );
+          return newCategory;
+        } catch (error) {
+          console.error('[Personal] Create category failed:', error);
+          set({ error: getErrorMessage(error) }, false, 'createCategory/error');
+          throw error;
+        }
+      },
+
+      updateCategory: async (id: string, data: UpdateCategoryInput) => {
+        const { categories } = get();
+
+        // Store previous state for rollback
+        const previousCategory = categories.find((c) => c.id === id);
+        if (!previousCategory) {
+          throw new Error(`Category ${id} not found`);
+        }
+
+        // Optimistic update
+        const updatedCategory: CategoryWithIcon = {
+          ...previousCategory,
+          name: data.name ?? previousCategory.name,
+          type: data.type ?? previousCategory.type,
+          parentId: data.parentId !== undefined ? data.parentId : previousCategory.parentId,
+          color: data.color ?? previousCategory.color,
+          // Keep the previous icon component until the server responds.
+        };
+
+        set(
+          (state) => ({
+            categories: state.categories.map((c) => (c.id === id ? updatedCategory : c)),
+          }),
+          false,
+          'updateCategory/optimistic'
+        );
+
+        try {
+          const result = await personalApi.categories.update(id, data);
+
+          // Update with server response
+          set(
+            (state) => ({
+              categories: state.categories.map((c) => (c.id === id ? result : c)),
+            }),
+            false,
+            'updateCategory/success'
+          );
+
+          return result;
+        } catch (error) {
+          console.error('[Personal] Update category failed:', error);
+
+          // Rollback to previous state
+          set(
+            (state) => ({
+              categories: state.categories.map((c) => (c.id === id ? previousCategory : c)),
+              error: getErrorMessage(error),
+            }),
+            false,
+            'updateCategory/rollback'
+          );
+
+          throw error;
+        }
+      },
+
+      deleteCategory: async (id: string) => {
+        const { categories } = get();
+
+        // Store previous state for rollback (may include orphan reparenting)
+        if (!categories.some((c) => c.id === id)) {
+          throw new Error(`Category ${id} not found`);
+        }
+        const previousCategories = categories;
+
+        // Optimistic delete - remove immediately; orphans (children) are
+        // reparented to null to stay consistent with the API layer.
+        set(
+          (state) => ({
+            categories: state.categories
+              .filter((c) => c.id !== id)
+              .map((c) => (c.parentId === id ? { ...c, parentId: null } : c)),
+          }),
+          false,
+          'deleteCategory/optimistic'
+        );
+
+        try {
+          await personalApi.categories.remove(id);
+          // Success - category already removed
+        } catch (error) {
+          console.error('[Personal] Delete category failed:', error);
+
+          // Rollback - restore full previous categories list
+          set(
+            { categories: previousCategories, error: getErrorMessage(error) },
+            false,
+            'deleteCategory/rollback'
+          );
+
+          throw error;
         }
       },
 

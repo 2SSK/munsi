@@ -183,6 +183,42 @@ export interface UpdateAccountInput {
 }
 
 // ==========================================
+// Category DTOs
+// ==========================================
+
+/**
+ * Input for creating a new category
+ */
+export interface CreateCategoryInput {
+  /** Category name */
+  name: string;
+  /** Category type (expense/income/transfer) */
+  type: 'expense' | 'income' | 'transfer';
+  /** Parent category ID (null for top-level) */
+  parentId?: string | null;
+  /** Icon name (lucide icon name string) */
+  iconName?: string;
+  /** Color hex string */
+  color?: string;
+}
+
+/**
+ * Input for updating an existing category
+ */
+export interface UpdateCategoryInput {
+  /** Category name */
+  name?: string;
+  /** Category type */
+  type?: 'expense' | 'income' | 'transfer';
+  /** Parent category ID */
+  parentId?: string | null;
+  /** Icon name */
+  iconName?: string;
+  /** Color hex string */
+  color?: string;
+}
+
+// ==========================================
 // Re-exports for convenience
 // ==========================================
 

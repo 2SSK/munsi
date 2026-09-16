@@ -27,6 +27,9 @@ jest.mock('../../api', () => ({
     },
     categories: {
       list: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+      remove: jest.fn(),
     },
   },
 }));
@@ -736,6 +739,138 @@ describe('personalStore', () => {
       await expect(
         usePersonalStore.getState().deleteAccount('nope')
       ).rejects.toThrow('Account nope not found');
+    });
+  });
+
+  // ==========================================
+  // Category CRUD Action Tests
+  // ==========================================
+
+  describe('createCategory', () => {
+    beforeEach(() => {
+      usePersonalStore.setState({ categories: [] });
+    });
+
+    it('should create a category and prepend it', async () => {
+      const newCategory = {
+        id: 'cat-new',
+        name: 'Books',
+        icon: null,
+        color: '#6366f1',
+        type: 'expense' as const,
+        parentId: null,
+      };
+      (personalApi.categories.create as jest.Mock).mockResolvedValueOnce(newCategory);
+
+      await act(async () => {
+        const created = await usePersonalStore.getState().createCategory({
+          name: 'Books',
+          type: 'expense',
+          parentId: null,
+          color: '#6366f1',
+        });
+
+        expect(created.id).toBe('cat-new');
+      });
+
+      expect(usePersonalStore.getState().categories.map((c) => c.id)).toEqual(['cat-new']);
+    });
+
+    it('should set error and rethrow on create failure', async () => {
+      (personalApi.categories.create as jest.Mock).mockRejectedValue(new Error('create fail'));
+
+      await expect(
+        usePersonalStore.getState().createCategory({ name: 'Books', type: 'expense' })
+      ).rejects.toThrow('create fail');
+
+      expect(usePersonalStore.getState().error).toBe('create fail');
+      expect(usePersonalStore.getState().categories).toHaveLength(0);
+    });
+  });
+
+  describe('updateCategory', () => {
+    beforeEach(() => {
+      usePersonalStore.setState({
+        categories: [
+          { id: 'cat-1', name: 'Food', icon: null, color: '#f97316', type: 'expense', parentId: null },
+        ],
+      });
+    });
+
+    it('should update optimistically and apply server result', async () => {
+      const updated = {
+        id: 'cat-1',
+        name: 'Food & Dining',
+        icon: null,
+        color: '#ef4444',
+        type: 'expense' as const,
+        parentId: null,
+      };
+      (personalApi.categories.update as jest.Mock).mockResolvedValueOnce(updated);
+
+      await act(async () => {
+        await usePersonalStore.getState().updateCategory('cat-1', { name: 'Food & Dining', color: '#ef4444' });
+      });
+
+      const category = usePersonalStore.getState().categories[0];
+      expect(category).toEqual(updated);
+    });
+
+    it('should rollback on update error', async () => {
+      (personalApi.categories.update as jest.Mock).mockRejectedValue(new Error('update fail'));
+
+      await expect(
+        usePersonalStore.getState().updateCategory('cat-1', { name: 'Food & Dining' })
+      ).rejects.toThrow('update fail');
+
+      expect(usePersonalStore.getState().categories[0]).toEqual({
+        id: 'cat-1', name: 'Food', icon: null, color: '#f97316', type: 'expense', parentId: null,
+      });
+      expect(usePersonalStore.getState().error).toBe('update fail');
+    });
+
+    it('should throw if category not found', async () => {
+      await expect(
+        usePersonalStore.getState().updateCategory('nope', { name: 'X' })
+      ).rejects.toThrow('Category nope not found');
+    });
+  });
+
+  describe('deleteCategory', () => {
+    beforeEach(() => {
+      usePersonalStore.setState({
+        categories: [
+          { id: 'cat-1', name: 'Food', icon: null, color: '#f97316', type: 'expense', parentId: null },
+          { id: 'cat-2', name: 'Groceries', icon: null, color: '#ef4444', type: 'expense', parentId: 'cat-1' },
+        ],
+      });
+    });
+
+    it('should delete optimistically and remove from store', async () => {
+      (personalApi.categories.remove as jest.Mock).mockResolvedValue(undefined);
+
+      await act(async () => {
+        await usePersonalStore.getState().deleteCategory('cat-1');
+      });
+
+      expect(usePersonalStore.getState().categories.map((c) => c.id)).toEqual(['cat-2']);
+    });
+
+    it('should rollback on delete error', async () => {
+      (personalApi.categories.remove as jest.Mock).mockRejectedValue(new Error('boom'));
+
+      await expect(
+        usePersonalStore.getState().deleteCategory('cat-1')
+      ).rejects.toThrow('boom');
+
+      expect(usePersonalStore.getState().categories.map((c) => c.id)).toEqual(['cat-1', 'cat-2']);
+      expect(usePersonalStore.getState().error).toBe('boom');
+    });
+
+    it('should throw if category not found', async () => {
+      await expect(
+        usePersonalStore.getState().deleteCategory('nope')
+      ).rejects.toThrow('Category nope not found');
     });
   });
 

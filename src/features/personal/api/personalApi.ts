@@ -31,18 +31,50 @@ import type {
   TransactionFilters,
   CreateAccountInput,
   UpdateAccountInput,
+  CreateCategoryInput,
+  UpdateCategoryInput,
 } from '../types';
 import { mockTransactions, mockAccounts, mockCategories } from '@/services/mock';
+import type { Category as MockCategory } from '@/services/mock';
+import { resolveCategoryIcon, DEFAULT_CATEGORY_ICON } from '../constants/categoryIcons';
+import { normalizeCategoryColor } from '../constants/categoryColors';
 
 /**
  * Category with icon component (from mock data)
- * Mock categories use LucideIcon type instead of string
+ * Mock categories use LucideIcon type instead of string.
+ * `type` field matches the DB schema: 'expense' | 'income' | 'transfer'.
  */
 interface CategoryWithIcon {
   id: string;
   name: string;
   icon: any; // LucideIcon from lucide-react-native
   color: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+}
+
+/**
+ * Map a stored icon name (or mock component) to a lucide component.
+ * Mock seed categories already carry a component; user-created categories
+ * store string names.
+ */
+function iconForCategory(category: any): any {
+  if (category.icon && typeof category.icon === 'function') return category.icon;
+  return resolveCategoryIcon(category.iconName ?? category.icon ?? DEFAULT_CATEGORY_ICON);
+}
+
+/**
+ * Convert a mock category row to the store-facing CategoryWithIcon shape.
+ */
+function toCategoryWithIcon(category: MockCategory): CategoryWithIcon {
+  return {
+    id: category.id,
+    name: category.name,
+    icon: iconForCategory(category),
+    color: normalizeCategoryColor(category.color),
+    type: category.type ?? 'expense',
+    parentId: category.parentId ?? null,
+  };
 }
 
 /**
@@ -362,7 +394,7 @@ const categoryApi = {
   async list(): Promise<CategoryWithIcon[]> {
     if (USE_MOCK_MODE) {
       await simulateDelay();
-      return [...mockCategories];
+      return mockCategories.map((c) => toCategoryWithIcon(c));
     }
     
     // TODO: Implement real API call
@@ -382,10 +414,87 @@ const categoryApi = {
       if (!category) {
         throw new Error(`Category ${id} not found`);
       }
-      return category;
+      return toCategoryWithIcon(category);
     }
     
     // TODO: Implement real API call
+    throw new Error('Real API not implemented yet');
+  },
+
+  /**
+   * Create a new category
+   * 
+   * @param data - Category data without ID
+   * @returns Promise resolving to created category
+   */
+  async create(data: CreateCategoryInput): Promise<CategoryWithIcon> {
+    if (USE_MOCK_MODE) {
+      await simulateDelay(200);
+
+      const newCategory: MockCategory = {
+        id: `cat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        name: data.name,
+        icon: resolveCategoryIcon(data.iconName ?? DEFAULT_CATEGORY_ICON),
+        color: normalizeCategoryColor(data.color),
+        type: data.type,
+        parentId: data.parentId ?? null,
+      };
+
+      mockCategories.unshift(newCategory);
+      return toCategoryWithIcon(newCategory);
+    }
+    throw new Error('Real API not implemented yet');
+  },
+
+  /**
+   * Update an existing category
+   */
+  async update(id: string, data: UpdateCategoryInput): Promise<CategoryWithIcon> {
+    if (USE_MOCK_MODE) {
+      await simulateDelay(150);
+
+      const index = mockCategories.findIndex(c => c.id === id);
+      if (index === -1) {
+        throw new Error(`Category ${id} not found`);
+      }
+
+      const current = mockCategories[index];
+      const updated: MockCategory = {
+        ...current,
+        name: data.name ?? current.name,
+        type: data.type ?? current.type,
+        color: data.color ? normalizeCategoryColor(data.color) : current.color,
+        parentId: data.parentId !== undefined ? data.parentId : current.parentId,
+      };
+      if (data.iconName) {
+        updated.icon = resolveCategoryIcon(data.iconName);
+      }
+
+      mockCategories[index] = updated;
+      return toCategoryWithIcon(updated);
+    }
+    throw new Error('Real API not implemented yet');
+  },
+
+  /**
+   * Delete a category (children are reparented to null)
+   */
+  async remove(id: string): Promise<void> {
+    if (USE_MOCK_MODE) {
+      await simulateDelay(150);
+
+      const index = mockCategories.findIndex(c => c.id === id);
+      if (index === -1) {
+        throw new Error(`Category ${id} not found`);
+      }
+
+      mockCategories.splice(index, 1);
+      // Reparent orphans
+      mockCategories.forEach((c) => {
+        if (c.parentId === id) c.parentId = null;
+      });
+      return;
+    }
     throw new Error('Real API not implemented yet');
   },
 };

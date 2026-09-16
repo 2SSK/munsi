@@ -272,6 +272,7 @@ interface CategorySelectorProps {
   recent: CategoryWithIcon[];
   value: string | null;
   onChange: (id: string) => void;
+  type?: 'expense' | 'income';
   error?: string;
   showErrors: boolean;
 }
@@ -286,18 +287,33 @@ function CategorySelector({
   recent,
   value,
   onChange,
+  type,
   error,
   showErrors,
 }: CategorySelectorProps) {
-  const idMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  // Filter by transaction type when provided (transfers have no categories)
+  const filteredCategories = useMemo(
+    () => (type ? categories.filter((c) => c.type === type) : categories),
+    [categories, type],
+  );
+
+  const filteredRecent = useMemo(
+    () => (type ? recent.filter((c) => c.type === type) : recent),
+    [recent, type],
+  );
+
+  const idMap = useMemo(
+    () => new Map(filteredCategories.map((c) => [c.id, c])),
+    [filteredCategories],
+  );
 
   // Group categories: parents with their children, plus standalone categories
   const { grouped, standalone } = useMemo(() => {
-    const parents = categories.filter((c) => !c.parentId);
+    const parents = filteredCategories.filter((c) => !c.parentId);
     const childrenMap = new Map<string, CategoryWithIcon[]>();
 
     // Group children by parent
-    categories.forEach((c) => {
+    filteredCategories.forEach((c) => {
       if (c.parentId) {
         const existing = childrenMap.get(c.parentId) || [];
         existing.push(c);
@@ -319,7 +335,7 @@ function CategorySelector({
     });
 
     return { grouped, standalone };
-  }, [categories]);
+  }, [filteredCategories]);
 
   const handleSelect = useCallback(
     (id: string) => {
@@ -375,12 +391,12 @@ function CategorySelector({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.horizontalGap}
         >
-          {recent.length === 0 ? (
+          {filteredRecent.length === 0 ? (
             <Text className="text-muted-foreground text-xs">
               No recent categories yet
             </Text>
           ) : (
-            recent.map((c) => renderChip(c, true))
+            filteredRecent.map((c) => renderChip(c, true))
           )}
         </ScrollView>
       </View>
@@ -416,7 +432,7 @@ function CategorySelector({
       )}
 
       {/* Empty state */}
-      {categories.length === 0 && (
+      {filteredCategories.length === 0 && (
         <Text className="text-muted-foreground text-xs">
           No categories yet. Tap "Manage" to add some.
         </Text>
@@ -804,7 +820,6 @@ export default function CreateTransactionScreen() {
 
   const accounts = usePersonalStore((state) => state.accounts);
   const categories = usePersonalStore((state) => state.categories);
-  const fetchCategoriesFromStorage = usePersonalStore((state) => state.fetchCategoriesFromStorage);
   const transactions = usePersonalStore((state) => state.transactions);
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
   const fetchCategories = usePersonalStore((state) => state.fetchCategories);
@@ -855,15 +870,14 @@ export default function CreateTransactionScreen() {
 
   useEffect(() => {
     fetchAccounts();
-    // prefer local categories which are loaded at app start
-    fetchCategoriesFromStorage();
-  }, [fetchAccounts, fetchCategoriesFromStorage]);
+    fetchCategories();
+  }, [fetchAccounts, fetchCategories]);
 
   // Ensure categories are refreshed when the screen gains focus (e.g., after returning from Settings)
   useFocusEffect(
     useCallback(() => {
-      fetchCategoriesFromStorage().catch(() => undefined);
-    }, [fetchCategoriesFromStorage]),
+      fetchCategories().catch(() => undefined);
+    }, [fetchCategories]),
   );
 
   // Edit mode: prefill the form from the existing transaction in the store.
@@ -983,8 +997,10 @@ export default function CreateTransactionScreen() {
       return;
     }
     const normalized = formState.description.toLowerCase();
-    const match = categories.find((category) =>
-      normalized.includes(category.name.toLowerCase()),
+    const match = categories.find(
+      (category) =>
+        category.type === formState.type &&
+        normalized.includes(category.name.toLowerCase()),
     );
     if (match) {
       setSuggestedCategory(match);
@@ -1233,6 +1249,7 @@ export default function CreateTransactionScreen() {
                   recent={recentCategories}
                   value={formState.categoryId}
                   onChange={setCategory}
+                  type={formState.type === "income" ? "income" : "expense"}
                   error={errors.categoryId}
                   showErrors={categoryErrorVisible}
                 />

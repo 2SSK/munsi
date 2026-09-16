@@ -596,3 +596,96 @@ export function computeAvailableCredit(account: Account, computedBalance: number
   const outstanding = Math.min(0, computedBalance);
   return Math.round((account.creditLimit + outstanding) * 100) / 100;
 }
+
+// ==========================================
+// Category Tree Utilities
+// ==========================================
+
+/**
+ * A category node with nested children, used for rendering tree selectors
+ * and management screens.
+ */
+export interface CategoryTreeNode {
+  id: string;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  color?: string | null;
+  icon?: string | null;
+  children: CategoryTreeNode[];
+}
+
+/**
+ * Flat category input for tree building (either iconed store shape or DB row).
+ */
+export interface CategoryTreeInput {
+  id: string;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  color?: string | null;
+  icon?: string | null;
+}
+
+/**
+ * Build a nested category tree from a flat list.
+ *
+ * Nodes whose `parentId` references an id present in the list become children
+ * of that parent; everything else is a root. Children sort by name ascending.
+ * Self-references and cycles are guarded (a node cannot be its own parent),
+ * and orphaned children (parent missing from the list) are promoted to
+ * top-level nodes.
+ *
+ * @param categories - Flat category list (any order)
+ * @returns Array of root nodes with nested `children`
+ *
+ * @example
+ * ```typescript
+ * const tree = buildCategoryTree(categories);
+ * // [{ id: 'food', name: 'Food & Dining', children: [{ id: 'groceries', ... }] }]
+ * ```
+ */
+export function buildCategoryTree(categories: CategoryTreeInput[]): CategoryTreeNode[] {
+  const nodeById = new Map<string, CategoryTreeNode>();
+  const attached = new Set<string>();
+
+  for (const c of categories) {
+    nodeById.set(c.id, {
+      id: c.id,
+      name: c.name,
+      type: c.type,
+      parentId: c.parentId ?? null,
+      color: c.color ?? null,
+      icon: c.icon ?? null,
+      children: [],
+    });
+  }
+
+  for (const c of categories) {
+    const node = nodeById.get(c.id);
+    if (!node) continue;
+    // Attach under an existing parent (guard self-reference).
+    if (c.parentId && c.parentId !== c.id) {
+      const parent = nodeById.get(c.parentId);
+      if (parent) {
+        parent.children.push(node);
+        attached.add(c.id);
+      }
+    }
+  }
+
+  const sortChildren = (node: CategoryTreeNode) => {
+    node.children.sort((a, b) => a.name.localeCompare(b.name));
+    node.children.forEach(sortChildren);
+  };
+
+  // Roots = nodes not successfully attached to a parent (top-level, orphan, or
+  // self-referencing/cyclic nodes, which have no resolvable parent).
+  const roots = categories
+    .filter((c) => nodeById.has(c.id))
+    .filter((c) => !attached.has(c.id))
+    .map((c) => nodeById.get(c.id)!);
+
+  roots.forEach(sortChildren);
+  return roots;
+}

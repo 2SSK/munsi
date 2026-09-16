@@ -51,6 +51,22 @@ export { personalApi } from './api';
 export type { PersonalApi, TransactionApi, AccountApi, CategoryApi } from './api';
 
 // ==========================================
+// Category Constants (icon registry + color palette)
+// ==========================================
+export {
+  CATEGORY_ICON_COMPONENTS,
+  CATEGORY_ICON_OPTIONS,
+  DEFAULT_CATEGORY_ICON,
+  resolveCategoryIcon,
+} from './constants/categoryIcons';
+
+export {
+  CATEGORY_COLORS,
+  DEFAULT_CATEGORY_COLOR,
+  normalizeCategoryColor,
+} from './constants/categoryColors';
+
+// ==========================================
 // Services (Legacy - prefer using API directly)
 // ==========================================
 export { transactionService } from './services/transactionService';

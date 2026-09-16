@@ -147,10 +147,10 @@ Schema anchors: `people`, `people_transactions` (has `interest`? verify columns 
 Schema anchors: `businesses`, `business_transactions`. Model BUSINESS as an income/expense stream, not just "salary".
 
 - [x] `business` store: `list/add/update/remove`, hydrated from mock services.
-- [x] **Brick kiln as a first-class business** ("Shah's Brick Kiln" seed): income (brick sales) + expense categories specific to kiln ops — raw materials (coal, clay), labour, transport/trucking, utilities. (Categories constants defined in `business/utils` as `BUSINESS_CATEGORIES`; formal tree with `parent_id` deferred to the categories feature in 1.5.)
+- [x] **Brick kiln as a first-class business** ("Shah's Brick Kiln" seed): income (brick sales) + expense categories specific to kiln ops — raw materials (coal, clay), labour, transport/trucking, utilities. (Categories constants defined in `business/utils` as `BUSINESS_CATEGORIES`; formal tree with `parent_id` landed for the personal categories pool in 1.5.)
 - [x] Monthly P&L view per business: `income − expenses` grouped by expense category — the money metric you actually care about. `calculateMonthlyPnL` util + memoized `useBusinessMonthlyPnL` selector + month navigation on the detail screen.
 - [x] `src/app/(tabs)/business.tsx` + `src/app/business/[id].tsx`: CRUD via store; add-source screen replaced by the same create-transaction form scoped to business mode (with category chips). Business tab (list + add via store, no raw mock imports).
-- [ ] **Deferred (Supabase/categories phase):** replace `BUSINESS_CATEGORIES` constants with the categories tree (`parent_id`) when 1.5 lands; `businesses.description`/`transaction_count` denormalized column sync in real API mode.
+- [ ] **Deferred (Supabase/categories phase):** wire the business form/P&L to the shared categories tree instead of the kiln-specific `BUSINESS_CATEGORIES` keys (business transactions store category **keys** today, personal ones store category **ids**); `businesses.description`/`transaction_count` denormalized column sync in real API mode.
 
 ### 1.4 — Accounts: real CRUD + recomputed balances
 
@@ -163,10 +163,11 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### 1.5 — Categories: consolidated tree with subcategories
 
-- [ ] `categories` store hydrated from mock; `CategoryBase` model already has `parent_id`, `icon`, `color`, `position` — build the tree selector.
-- [ ] Category editor (consolidated screen from 0.6): add/edit/delete category + subcategory; pick icon (lucide set) + color.
-- [ ] Create-transaction form: category picker renders the tree (subcats nested).
-- [ ] Match `categories` table columns exactly.
+- [x] `CategoryType` (`expense | income | transfer`) added to `CategoryBase`, `CategoryLocal`, and `CategoryWithIcon` (DB CHECK parity). Mock categories rewritten as a hierarchy (~43 nodes, hex colors, lucide icon names) with transactions remapped to leaf ids; category icon/color registries (`categoryIcons.ts`, `categoryColors.ts`) drive icon/color picking everywhere.
+- [x] Mock API `categoryApi` (`list/getById/create/update/remove`) mutating the module-level mock array; store actions `createCategory`/`updateCategory`/`deleteCategory` with optimistic updates + rollback (delete reparents orphans to top-level, mirroring the API). `buildCategoryTree` util (cycle-guarded) + tests.
+- [x] Category editor: consolidated screen with parent rows (chevron expand/collapse), nested subcategory list, type badge, and per-row edit/delete; `CategoryEditorModal` upgraded with ~60-icon palette, 17-color swatches, expense/income toggle, and same-type parent selector. Delete keeps subcategories (moves them to top level).
+- [x] Create-transaction form: `CategorySelector` filters by transaction type (expense vs income) and keeps parent/child grouping; transfers show account selectors (no category). Recent + suggested categories are type-aware.
+- [ ] **Deferred (Supabase phase):** match `categories` table columns exactly (`position`, `deleted_at`, `updated_at`; `icon` stored as string name, not lucide component) — store type carries `parentId`/`type`/`color`/`icon-component` today.
 
 ### 1.6 — Stats from stores
 
