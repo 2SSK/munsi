@@ -22,8 +22,8 @@ git commit           # small, focused commits per task
 | Phase | Status |
 |-------|--------|
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
-| 1 — Complete demo-data frontend | ⬜ |
-| 2 — Auth (Google OAuth) | ⬜ |
+| 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
+| 2 — Auth (Google OAuth) | ⬜ Next |
 | 3 — Supabase integration | ⬜ |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
