@@ -178,7 +178,7 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### 1.7 — README refresh
 
-- [ ] Update to document: 4 tabs, feature architecture, mock/API seam + the switch, how to run tests, how to run mock mode, planned phases.
+- [x] Rewritten: 4 tabs + routes + what each does, current status/phases table, quick start, testing commands, architecture (feature isolation, stores as single writer, mock/API seam with the exact `USE_MOCKS` logic), path aliases table, stack, env vars (including MCP proxy vars), current features, known issues.
 
 ### Phase 1 — Acceptance
 
