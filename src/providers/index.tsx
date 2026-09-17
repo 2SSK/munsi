@@ -103,3 +103,6 @@ export {
   useIsAuthenticated,
   useIsAuthLoading,
 } from './MockDataProvider';
+
+// Real Auth Provider
+export { AuthProvider, useAuth } from './AuthProvider';

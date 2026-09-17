@@ -203,13 +203,13 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### 2.1 — Dependencies
 
-- [ ] `npx expo install expo-web-browser expo-auth-session expo-crypto`
-- [ ] Confirm `app.json` scheme is set (it is: `munsi`) — this is the deep-link anchor.
+- [x] `npx expo install expo-web-browser expo-auth-session expo-crypto`
+- [x] Confirm `app.json` scheme is set (it is: `munsi`) — this is the deep-link anchor.
 
 ### 2.2 — Login screen
 
-- [ ] `src/app/login.tsx` (or `src/app/(auth)/login.tsx`): Munsi logo/title + "Continue with Google" button — single action, Tokyo Night styling.
-- [ ] Implement via Supabase OAuth pattern:
+- [x] `src/app/login.tsx` (or `src/app/(auth)/login.tsx`): Munsi logo/title + "Continue with Google" button — single action, Tokyo Night styling.
+- [x] Implement via Supabase OAuth pattern:
   ```ts
   import * as WebBrowser from 'expo-web-browser'
   import { makeRedirectUri } from 'expo-auth-session'
@@ -221,9 +221,10 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### 2.3 — Session → profile sync & guards
 
-- [ ] `src/providers/AuthProvider.tsx`: on `SIGNED_IN`, upsert `profiles` row (`id, email, full_name, avatar_url, default_currency='INR'`) — direct insert from `database.types.ts`, or the existing `upsert_profile` RPC if present in `002_rpcs.sql`.
-- [ ] Route guard in root layout (`src/app/_layout.tsx`): `session === null && route !== login` → redirect `/login`; show `AuthProvider`'s loading state while restoring session from AsyncStorage.
-- [ ] Settings screen: show signed-in email + Sign out button (calls `signOut`, clears local stores/cache).
+- [x] `src/providers/AuthProvider.tsx`: on `SIGNED_IN`, upsert `profiles` row (`id, email, full_name, avatar_url, default_currency='INR'`) — direct insert from `database.types.ts`, or the existing `upsert_profile` RPC if present in `002_rpcs.sql`.
+  - Note: schema has `full_name`/`avatar_path` (no `email`/`avatar_url`), so the sketch above is adapted: we sync `full_name` + `avatar_path` on existing rows (never clobber `currency`) and insert with `currency='INR'` for brand-new rows. The `handle_new_user()` trigger already creates the row; `syncProfile` is a safety net + metadata sync.
+- [x] Route guard in root layout (`src/app/_layout.tsx`): `session === null && route !== login` → redirect `/login`; show `AuthProvider`'s loading state while restoring session from AsyncStorage. (Guard is compiled out in mock mode.)
+- [x] Settings screen: show signed-in email + Sign out button (calls `signOut`); mode-aware via `REAL_AUTH_MODE`, re-exported `useAuth` from `src/providers/index.tsx`. New `AuthProvider.test.tsx` (6 tests: session restore, SIGNED_IN seed/avatar, no currency clobber, signOut).
 
 ### 2.4 — Manual E2E verification
 

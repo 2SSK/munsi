@@ -38,9 +38,12 @@
       [
         "expo-font",
         {
-          "fonts": ["./src/assets/fonts/JetBrainsMono-Medium.ttf"]
+          "fonts": [
+            "./src/assets/fonts/JetBrainsMono-Medium.ttf"
+          ]
         }
-      ]
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true
