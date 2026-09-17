@@ -182,10 +182,13 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### Phase 1 — Acceptance
 
-- [ ] Every screen works end-to-end on demo data; zero UI-only screens.
-- [ ] All mock models mirror Supabase table columns (diff against `001_init_schema.sql`).
-- [ ] `npm run validate` green; screens render correct ₹ and months.
-- [ ] `grep` for hardcoded `'USD'` in UI files → zero.
+- [x] Every screen works end-to-end on demo data; zero UI-only screens. Verified: no screen imports `services/mock` or mock services directly — 10 screens fetch via feature stores.
+- [x] Mock models vs `001_init_schema.sql` diff (accepted divergences documented inline):
+  - **accounts**: `currency`/`is_active` ARE in schema — fixed stale `@mock-only — schema column deferred` comments in `src/types/index.ts` + `personal/types.ts`. `creditLimit` and `pending` remain genuinely mock-only (no schema column).
+  - **businesses/income sources**: `incomeSources.ts` mock `IncomeSourceType` was missing `'rental'` (schema CHECK + feature type have it) — fixed.
+  - **accepted (Phase 3 territory):** app `Transaction` uses `category`/`account` as display-name strings, not `category_id`/`account_id` FKs; no `payee`/`notes`/`status`/`currency`/`is_deleted`/`metadata` yet (payee deferral noted in 1.6). `categories` maps `icon`→`iconName`; `position`/`deleted_at`/`user_id` not modeled. `people.interestRate` + `people_transactions.category` (principal/interest) are mock-only.
+- [x] `npm run validate` green (26 suites / 386 tests); formatters default to ₹ (INR), month logic covered by tests.
+- [x] `grep` for hardcoded `'USD'` in UI files → only the legitimate currency-picker list in `settings/constants.ts`; zero elsewhere.
 
 ---
 

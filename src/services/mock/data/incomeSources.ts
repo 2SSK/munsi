@@ -10,7 +10,7 @@
 // Income Source Types
 // ==========================================
 
-export type IncomeSourceType = 'salary' | 'business' | 'freelance' | 'investment' | 'other';
+export type IncomeSourceType = 'salary' | 'business' | 'freelance' | 'investment' | 'rental' | 'other';
 
 export interface IncomeSource {
   id: string;

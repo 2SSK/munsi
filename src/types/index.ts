@@ -49,11 +49,11 @@ export interface Account {
   balance: number;
   pending?: number;
   color?: string;
-  /** Currency ISO-4217 code. @mock-only — schema column deferred. */
+  /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
   currency?: string;
-  /** Available credit limit for credit-type cards. @mock-only — schema column deferred. */
+  /** Available credit limit for credit-type cards. @mock-only — no schema column. */
   creditLimit?: number;
-  /** Account active/inactive toggle. @mock-only — schema column deferred. */
+  /** Account active/inactive toggle. Matches schema `accounts.is_active` (default true). */
   isActive?: boolean;
 }
 
