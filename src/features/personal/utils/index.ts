@@ -423,6 +423,62 @@ export function getTopCategories(
     .slice(0, limit);
 }
 
+/**
+ * A single top-payee entry for the Stats screen.
+ */
+export interface TopPayee {
+  /** Merchant/payee label (transaction description in mock mode). */
+  payee: string;
+  /** Total spent at this payee (expenses only). */
+  amount: number;
+  /** Number of transactions at this payee. */
+  count: number;
+}
+
+/**
+ * Compute the top payees (merchants) by expense amount.
+ *
+ * The app-level `Transaction` type has no `payee` field yet (the Supabase
+ * `transactions.payee` column will be threaded through in the DB phase), so
+ * the mock data carries the merchant in `description` — e.g. "Whole Foods
+ * Market". This treats expense `description` as the payee label.
+ *
+ * @param transactions - Array of transactions (any mix of income/expense)
+ * @param limit - Maximum number of payees to return
+ * @returns Top payees sorted by total spend, descending
+ *
+ * @example
+ * ```typescript
+ * const top = getTopPayees(transactions, 4);
+ * // [{ payee: 'Whole Foods Market', amount: 246.31, count: 3 }, ...]
+ * ```
+ */
+export function getTopPayees(
+  transactions: Transaction[],
+  limit: number = 5
+): TopPayee[] {
+  const byPayee = new Map<string, { amount: number; count: number }>();
+
+  for (const t of transactions) {
+    if (t.type !== 'expense') continue;
+    const key = t.description?.trim() || 'Unknown';
+    const current = byPayee.get(key) ?? { amount: 0, count: 0 };
+    byPayee.set(key, {
+      amount: current.amount + t.amount,
+      count: current.count + 1,
+    });
+  }
+
+  return Array.from(byPayee.entries())
+    .map(([payee, { amount, count }]) => ({
+      payee,
+      amount: Math.round(amount * 100) / 100,
+      count,
+    }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, limit);
+}
+
 // ==========================================
 // Filtering Utilities
 // ==========================================

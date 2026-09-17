@@ -17,6 +17,7 @@
  * ```
  */
 
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
@@ -33,7 +34,7 @@ import type {
   UpdateCategoryInput,
 } from '../types';
 import { personalApi } from '../api';
-import { calculateStats, calculateCategoryBreakdown, filterByDateRange, computeAccountBalance } from '../utils';
+import { calculateStats, calculateCategoryBreakdown, filterByDateRange, computeAccountBalance, getTopPayees, type TopPayee } from '../utils';
 import { localCategoryService } from '../services/localCategoryService';
 import { CATEGORIES_STORAGE_KEY } from '@/types/category';
 
@@ -791,20 +792,56 @@ export function useMonthlyTransactions(): Transaction[] {
 export function useMonthlyStats(): MonthlyStats {
   return usePersonalStore(
     useShallow((state) => {
-      const { transactions, selectedMonth } = state;
-      const [year, month] = selectedMonth.split('-').map(Number);
-      
-      const monthStart = new Date(year, month - 1, 1);
-      const monthEnd = new Date(year, month, 0);
-      
-      const monthTransactions = transactions.filter((t) => {
-        const date = new Date(t.date);
-        return date >= monthStart && date <= monthEnd;
-      });
-      
-      return calculateStats(monthTransactions);
+      return monthlyStatsForMonth(state.transactions, state.selectedMonth);
     })
   );
+}
+
+/**
+ * Get monthly statistics for an arbitrary month key.
+ *
+ * Used by the Stats screen to compute real month-over-month deltas against
+ * the month before the selected one.
+ *
+ * @param monthKey - Month key in "YYYY-MM" form
+ * @returns Monthly statistics (income, expenses, balance)
+ *
+ * @example
+ * ```typescript
+ * const lastMonth = useMonthlyStatsFor('2026-01');
+ * ```
+ */
+export function useMonthlyStatsFor(monthKey: string): MonthlyStats {
+  return usePersonalStore(
+    useShallow((state) => monthlyStatsForMonth(state.transactions, monthKey))
+  );
+}
+
+/**
+ * Compute monthly statistics for a given month key from a transaction list.
+ *
+ * Extracted so both `useMonthlyStats` (selected month) and
+ * `useMonthlyStatsFor` (arbitrary month) share one filter + calc path.
+ *
+ * @param transactions - Full transaction list
+ * @param monthKey - Month key in "YYYY-MM" form
+ * @returns Monthly statistics
+ */
+function monthlyStatsForMonth(
+  transactions: Transaction[],
+  monthKey: string
+): MonthlyStats {
+  const [year, month] = monthKey.split('-').map(Number);
+
+  const monthStart = new Date(year, month - 1, 1);
+  const monthEnd = new Date(year, month, 0);
+
+  const monthTransactions = transactions.filter((t) => {
+    const date = new Date(t.date);
+    return date >= monthStart && date <= monthEnd;
+  });
+
+  return calculateStats(monthTransactions);
 }
 
 /**
@@ -931,40 +968,108 @@ export interface CategorySpendingItem {
  * @returns Category spending items for the selected month
  */
 export function useCategorySpending(): CategorySpendingItem[] {
-  return usePersonalStore(
-    useShallow((state) => {
-      const { transactions, categories, selectedMonth } = state;
-      const [year, month] = selectedMonth.split('-').map(Number);
+  const transactions = usePersonalStore((state) => state.transactions);
+  const categories = usePersonalStore((state) => state.categories);
+  const selectedMonth = usePersonalStore((state) => state.selectedMonth);
 
-      const monthStart = new Date(year, month - 1, 1);
-      const monthEnd = new Date(year, month, 0);
+  return useMemo(() => {
+    const [year, month] = selectedMonth.split('-').map(Number);
 
-      const monthTransactions = transactions.filter((t) => {
-        const date = new Date(t.date);
-        return date >= monthStart && date <= monthEnd;
-      });
+    const monthStart = new Date(year, month - 1, 1);
+    const monthEnd = new Date(year, month, 0);
 
-      // Spending = expenses only
-      const expenseTransactions = monthTransactions.filter(
-        (t) => t.type === 'expense'
-      );
-      const breakdown = calculateCategoryBreakdown(expenseTransactions);
-      const nameById = new Map(categories.map((c) => [c.id, c.name]));
+    const monthTransactions = transactions.filter((t) => {
+      const date = new Date(t.date);
+      return date >= monthStart && date <= monthEnd;
+    });
 
-      const total = Array.from(breakdown.values()).reduce(
-        (sum, amount) => sum + amount,
-        0
-      );
+    // Spending = expenses only
+    const expenseTransactions = monthTransactions.filter(
+      (t) => t.type === 'expense'
+    );
+    const breakdown = calculateCategoryBreakdown(expenseTransactions);
+    const nameById = new Map(categories.map((c) => [c.id, c.name]));
 
-      return Array.from(breakdown.entries())
-        .map(([categoryId, amount]) => ({
-          category: nameById.get(categoryId) ?? categoryId,
-          amount,
-          percent: total > 0 ? Math.round((amount / total) * 100) : 0,
-        }))
-        .sort((a, b) => b.amount - a.amount);
-    })
+    const total = Array.from(breakdown.values()).reduce(
+      (sum, amount) => sum + amount,
+      0
+    );
+
+    return Array.from(breakdown.entries())
+      .map(([categoryId, amount]) => ({
+        category: nameById.get(categoryId) ?? categoryId,
+        amount,
+        percent: total > 0 ? Math.round((amount / total) * 100) : 0,
+      }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [transactions, categories, selectedMonth]);
+}
+
+/**
+ * Top payees (merchants) for the selected month, by expense amount.
+ *
+ * Delegates the grouping to the pure `getTopPayees` util; the monthly
+ * transaction window comes from the store's selected month.
+ *
+ * @param limit - Maximum number of payees to return (default 5)
+ * @returns Top payees sorted by total spend, descending
+ */
+export function useTopPayees(limit: number = 5): TopPayee[] {
+  const transactions = usePersonalStore((state) => state.transactions);
+  const selectedMonth = usePersonalStore((state) => state.selectedMonth);
+
+  return useMemo(
+    () => getTopPayees(transactionsInMonth(transactions, selectedMonth), limit),
+    [transactions, selectedMonth, limit]
   );
+}
+
+/**
+ * Accounts with live recomputed balances.
+ *
+ * Returns `{ account, balance }` pairs so the Stats screen can render every
+ * account's current balance (opening balance + Σ income − Σ expense) without
+ * calling `useComputedBalance` in a loop.
+ *
+ * @returns Accounts paired with their recomputed balances
+ */
+export function useAccountsWithBalances(): Array<{ account: Account; balance: number }> {
+  const accounts = usePersonalStore((state) => state.accounts);
+  const transactions = usePersonalStore((state) => state.transactions);
+
+  return useMemo(
+    () =>
+      accounts.map((account) => ({
+        account,
+        balance: computeAccountBalance(account, transactions),
+      })),
+    [accounts, transactions]
+  );
+}
+
+/**
+ * Filter a transaction list down to a given month window.
+ *
+ * Shared by `useTopPayees` and `monthlyStatsForMonth` to keep the month
+ * boundary logic in one place.
+ *
+ * @param transactions - Full transaction list
+ * @param monthKey - Month key in "YYYY-MM" form
+ * @returns Transactions inside the month
+ */
+function transactionsInMonth(
+  transactions: Transaction[],
+  monthKey: string
+): Transaction[] {
+  const [year, month] = monthKey.split('-').map(Number);
+
+  const monthStart = new Date(year, month - 1, 1);
+  const monthEnd = new Date(year, month, 0);
+
+  return transactions.filter((t) => {
+    const date = new Date(t.date);
+    return date >= monthStart && date <= monthEnd;
+  });
 }
 
 /**

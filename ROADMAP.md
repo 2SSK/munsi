@@ -171,8 +171,10 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### 1.6 — Stats from stores
 
-- [ ] `src/app/stats.tsx`: replace mock imports — month picker + category pie/bars computed by store selectors (expense by category, income vs expense, top payees).
-- [ ] Add net worth line (accounts + lend/borrow net) if cheap; otherwise defer to v2 (5.x).
+- [x] `src/app/stats.tsx`: no mock imports — all figures come from store selectors; month picker (prev/next, future blocked, shared `selectedMonth`), SVG donut of expense-by-category (colors from category palette, palette fallback), real month-over-month deltas (`useMonthlyStatsFor`), top payees (`useTopPayees`, expense descriptions as merchant labels), account balances recomputed live (`useAccountsWithBalances`).
+- [x] Net worth line on Stats: accounts (recomputed balances) + lend/borrow net (`useTotalBalance` from people store); people store hydrated alongside personal on mount.
+- [x] New pure util `getTopPayees` + tests; new store selectors `useMonthlyStatsFor`, `useTopPayees`, `useAccountsWithBalances` (+ `useCategorySpending` rebuilt on stable slices + `useMemo` to fix a latent `useShallow` re-render loop) — all with tests.
+- [ ] **Deferred (v2/5.x):** net-worth trend line over months; real `payee` column threaded into app `Transaction` type (top payees currently key off `description`).
 
 ### 1.7 — README refresh
 
