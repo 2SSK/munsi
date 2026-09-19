@@ -21,6 +21,11 @@ export const supabase = createClient<Database>(
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // Native apps must use the PKCE flow: the auth code is exchanged with
+      // exchangeCodeForSession in the login screen (never exposes tokens in
+      // the deep link). detectSessionInUrl stays false because there is no
+      // window.location on native to watch.
+      flowType: 'pkce',
       storageKey: 'munsi-auth',
     },
   }

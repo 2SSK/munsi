@@ -6,6 +6,21 @@ import { supabase } from "@/services/supabase/client";
 
 WebBrowser.maybeCompleteAuthSession();
 
+/**
+ * Extract the `code` query param from the OAuth callback URL.
+ * Handles both `?code=` (query) forms the redirect may take.
+ */
+function extractOAuthCode(url: string): string | null {
+  try {
+    const { searchParams } = new URL(url);
+    return searchParams.get("code");
+  } catch {
+    // Some RN runtimes lack a full URL implementation; fall back to regex.
+    const match = url.match(/[?&]code=([^&]+)/);
+    return match ? decodeURIComponent(match[1]) : null;
+  }
+}
+
 export default function LoginScreen() {
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,12 +41,23 @@ export default function LoginScreen() {
 
       const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
 
-      if (result.type !== "success") {
+      if (result.type !== "success" || !result.url) {
         setError("Sign-in was cancelled.");
         return;
       }
-      // On success, onAuthStateChange in AuthProvider fires SIGNED_IN and
-      // updates the session; the guard in _layout.tsx redirects to tabs.
+
+      // PKCE flow: swap the auth code from the callback URL for a session.
+      // The URL looks like: <redirectTo>?code=<auth_code>
+      // exchangeCodeForSession persists the session in AsyncStorage and
+      // fires SIGNED_IN, which AuthProvider uses to sync the profile and the
+      // route guard in _layout.tsx to redirect to the tabs.
+      const code = extractOAuthCode(result.url);
+      if (!code) {
+        setError("Sign-in failed: no auth code in the callback URL.");
+        return;
+      }
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+      if (exchangeError) throw exchangeError;
     } catch (err) {
       console.error("[Login] Google sign-in failed:", err);
       setError(

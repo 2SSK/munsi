@@ -51,6 +51,8 @@ Scan the QR code with Expo Go on the device.
 - `exp://**` redirect is only needed for classic Expo Go; `munsi://**` covers the deep-link return from the auth browser (`makeRedirectUri()` output).
 - The old ROADMAP text referenced a stale `mscom.sk.munsi://` scheme — the actual scheme in `app.json` is `munsi`.
 - `profiles.currency` defaults to `'USD'` in the schema; Munsi's product default is INR, applied by `AuthProvider.syncProfile` only for brand-new rows (existing rows are never clobbered).
+- **The anon key in `.env` must be the legacy `eyJ...` JWT format**, not a `sb_publishable_...` key. The installed `@supabase/supabase-js@2.26.0` predates publishable-key support; `flowType: 'pkce'` + `exchangeCodeForSession` (added to `login.tsx`) are verified against the legacy key. Upgrading supabase-js is tracked separately.
+- **PKCE exchange is now wired**: after the auth browser returns, `login.tsx` extracts `code` from the callback URL and calls `supabase.auth.exchangeCodeForSession(code)` — this fires `SIGNED_IN` (profile sync) and drives the route guard. If you see a "Sign-in was cancelled"/hang at step 2 → 3 with a new build, confirm `flowType: 'pkce'` is still set in `src/services/supabase/client.ts`.
 
 ---
 
