@@ -22,6 +22,7 @@ import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useApi } from '@/config';
 import type { Transaction, Account } from '@/types';
 import type {
   CreateTransactionInput,
@@ -41,6 +42,21 @@ import { CATEGORIES_STORAGE_KEY } from '@/types/category';
 // ==========================================
 // Types
 // ==========================================
+
+/**
+ * Per-feature lever for the personal feature (Phase 3.2).
+ *
+ * A pure re-export of the global `useApi` flag (`EXPO_PUBLIC_USE_API`). It
+ * drives the store-side refetch-after-mutate semantics and server-side filter
+ * pass-through; the api layer derives its mock↔real data-source switch from
+ * the same flag, so both layers flip together as ONE seam.
+ *
+ * Staged per-feature rollout ahead of the global cutover (Phase 3.4) is done
+ * by temporarily hardcoding the api layer's `USE_MOCK_MODE` const in
+ * `features/{feature}/api/*.ts` — do NOT flip this lever alone, or store
+ * semantics would disagree with the data source.
+ */
+export const usePersonalApi = useApi;
 
 /**
  * Category type with icon component (from API)
@@ -174,6 +190,12 @@ export const usePersonalStore = create<PersonalState>()(
         set({ isLoadingTransactions: true, error: null }, false, 'fetchTransactions/start');
         
         try {
+          // Filters are forwarded to the api layer in BOTH modes; when
+          // useApi is true the real API applies them server-side (month/date
+          // filtering as params to list()) instead of the mock filtering
+          // in-memory. The primary fetch deliberately requests the FULL list
+          // (no implicit month scoping): account balances and month-over-month
+          // stats compute across all transactions.
           const transactions = await personalApi.transactions.list(filters);
           set({ transactions, isLoadingTransactions: false }, false, 'fetchTransactions/success');
         } catch (error) {
@@ -314,6 +336,10 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'createCategory/success'
           );
+          // API mode: re-fetch the categories list from the server.
+          if (usePersonalApi) {
+            await get().fetchCategories();
+          }
           return newCategory;
         } catch (error) {
           console.error('[Personal] Create category failed:', error);
@@ -361,6 +387,11 @@ export const usePersonalStore = create<PersonalState>()(
             'updateCategory/success'
           );
 
+          // API mode: re-fetch the categories list to converge with server truth.
+          if (usePersonalApi) {
+            await get().fetchCategories();
+          }
+
           return result;
         } catch (error) {
           console.error('[Personal] Update category failed:', error);
@@ -402,7 +433,10 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           await personalApi.categories.remove(id);
-          // Success - category already removed
+          // Success - category already removed. In API mode re-fetch the list.
+          if (usePersonalApi) {
+            await get().fetchCategories();
+          }
         } catch (error) {
           console.error('[Personal] Delete category failed:', error);
 
@@ -478,6 +512,12 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'createTransaction/success'
           );
+
+          // API mode: the server is the single source of truth — re-fetch the
+          // full list instead of assuming the returned row is the whole list.
+          if (usePersonalApi) {
+            await get().fetchTransactions();
+          }
           
           return newTransaction;
         } catch (error) {
@@ -535,6 +575,11 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'updateTransaction/success'
           );
+
+          // API mode: re-fetch the full list to converge with server truth.
+          if (usePersonalApi) {
+            await get().fetchTransactions();
+          }
           
           return result;
         } catch (error) {
@@ -573,7 +618,11 @@ export const usePersonalStore = create<PersonalState>()(
         
         try {
           await personalApi.transactions.delete(id);
-          // Success - transaction already removed
+          // Success - transaction already removed optimistically. In API mode
+          // re-fetch the full list (server may have cascaded dependent rows).
+          if (usePersonalApi) {
+            await get().fetchTransactions();
+          }
         } catch (error) {
           console.error('[Personal] Delete transaction failed:', error);
           
@@ -607,6 +656,10 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'createAccount/success'
           );
+          // API mode: re-fetch the accounts list from the server.
+          if (usePersonalApi) {
+            await get().fetchAccounts();
+          }
           return newAccount;
         } catch (error) {
           console.error('[Personal] Create account failed:', error);
@@ -650,6 +703,11 @@ export const usePersonalStore = create<PersonalState>()(
             'updateAccount/success'
           );
 
+          // API mode: re-fetch the accounts list to converge with server truth.
+          if (usePersonalApi) {
+            await get().fetchAccounts();
+          }
+
           return result;
         } catch (error) {
           console.error('[Personal] Update account failed:', error);
@@ -687,7 +745,10 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           await personalApi.accounts.remove(id);
-          // Success - account already removed
+          // Success - account already removed. In API mode re-fetch the list.
+          if (usePersonalApi) {
+            await get().fetchAccounts();
+          }
         } catch (error) {
           console.error('[Personal] Delete account failed:', error);
 
