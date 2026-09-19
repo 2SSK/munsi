@@ -1,63 +1,171 @@
 /**
  * API Account Service
- * 
- * Real API implementation of IAccountService.
- * Currently throws NOT_IMPLEMENTED errors - will be connected to Supabase.
- * 
+ *
+ * Real Supabase-backed implementation of IAccountService.
+ *
+ * Mapping notes (see PHASE3.md):
+ * - accounts.pending / accounts.credit_limit don't exist in the DB — those
+ *   fields are mock-only and are never set on the mapped Account.
+ * - Deleting an account CASCADES to its transactions in the DB (the mock
+ *   simply removed the account object). Documented in PHASE3.md.
+ *
  * @module services/api/accountService
  */
 
-import type { Account } from '@/types';
+import type { Account, AccountType } from '@/types';
 import type {
   IAccountService,
   CreateAccountData,
   UpdateAccountData,
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
+import { supabase } from '@/services/supabase/client';
+import { requireUserId, toServiceError } from './supabaseUtils';
+
+const ACCOUNT_TYPE_VALUES = ['cash', 'bank', 'credit', 'wallet', 'investment', 'other'] as const;
+
+type AccountRow = {
+  id: string;
+  name: string;
+  type: string;
+  balance: number;
+  currency: string;
+  color: string | null;
+  is_active: boolean;
+  created_at: string;
+};
+
+/** Map a DB row onto the app Account shape. */
+export function toAccount(row: AccountRow): Account {
+  const type: AccountType = ACCOUNT_TYPE_VALUES.includes(row.type as AccountType)
+    ? (row.type as AccountType)
+    : 'other';
+  return {
+    id: row.id,
+    name: row.name,
+    type,
+    balance: Number(row.balance),
+    currency: row.currency,
+    color: row.color ?? undefined,
+    isActive: row.is_active,
+  };
+}
 
 /**
  * API implementation of IAccountService
- * TODO: Connect to Supabase backend
  */
 export class ApiAccountService implements IAccountService {
   /**
    * List all accounts for a user
-   * @throws NOT_IMPLEMENTED
    */
-  async list(userId: string): Promise<Account[]> {
-    throw ServiceError.notImplemented('AccountService.list');
+  async list(userId?: string): Promise<Account[]> {
+    const uid = await requireUserId(userId);
+
+    const { data, error } = await supabase
+      .from('accounts')
+      .select('*')
+      .eq('user_id', uid)
+      .order('name', { ascending: true });
+
+    if (error) {
+      throw toServiceError(error, 'AccountService.list');
+    }
+    return ((data ?? []) as unknown as AccountRow[]).map(toAccount);
   }
 
   /**
-   * Get a single account by ID
-   * @throws NOT_IMPLEMENTED
+   * Get a single account by ID (RLS scopes to the signed-in user)
    */
   async getById(id: string): Promise<Account | null> {
-    throw ServiceError.notImplemented('AccountService.getById');
+    await requireUserId();
+
+    const { data, error } = await supabase
+      .from('accounts')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw toServiceError(error, 'Account lookup');
+    }
+    return data ? toAccount(data as unknown as AccountRow) : null;
   }
 
   /**
    * Create a new account
-   * @throws NOT_IMPLEMENTED
    */
   async create(data: CreateAccountData): Promise<Account> {
-    throw ServiceError.notImplemented('AccountService.create');
+    const uid = await requireUserId(data.userId);
+
+    const { data: row, error } = await supabase
+      .from('accounts')
+      .insert({
+        user_id: uid,
+        name: data.name,
+        type: data.type,
+        balance: data.balance,
+        color: data.color ?? null,
+        currency: data.currency ?? 'USD',
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, 'AccountService.create');
+    }
+    if (!row) {
+      throw ServiceError.notFound('Account');
+    }
+    return toAccount(row as unknown as AccountRow);
   }
 
   /**
    * Update an existing account
-   * @throws NOT_IMPLEMENTED
    */
   async update(id: string, data: UpdateAccountData): Promise<Account> {
-    throw ServiceError.notImplemented('AccountService.update');
+    await requireUserId();
+
+    const patch: Record<string, unknown> = {};
+    if (data.name !== undefined) patch.name = data.name;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.balance !== undefined) patch.balance = data.balance;
+    if (data.color !== undefined) patch.color = data.color;
+    if (data.currency !== undefined) patch.currency = data.currency;
+    if (data.isActive !== undefined) patch.is_active = data.isActive;
+    // NOTE: data.pending is mock-only and intentionally not persisted.
+
+    const { data: row, error } = await supabase
+      .from('accounts')
+      .update(patch)
+      .eq('id', id)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Account "${id}"`);
+    }
+    if (!row) {
+      throw ServiceError.notFound('Account', id);
+    }
+    return toAccount(row as unknown as AccountRow);
   }
 
   /**
-   * Delete an account
-   * @throws NOT_IMPLEMENTED
+   * Delete an account (CASCADES to its transactions in the DB)
    */
   async delete(id: string): Promise<void> {
-    throw ServiceError.notImplemented('AccountService.delete');
+    await requireUserId();
+
+    const { error } = await supabase
+      .from('accounts')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Account "${id}"`);
+    }
   }
 }
 

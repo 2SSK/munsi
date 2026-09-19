@@ -1,9 +1,15 @@
 /**
  * API Transaction Service
- * 
- * Real API implementation of ITransactionService.
- * Currently throws NOT_IMPLEMENTED errors - will be connected to Supabase.
- * 
+ *
+ * Real Supabase-backed implementation of ITransactionService.
+ *
+ * Mapping notes (see PHASE3.md):
+ * - Transaction.category and Transaction.account are returned as display-name
+ *   strings resolved via joins (categories.name / accounts.name).
+ * - The DB supports type 'transfer'; the app model only knows income/expense,
+ *   so 'transfer' rows are surfaced as 'expense' (lossy, documented).
+ * - date = occurred_at.slice(0, 10).
+ *
  * @module services/api/transactionService
  */
 
@@ -15,50 +21,222 @@ import type {
   UpdateTransactionData,
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
+import { supabase } from '@/services/supabase/client';
+import { requireUserId, toServiceError } from './supabaseUtils';
+
+const TRANSACTION_SELECT = [
+  'id',
+  'description',
+  'amount',
+  'type',
+  'category_id',
+  'account_id',
+  'occurred_at',
+  'categories(name)',
+  'accounts(name)',
+].join(', ');
+
+/**
+ * Shape of a joined transactions row as returned by PostgREST
+ * (embedded categories/accounts objects).
+ */
+type TransactionRow = {
+  id: string;
+  description: string | null;
+  amount: number;
+  type: string;
+  category_id: string | null;
+  account_id: string | null;
+  occurred_at: string;
+  categories: { name: string } | null;
+  accounts: { name: string } | null;
+};
+
+const ACCOUNT_TYPES = ['cash', 'bank', 'credit', 'wallet', 'investment', 'other'] as const;
+
+/** Map a joined DB row onto the app Transaction shape. */
+export function toTransaction(row: TransactionRow): Transaction {
+  return {
+    id: row.id,
+    description: row.description ?? '',
+    amount: Number(row.amount),
+    type: row.type === 'income' ? 'income' : 'expense',
+    category: row.categories?.name ?? '',
+    account: row.accounts?.name ?? '',
+    date: row.occurred_at.slice(0, 10),
+  };
+}
 
 /**
  * API implementation of ITransactionService
- * TODO: Connect to Supabase backend
  */
 export class ApiTransactionService implements ITransactionService {
   /**
+   * Resolve an account reference (id OR display name) to an account id owned
+   * by the user. Throws a VALIDATION error when no account matches.
+   */
+  private async resolveAccountId(userId: string, ref: string): Promise<string> {
+    const { data, error } = await supabase
+      .from('accounts')
+      .select('id')
+      .eq('user_id', userId)
+      // id OR name match. Values with ',' or invalid filter chars break the
+      // or() filter — account names are plain strings in practice (documented).
+      .or(`id.eq.${ref},name.eq.${ref}`)
+      .maybeSingle();
+
+    if (error) {
+      throw toServiceError(error, 'Account lookup');
+    }
+    if (!data) {
+      throw ServiceError.validation(`Account not found: "${ref}"`);
+    }
+    return data.id;
+  }
+
+  /**
    * List transactions with optional filtering
-   * @throws NOT_IMPLEMENTED
    */
   async list(params: TransactionListParams): Promise<Transaction[]> {
-    throw ServiceError.notImplemented('TransactionService.list');
+    const userId = await requireUserId();
+
+    let query = supabase
+      .from('transactions')
+      .select(TRANSACTION_SELECT)
+      .eq('user_id', userId)
+      .eq('is_deleted', false);
+
+    if (params.accountId) query = query.eq('account_id', params.accountId);
+    if (params.category) query = query.eq('category_id', params.category);
+    if (params.type) query = query.eq('type', params.type);
+    if (params.startDate) query = query.gte('occurred_at', params.startDate);
+    if (params.endDate) query = query.lte('occurred_at', params.endDate);
+
+    // Map seam sort keys onto real columns ('date' -> occurred_at). Only
+    // whitelisted values reach PostgREST — an unknown string would otherwise
+    // be echoed into ORDER BY and 400.
+    const SORT_COLUMNS: Record<string, string> = {
+      date: 'occurred_at',
+      amount: 'amount',
+      created_at: 'created_at',
+    };
+    const sortColumn = SORT_COLUMNS[params.sortBy ?? 'date'] ?? 'occurred_at';
+    const sortOrder = params.sortOrder ?? 'desc';
+    query = query.order(sortColumn, { ascending: sortOrder === 'asc' });
+
+    if (params.limit !== undefined && params.offset !== undefined) {
+      query = query.range(params.offset, params.offset + params.limit - 1);
+    } else if (params.limit !== undefined) {
+      query = query.limit(params.limit);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw toServiceError(error, 'TransactionService.list');
+    }
+    return ((data ?? []) as unknown as TransactionRow[]).map(toTransaction);
   }
 
   /**
    * Get a single transaction by ID
-   * @throws NOT_IMPLEMENTED
    */
   async getById(id: string): Promise<Transaction | null> {
-    throw ServiceError.notImplemented('TransactionService.getById');
+    const userId = await requireUserId();
+
+    const { data, error } = await supabase
+      .from('transactions')
+      .select(TRANSACTION_SELECT)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .eq('is_deleted', false)
+      .maybeSingle();
+
+    if (error) {
+      throw toServiceError(error, 'Transaction lookup');
+    }
+    return data ? toTransaction(data as unknown as TransactionRow) : null;
   }
 
   /**
    * Create a new transaction
-   * @throws NOT_IMPLEMENTED
    */
   async create(data: CreateTransactionData): Promise<Transaction> {
-    throw ServiceError.notImplemented('TransactionService.create');
+    const userId = await requireUserId(data.userId);
+    const accountId = await this.resolveAccountId(userId, data.accountId);
+
+    const { data: row, error } = await supabase
+      .from('transactions')
+      .insert({
+        user_id: userId,
+        description: data.description,
+        amount: data.amount,
+        type: data.type,
+        category_id: data.category,
+        account_id: accountId,
+        occurred_at: data.date,
+      })
+      .select(TRANSACTION_SELECT)
+      .single();
+
+    if (error) {
+      throw toServiceError(error, 'TransactionService.create');
+    }
+    if (!row) {
+      throw ServiceError.notFound('Transaction');
+    }
+    return toTransaction(row as unknown as TransactionRow);
   }
 
   /**
    * Update an existing transaction
-   * @throws NOT_IMPLEMENTED
    */
   async update(id: string, data: UpdateTransactionData): Promise<Transaction> {
-    throw ServiceError.notImplemented('TransactionService.update');
+    const userId = await requireUserId();
+
+    const patch: Record<string, unknown> = {};
+    if (data.description !== undefined) patch.description = data.description;
+    if (data.amount !== undefined) patch.amount = data.amount;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.category !== undefined) patch.category_id = data.category;
+    if (data.date !== undefined) patch.occurred_at = data.date;
+    if (data.accountId !== undefined) {
+      patch.account_id = await this.resolveAccountId(userId, data.accountId);
+    }
+
+    const { data: row, error } = await supabase
+      .from('transactions')
+      .update(patch)
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select(TRANSACTION_SELECT)
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Transaction "${id}"`);
+    }
+    if (!row) {
+      throw ServiceError.notFound('Transaction', id);
+    }
+    return toTransaction(row as unknown as TransactionRow);
   }
 
   /**
-   * Delete a transaction
-   * @throws NOT_IMPLEMENTED
+   * Delete a transaction (hard delete; the row is already user-scoped by RLS)
    */
   async delete(id: string): Promise<void> {
-    throw ServiceError.notImplemented('TransactionService.delete');
+    const userId = await requireUserId();
+
+    const { error } = await supabase
+      .from('transactions')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', userId)
+      .select('id')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Transaction "${id}"`);
+    }
   }
 }
 

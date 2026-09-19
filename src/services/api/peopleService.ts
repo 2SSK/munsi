@@ -1,0 +1,301 @@
+/**
+ * API People Service
+ *
+ * Real Supabase-backed implementation of IPeopleService.
+ *
+ * Semantics locked from the DB schema (see PHASE3.md):
+ * - people.balance = SUM(credit) - SUM(debit) per the trigger, so a positive
+ *   balance means the person owes the user. Matches feature calculateStats;
+ *   does NOT match the mock seed file's person-1 balance (+850 vs -850).
+ * - people.interest_rate and people_transactions.category do not exist in the
+ *   DB — they are mock-only and dropped on write.
+ * - date = occurred_at.slice(0, 10).
+ *
+ * @module services/api/peopleService
+ */
+
+import type {
+  IPeopleService,
+  PersonEntity,
+  PersonTransactionEntity,
+  PersonListParams,
+  CreatePersonData,
+  UpdatePersonData,
+  CreatePersonTransactionData,
+  UpdatePersonTransactionData,
+} from '@/services/types';
+import { ServiceError } from '@/services/types';
+import { supabase } from '@/services/supabase/client';
+import { requireUserId, toServiceError, escapeLike } from './supabaseUtils';
+
+type PersonRow = {
+  id: string;
+  name: string;
+  note: string | null;
+  balance: number;
+  transaction_count: number;
+};
+
+type PersonTransactionRow = {
+  id: string;
+  person_id: string;
+  description: string;
+  amount: number;
+  type: string;
+  occurred_at: string;
+};
+
+/** Map a people row onto the app PersonEntity shape. */
+export function toPerson(row: PersonRow): PersonEntity {
+  return {
+    id: row.id,
+    name: row.name,
+    note: row.note,
+    balance: Number(row.balance),
+    transactionCount: row.transaction_count,
+  };
+}
+
+/** Map a people_transactions row onto the app PersonTransactionEntity shape. */
+export function toPersonTransaction(row: PersonTransactionRow): PersonTransactionEntity {
+  return {
+    id: row.id,
+    personId: row.person_id,
+    description: row.description,
+    amount: Number(row.amount),
+    type: row.type === 'debit' ? 'debit' : 'credit',
+    date: row.occurred_at.slice(0, 10),
+  };
+}
+
+/**
+ * API implementation of IPeopleService
+ */
+export class ApiPeopleService implements IPeopleService {
+  /**
+   * List people, optionally filtered by relationship type / search text
+   */
+  async list(userId?: string, params?: PersonListParams): Promise<PersonEntity[]> {
+    const uid = await requireUserId(userId);
+
+    let query = supabase.from('people').select('*').eq('user_id', uid);
+
+    if (params?.type === 'creditor') query = query.gt('balance', 0);
+    else if (params?.type === 'debtor') query = query.lt('balance', 0);
+    else if (params?.type === 'settled') query = query.eq('balance', 0);
+
+    if (params?.searchQuery) {
+      const like = `%${escapeLike(params.searchQuery)}%`;
+      query = query.or(`name.ilike.${like},note.ilike.${like}`);
+    }
+
+    query = query.order('name', { ascending: true });
+
+    const { data, error } = await query;
+    if (error) {
+      throw toServiceError(error, 'PeopleService.list');
+    }
+    return ((data ?? []) as unknown as PersonRow[]).map(toPerson);
+  }
+
+  /**
+   * Get a single person by ID
+   */
+  async getById(userId: string | undefined, id: string): Promise<PersonEntity | null> {
+    const uid = await requireUserId(userId);
+
+    const { data, error } = await supabase
+      .from('people')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', uid)
+      .maybeSingle();
+
+    if (error) {
+      throw toServiceError(error, 'Person lookup');
+    }
+    return data ? toPerson(data as unknown as PersonRow) : null;
+  }
+
+  /**
+   * Create a person. interestRate is intentionally not persisted.
+   */
+  async create(data: CreatePersonData): Promise<PersonEntity> {
+    const uid = await requireUserId(data.userId);
+
+    const { data: row, error } = await supabase
+      .from('people')
+      .insert({
+        user_id: uid,
+        name: data.name,
+        note: data.note ?? null,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, 'PeopleService.create');
+    }
+    if (!row) {
+      throw ServiceError.notFound('Person');
+    }
+    return toPerson(row as unknown as PersonRow);
+  }
+
+  /**
+   * Update a person
+   */
+  async update(
+    userId: string | undefined,
+    id: string,
+    data: UpdatePersonData
+  ): Promise<PersonEntity> {
+    const uid = await requireUserId(userId);
+
+    const patch: Record<string, unknown> = {};
+    if (data.name !== undefined) patch.name = data.name;
+    if (data.note !== undefined) patch.note = data.note;
+
+    const { data: row, error } = await supabase
+      .from('people')
+      .update(patch)
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Person "${id}"`);
+    }
+    if (!row) {
+      throw ServiceError.notFound('Person', id);
+    }
+    return toPerson(row as unknown as PersonRow);
+  }
+
+  /**
+   * Delete a person (CASCADES to people_transactions)
+   */
+  async delete(userId: string | undefined, id: string): Promise<void> {
+    const uid = await requireUserId(userId);
+
+    const { error } = await supabase
+      .from('people')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('id')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Person "${id}"`);
+    }
+  }
+
+  /**
+   * List transactions for a person
+   */
+  async getTransactions(
+    userId: string | undefined,
+    personId: string
+  ): Promise<PersonTransactionEntity[]> {
+    const uid = await requireUserId(userId);
+
+    const { data, error } = await supabase
+      .from('people_transactions')
+      .select('*')
+      .eq('user_id', uid)
+      .eq('person_id', personId)
+      .order('occurred_at', { ascending: false });
+
+    if (error) {
+      throw toServiceError(error, 'PeopleService.getTransactions');
+    }
+    return ((data ?? []) as unknown as PersonTransactionRow[]).map(toPersonTransaction);
+  }
+
+  /**
+   * Create a person transaction. The mock-only category field is dropped.
+   */
+  async createTransaction(data: CreatePersonTransactionData): Promise<PersonTransactionEntity> {
+    const uid = await requireUserId(data.userId);
+
+    const { data: row, error } = await supabase
+      .from('people_transactions')
+      .insert({
+        user_id: uid,
+        person_id: data.personId,
+        description: data.description,
+        amount: data.amount,
+        type: data.type,
+        occurred_at: data.date,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, 'PeopleService.createTransaction');
+    }
+    if (!row) {
+      throw ServiceError.notFound('Person transaction');
+    }
+    return toPersonTransaction(row as unknown as PersonTransactionRow);
+  }
+
+  /**
+   * Update a person transaction
+   */
+  async updateTransaction(
+    userId: string | undefined,
+    transactionId: string,
+    data: UpdatePersonTransactionData
+  ): Promise<PersonTransactionEntity> {
+    const uid = await requireUserId(userId);
+
+    const patch: Record<string, unknown> = {};
+    if (data.description !== undefined) patch.description = data.description;
+    if (data.amount !== undefined) patch.amount = data.amount;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.date !== undefined) patch.occurred_at = data.date;
+
+    const { data: row, error } = await supabase
+      .from('people_transactions')
+      .update(patch)
+      .eq('id', transactionId)
+      .eq('user_id', uid)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Person transaction "${transactionId}"`);
+    }
+    if (!row) {
+      throw ServiceError.notFound('Person transaction', transactionId);
+    }
+    return toPersonTransaction(row as unknown as PersonTransactionRow);
+  }
+
+  /**
+   * Delete a person transaction
+   */
+  async deleteTransaction(userId: string | undefined, transactionId: string): Promise<void> {
+    const uid = await requireUserId(userId);
+
+    const { error } = await supabase
+      .from('people_transactions')
+      .delete()
+      .eq('id', transactionId)
+      .eq('user_id', uid)
+      .select('id')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Person transaction "${transactionId}"`);
+    }
+  }
+}
+
+/**
+ * Singleton instance
+ */
+export const apiPeopleService = new ApiPeopleService();

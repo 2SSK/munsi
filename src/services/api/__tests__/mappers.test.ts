@@ -1,0 +1,212 @@
+/**
+ * Tests for the DB-row -> entity mappers exported by the API services.
+ *
+ * The services import the Supabase client at module load, so the client is
+ * mocked (top-level) even though these tests only exercise pure mapping.
+ */
+import { toTransaction } from '../transactionService';
+import { toAccount } from '../accountService';
+import { toCategory } from '../categoryService';
+import { toPerson, toPersonTransaction } from '../peopleService';
+import { toBusiness, toBusinessTransaction } from '../businessService';
+
+jest.mock('@/services/supabase/client', () => ({
+  supabase: {},
+}));
+
+describe('toTransaction', () => {
+  const base = {
+    id: 'tx-1',
+    description: 'BigBasket Grocery',
+    amount: 3847.5,
+    type: 'expense',
+    category_id: 'cat-1',
+    account_id: 'acc-1',
+    occurred_at: '2026-02-03T10:00:00+00:00',
+    categories: { name: 'Groceries' },
+    accounts: { name: 'ICICI Credit' },
+  };
+
+  it('maps income rows to income', () => {
+    const t = toTransaction({ ...base, type: 'income' });
+    expect(t.type).toBe('income');
+    expect(t.amount).toBe(3847.5);
+    expect(t.category).toBe('Groceries');
+    expect(t.account).toBe('ICICI Credit');
+    expect(t.date).toBe('2026-02-03');
+  });
+
+  it('maps transfer rows to expense (lossy, documented)', () => {
+    expect(toTransaction({ ...base, type: 'transfer' }).type).toBe('expense');
+  });
+
+  it('falls back to empty strings for missing category/account/description', () => {
+    const t = toTransaction({
+      ...base,
+      description: null,
+      categories: null,
+      accounts: null,
+    });
+    expect(t.description).toBe('');
+    expect(t.category).toBe('');
+    expect(t.account).toBe('');
+  });
+});
+
+describe('toAccount', () => {
+  const row = {
+    id: 'acc-1',
+    name: 'HDFC Savings',
+    type: 'bank',
+    balance: 156420.5,
+    currency: 'INR',
+    color: '#004B8D',
+    is_active: true,
+    created_at: '2026-01-01T00:00:00+00:00',
+  };
+
+  it('maps a full account row', () => {
+    const a = toAccount(row);
+    expect(a).toEqual({
+      id: 'acc-1',
+      name: 'HDFC Savings',
+      type: 'bank',
+      balance: 156420.5,
+      currency: 'INR',
+      color: '#004B8D',
+      isActive: true,
+    });
+  });
+
+  it('coerces unknown types to other and null color to undefined', () => {
+    const a = toAccount({ ...row, type: 'mystery', color: null });
+    expect(a.type).toBe('other');
+    expect(a.color).toBeUndefined();
+  });
+});
+
+describe('toCategory', () => {
+  const base = {
+    id: 'cat-1',
+    user_id: 'u1',
+    name: 'Groceries',
+    type: 'expense',
+    icon: 'utensils',
+    color: '#F59E0B',
+    parent_id: null,
+    position: 0,
+    deleted_at: null,
+  };
+
+  it('marks system rows (user_id IS NULL) as isSystem', () => {
+    expect(toCategory({ ...base, user_id: null }).isSystem).toBe(true);
+    expect(toCategory(base).isSystem).toBe(false);
+  });
+
+  it('coerces unknown types to expense and maps null strings to undefined', () => {
+    const c = toCategory({ ...base, type: 'bogus', icon: null, color: null, parent_id: 'p1' });
+    expect(c.type).toBe('expense');
+    expect(c.iconName).toBeUndefined();
+    expect(c.color).toBeUndefined();
+    expect(c.parentId).toBe('p1');
+  });
+});
+
+describe('toPerson', () => {
+  it('maps an API row onto the entity shape', () => {
+    expect(
+      toPerson({ id: 'p1', name: 'Alice Johnson', note: 'Designer', balance: 850, transaction_count: 5 })
+    ).toEqual({ id: 'p1', name: 'Alice Johnson', note: 'Designer', balance: 850, transactionCount: 5 });
+  });
+});
+
+describe('toPersonTransaction', () => {
+  const base = {
+    id: 'pt-1',
+    person_id: 'p1',
+    description: 'Logo design',
+    amount: 500,
+    type: 'credit',
+    occurred_at: '2026-01-05T11:00:00+00:00',
+  };
+
+  it('keeps credit and slices the date', () => {
+    const t = toPersonTransaction(base);
+    expect(t.type).toBe('credit');
+    expect(t.amount).toBe(500);
+    expect(t.date).toBe('2026-01-05');
+  });
+
+  it('accepts only debit as debit; anything else defaults to credit', () => {
+    expect(toPersonTransaction({ ...base, type: 'debit' }).type).toBe('debit');
+    expect(toPersonTransaction({ ...base, type: 'bogus' }).type).toBe('credit');
+  });
+});
+
+describe('toBusiness', () => {
+  const row = {
+    id: 'b1',
+    name: 'Freelance Design',
+    type: 'freelance',
+    description: 'UI/UX design',
+    monthly_income: 3500,
+    total_income: 42000,
+    transaction_count: 3,
+    last_activity: '2026-02-12T10:00:00+00:00',
+    created_at: '2023-01-01T00:00:00+00:00',
+    is_active: true,
+  };
+
+  it('maps a full row and slices the dates', () => {
+    const b = toBusiness(row);
+    expect(b.type).toBe('freelance');
+    expect(b.monthlyIncome).toBe(3500);
+    expect(b.totalIncome).toBe(42000);
+    expect(b.transactionCount).toBe(3);
+    expect(b.lastActivity).toBe('2026-02-12');
+    expect(b.createdAt).toBe('2023-01-01');
+    expect(b.isActive).toBe(true);
+  });
+
+  it('coerces unknown types to other and null last_activity to null', () => {
+    const b = toBusiness({ ...row, type: 'bogus', last_activity: null });
+    expect(b.type).toBe('other');
+    expect(b.lastActivity).toBeNull();
+  });
+});
+
+describe('toBusinessTransaction', () => {
+  it('maps income/expense rows and slices dates', () => {
+    const income = toBusinessTransaction({
+      id: 'bt-1',
+      business_id: 'b1',
+      description: 'Website design',
+      amount: 2500,
+      type: 'income',
+      occurred_at: '2026-02-05T10:00:00+00:00',
+      created_at: '2026-02-05T10:00:00+00:00',
+    });
+    expect(income).toEqual({
+      id: 'bt-1',
+      businessId: 'b1',
+      description: 'Website design',
+      amount: 2500,
+      type: 'income',
+      date: '2026-02-05',
+      createdAt: '2026-02-05',
+    });
+  });
+
+  it('defaults unknown types to income', () => {
+    const t = toBusinessTransaction({
+      id: 'bt-2',
+      business_id: 'b1',
+      description: 'x',
+      amount: 1,
+      type: 'bogus',
+      occurred_at: '2026-01-01T00:00:00+00:00',
+      created_at: '2026-01-01T00:00:00+00:00',
+    });
+    expect(t.type).toBe('income');
+  });
+});

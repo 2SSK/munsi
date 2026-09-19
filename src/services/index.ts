@@ -22,7 +22,7 @@ import type {
 
 // Import implementations
 import { mockTransactionService, mockAccountService, mockUserService } from './mock/services';
-import { apiTransactionService, apiAccountService } from './api';
+import { apiTransactionService, apiAccountService, apiUserService } from './api';
 
 // ==========================================
 // Service Selection Logic
@@ -37,15 +37,14 @@ const USE_MOCKS =
   (typeof __DEV__ !== 'undefined' && __DEV__);
 
 /**
- * Create user service instance
- * For API mode, we'll need to implement ApiUserService later
+ * Create user service instance (mock for development, apiUserService in
+ * real mode — backed by Supabase Auth + the profiles table).
  */
 const createUserService = (): IUserService => {
   if (USE_MOCKS) {
     return mockUserService;
   }
-  // TODO: Implement and return apiUserService when ready
-  return mockUserService;
+  return apiUserService;
 };
 
 // ==========================================
@@ -118,6 +117,30 @@ export type {
   AuthResult,
   ServiceConfig,
   ServiceErrorCode,
+  // Category service
+  ICategoryService,
+  CategoryEntity,
+  CreateCategoryData,
+  UpdateCategoryData,
+  // People service
+  IPeopleService,
+  PersonEntity,
+  PersonTransactionEntity,
+  PersonListParams,
+  CreatePersonData,
+  UpdatePersonData,
+  CreatePersonTransactionData,
+  UpdatePersonTransactionData,
+  // Business service
+  IBusinessService,
+  BusinessEntity,
+  BusinessTransactionEntity,
+  BusinessListParams,
+  BusinessTransactionListParams,
+  CreateBusinessData,
+  UpdateBusinessData,
+  CreateBusinessTransactionData,
+  UpdateBusinessTransactionData,
 } from './types';
 
 export { ServiceError } from './types';

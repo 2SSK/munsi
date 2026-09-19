@@ -129,10 +129,13 @@ export interface CreateTransactionData {
   description: string;
   amount: number;
   type: 'income' | 'expense';
+  /** Category ID (feature layer resolves name → id before calling the service) */
   category: string;
+  /** Account ID (feature layer resolves id-or-name before calling the service) */
   accountId: string;
   date: string;
-  userId: string;
+  /** Optional: resolved by requireUserId() when omitted */
+  userId?: string;
 }
 
 /**
@@ -191,10 +194,12 @@ export interface ITransactionService {
  */
 export interface CreateAccountData {
   name: string;
-  type: 'cash' | 'bank' | 'credit' | 'wallet';
+  type: 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
   balance: number;
   color?: string;
-  userId: string;
+  currency?: string;
+  /** Optional: resolved by requireUserId() when omitted */
+  userId?: string;
 }
 
 /**
@@ -202,10 +207,12 @@ export interface CreateAccountData {
  */
 export interface UpdateAccountData {
   name?: string;
-  type?: 'cash' | 'bank' | 'credit' | 'wallet';
+  type?: 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
   balance?: number;
-  pending?: number;
+  pending?: number; // accepted for seam compatibility, not persisted (mock-only field)
   color?: string;
+  currency?: string;
+  isActive?: boolean;
 }
 
 /**
@@ -314,4 +321,303 @@ export interface IServiceFactory {
   transactionService: ITransactionService;
   accountService: IAccountService;
   userService: IUserService;
+}
+
+// ==========================================
+// Category Service Types
+// ==========================================
+
+/**
+ * Category entity (mirrors the DB categories table, incl. system defaults
+ * where user_id IS NULL).
+ */
+export interface CategoryEntity {
+  id: string;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  /** Raw icon name stored in the DB (e.g. 'utensils-crossed') */
+  iconName?: string;
+  color?: string;
+  /** True when the row is a system default (categories.user_id IS NULL) */
+  isSystem?: boolean;
+}
+
+/**
+ * Data for creating a new category (user-owned; system rows are read-only)
+ */
+export interface CreateCategoryData {
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  iconName?: string;
+  color?: string;
+  /** Optional: resolved by requireUserId() when omitted */
+  userId?: string;
+}
+
+/**
+ * Data for updating an existing user-owned category
+ */
+export interface UpdateCategoryData {
+  name?: string;
+  type?: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  iconName?: string;
+  color?: string;
+}
+
+/**
+ * Category service interface (backed by the real Supabase API service;
+ * no mock implementation exists — the categories feature talks to
+ * @/features/categories hooks directly).
+ */
+export interface ICategoryService {
+  /** User categories + readable system defaults (deleted rows excluded) */
+  list(userId?: string): Promise<CategoryEntity[]>;
+  getById(id: string): Promise<CategoryEntity | null>;
+  create(data: CreateCategoryData): Promise<CategoryEntity>;
+  update(id: string, data: UpdateCategoryData): Promise<CategoryEntity>;
+  /** Reparent children to null, then soft-delete (deleted_at = now()) */
+  delete(id: string): Promise<void>;
+}
+
+// ==========================================
+// People Service Types
+// ==========================================
+
+/**
+ * Person entity (mirrors the DB people table). balance is maintained by the
+ * DB trigger: credits − debits (positive = they owe you).
+ */
+export interface PersonEntity {
+  id: string;
+  name: string;
+  note?: string | null;
+  balance: number;
+  transactionCount: number;
+}
+
+/**
+ * Person transaction entity (mirrors people_transactions).
+ */
+export interface PersonTransactionEntity {
+  id: string;
+  personId: string;
+  description: string;
+  amount: number;
+  type: 'credit' | 'debit';
+  date: string; // YYYY-MM-DD (occurred_at)
+}
+
+/**
+ * Filtering options for listPerson...
+ */
+export interface PersonListParams {
+  /** creditor = balance > 0, debtor = balance < 0, settled = balance = 0 */
+  type?: 'creditor' | 'debtor' | 'settled';
+  /** Case-insensitive match against name or note */
+  searchQuery?: string;
+}
+
+/**
+ * Data for creating a new person. interestRate is NOT persisted (mock-only).
+ */
+export interface CreatePersonData {
+  name: string;
+  note?: string | null;
+  /** Optional: resolved by requireUserId() when omitted */
+  userId?: string;
+}
+
+/**
+ * Data for updating a person. interestRate is NOT persisted (mock-only).
+ */
+export interface UpdatePersonData {
+  name?: string;
+  note?: string | null;
+}
+
+/**
+ * Data for creating a person transaction. `category` (mock-only) is dropped.
+ */
+export interface CreatePersonTransactionData {
+  personId: string;
+  description: string;
+  amount: number;
+  type: 'credit' | 'debit';
+  date: string; // YYYY-MM-DD
+  /** Optional: resolved by requireUserId() when omitted */
+  userId?: string;
+}
+
+/**
+ * Data for updating a person transaction.
+ */
+export interface UpdatePersonTransactionData {
+  description?: string;
+  amount?: number;
+  type?: 'credit' | 'debit';
+  date?: string; // YYYY-MM-DD
+}
+
+/**
+ * People service interface (backed by the real Supabase API service).
+ */
+export interface IPeopleService {
+  list(userId?: string, params?: PersonListParams): Promise<PersonEntity[]>;
+  getById(userId: string | undefined, id: string): Promise<PersonEntity | null>;
+  create(data: CreatePersonData): Promise<PersonEntity>;
+  update(userId: string | undefined, id: string, data: UpdatePersonData): Promise<PersonEntity>;
+  delete(userId: string | undefined, id: string): Promise<void>;
+  getTransactions(userId: string | undefined, personId: string): Promise<PersonTransactionEntity[]>;
+  createTransaction(data: CreatePersonTransactionData): Promise<PersonTransactionEntity>;
+  updateTransaction(
+    userId: string | undefined,
+    transactionId: string,
+    data: UpdatePersonTransactionData
+  ): Promise<PersonTransactionEntity>;
+  deleteTransaction(userId: string | undefined, transactionId: string): Promise<void>;
+}
+
+// ==========================================
+// Business Service Types
+// ==========================================
+
+/**
+ * Business income-source type (kept inline so services do not import from
+ * feature modules; structurally identical to IncomeSourceType).
+ */
+export type BusinessSourceType =
+  | 'salary'
+  | 'business'
+  | 'freelance'
+  | 'investment'
+  | 'rental'
+  | 'other';
+
+/**
+ * Business entity (mirrors the businesses table).
+ */
+export interface BusinessEntity {
+  id: string;
+  name: string;
+  type: BusinessSourceType;
+  description?: string;
+  monthlyIncome: number;
+  totalIncome: number;
+  transactionCount: number;
+  lastActivity: string | null; // YYYY-MM-DD (max business_transactions.occurred_at)
+  createdAt: string; // YYYY-MM-DD
+  isActive: boolean;
+}
+
+/**
+ * Business transaction entity (mirrors business_transactions).
+ */
+export interface BusinessTransactionEntity {
+  id: string;
+  businessId: string;
+  description: string;
+  amount: number;
+  type: 'income' | 'expense';
+  date: string; // YYYY-MM-DD (occurred_at)
+  /** Not present in the DB schema; kept for seam compatibility (mock-only) */
+  category?: string | null;
+  notes?: string | null;
+  createdAt: string; // YYYY-MM-DD
+}
+
+/**
+ * Filtering options for listBusinesses.
+ */
+export interface BusinessListParams {
+  type?: BusinessSourceType;
+  isActive?: boolean;
+  search?: string;
+}
+
+/**
+ * Filtering options for listing business transactions.
+ */
+export interface BusinessTransactionListParams {
+  businessId?: string;
+  type?: 'income' | 'expense';
+  startDate?: string;
+  endDate?: string;
+}
+
+/**
+ * Data for creating a business.
+ */
+export interface CreateBusinessData {
+  name: string;
+  type: BusinessSourceType;
+  description?: string;
+  monthlyIncome?: number;
+  /** Optional: resolved by requireUserId() when omitted */
+  userId?: string;
+}
+
+/**
+ * Data for updating a business.
+ */
+export interface UpdateBusinessData {
+  name?: string;
+  type?: BusinessSourceType;
+  description?: string;
+  monthlyIncome?: number;
+  isActive?: boolean;
+}
+
+/**
+ * Data for creating a business transaction.
+ */
+export interface CreateBusinessTransactionData {
+  businessId: string;
+  description: string;
+  amount: number;
+  type: 'income' | 'expense';
+  date: string; // YYYY-MM-DD
+  notes?: string | null;
+  /** Optional: resolved by requireUserId() when omitted */
+  userId?: string;
+}
+
+/**
+ * Data for updating a business transaction.
+ */
+export interface UpdateBusinessTransactionData {
+  description?: string;
+  amount?: number;
+  type?: 'income' | 'expense';
+  date?: string; // YYYY-MM-DD
+  notes?: string | null;
+}
+
+/**
+ * Business service interface (backed by the real Supabase API service).
+ */
+export interface IBusinessService {
+  listBusinesses(userId?: string, params?: BusinessListParams): Promise<BusinessEntity[]>;
+  getBusinessById(userId: string | undefined, id: string): Promise<BusinessEntity | null>;
+  createBusiness(data: CreateBusinessData): Promise<BusinessEntity>;
+  updateBusiness(
+    userId: string | undefined,
+    id: string,
+    data: UpdateBusinessData
+  ): Promise<BusinessEntity>;
+  deleteBusiness(userId: string | undefined, id: string): Promise<void>;
+  listTransactions(
+    userId?: string,
+    params?: BusinessTransactionListParams
+  ): Promise<BusinessTransactionEntity[]>;
+  getTransactionById(userId: string | undefined, id: string): Promise<BusinessTransactionEntity | null>;
+  createTransaction(data: CreateBusinessTransactionData): Promise<BusinessTransactionEntity>;
+  updateTransaction(
+    userId: string | undefined,
+    id: string,
+    data: UpdateBusinessTransactionData
+  ): Promise<BusinessTransactionEntity>;
+  deleteTransaction(userId: string | undefined, id: string): Promise<void>;
 }

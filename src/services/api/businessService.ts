@@ -1,0 +1,349 @@
+/**
+ * API Business Service
+ *
+ * Real Supabase-backed implementation of IBusinessService.
+ *
+ * Semantics locked from the DB schema (see PHASE3.md):
+ * - businesses.total_income = SUM(business_transactions.amount) where
+ *   type = 'income' only; transaction_count counts ALL rows; last_activity =
+ *   MAX(occurred_at). This matches the mock create() mutation.
+ * - dates are surfaced as YYYY-MM-DD strings (occurred_at / created_at slices).
+ *
+ * @module services/api/businessService
+ */
+
+import type {
+  IBusinessService,
+  BusinessEntity,
+  BusinessTransactionEntity,
+  BusinessListParams,
+  BusinessTransactionListParams,
+  CreateBusinessData,
+  UpdateBusinessData,
+  CreateBusinessTransactionData,
+  UpdateBusinessTransactionData,
+  BusinessSourceType,
+} from '@/services/types';
+import { ServiceError } from '@/services/types';
+import { supabase } from '@/services/supabase/client';
+import { requireUserId, toServiceError, escapeLike } from './supabaseUtils';
+
+const BUSINESS_TYPE_VALUES = ['salary', 'business', 'freelance', 'investment', 'rental', 'other'];
+
+type BusinessRow = {
+  id: string;
+  name: string;
+  type: string;
+  description: string | null;
+  monthly_income: number;
+  total_income: number;
+  transaction_count: number;
+  last_activity: string | null;
+  created_at: string;
+  is_active: boolean;
+};
+
+type BusinessTransactionRow = {
+  id: string;
+  business_id: string;
+  description: string;
+  amount: number;
+  type: string;
+  occurred_at: string;
+  created_at: string;
+};
+
+/** Map a businesses row onto the app BusinessEntity shape. */
+export function toBusiness(row: BusinessRow): BusinessEntity {
+  const type: BusinessSourceType = BUSINESS_TYPE_VALUES.includes(row.type)
+    ? (row.type as BusinessSourceType)
+    : 'other';
+  return {
+    id: row.id,
+    name: row.name,
+    type,
+    description: row.description ?? undefined,
+    monthlyIncome: Number(row.monthly_income),
+    totalIncome: Number(row.total_income),
+    transactionCount: row.transaction_count,
+    lastActivity: row.last_activity ? row.last_activity.slice(0, 10) : null,
+    createdAt: row.created_at.slice(0, 10),
+    isActive: row.is_active,
+  };
+}
+
+/** Map a business_transactions row onto the app BusinessTransactionEntity shape. */
+export function toBusinessTransaction(row: BusinessTransactionRow): BusinessTransactionEntity {
+  return {
+    id: row.id,
+    businessId: row.business_id,
+    description: row.description,
+    amount: Number(row.amount),
+    type: row.type === 'expense' ? 'expense' : 'income',
+    date: row.occurred_at.slice(0, 10),
+    createdAt: row.created_at.slice(0, 10),
+  };
+}
+
+/**
+ * API implementation of IBusinessService
+ */
+export class ApiBusinessService implements IBusinessService {
+  /**
+   * List businesses, optionally filtered by source type / active state / text
+   */
+  async listBusinesses(userId?: string, params?: BusinessListParams): Promise<BusinessEntity[]> {
+    const uid = await requireUserId(userId);
+
+    let query = supabase.from('businesses').select('*').eq('user_id', uid);
+
+    if (params?.type) query = query.eq('type', params.type);
+    if (params?.isActive !== undefined) query = query.eq('is_active', params.isActive);
+
+    if (params?.search) {
+      const like = `%${escapeLike(params.search)}%`;
+      query = query.or(`name.ilike.${like},description.ilike.${like}`);
+    }
+
+    query = query.order('name', { ascending: true });
+
+    const { data, error } = await query;
+    if (error) {
+      throw toServiceError(error, 'BusinessService.listBusinesses');
+    }
+    return ((data ?? []) as unknown as BusinessRow[]).map(toBusiness);
+  }
+
+  /**
+   * Get a single business by ID
+   */
+  async getBusinessById(userId: string | undefined, id: string): Promise<BusinessEntity | null> {
+    const uid = await requireUserId(userId);
+
+    const { data, error } = await supabase
+      .from('businesses')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', uid)
+      .maybeSingle();
+
+    if (error) {
+      throw toServiceError(error, 'Business lookup');
+    }
+    return data ? toBusiness(data as unknown as BusinessRow) : null;
+  }
+
+  /**
+   * Create a business
+   */
+  async createBusiness(data: CreateBusinessData): Promise<BusinessEntity> {
+    const uid = await requireUserId(data.userId);
+
+    const { data: row, error } = await supabase
+      .from('businesses')
+      .insert({
+        user_id: uid,
+        name: data.name,
+        type: data.type,
+        description: data.description ?? null,
+        monthly_income: data.monthlyIncome ?? 0,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, 'BusinessService.createBusiness');
+    }
+    if (!row) {
+      throw ServiceError.notFound('Business');
+    }
+    return toBusiness(row as unknown as BusinessRow);
+  }
+
+  /**
+   * Update a business
+   */
+  async updateBusiness(
+    userId: string | undefined,
+    id: string,
+    data: UpdateBusinessData
+  ): Promise<BusinessEntity> {
+    const uid = await requireUserId(userId);
+
+    const patch: Record<string, unknown> = {};
+    if (data.name !== undefined) patch.name = data.name;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.description !== undefined) patch.description = data.description;
+    if (data.monthlyIncome !== undefined) patch.monthly_income = data.monthlyIncome;
+    if (data.isActive !== undefined) patch.is_active = data.isActive;
+
+    const { data: row, error } = await supabase
+      .from('businesses')
+      .update(patch)
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Business "${id}"`);
+    }
+    if (!row) {
+      throw ServiceError.notFound('Business', id);
+    }
+    return toBusiness(row as unknown as BusinessRow);
+  }
+
+  /**
+   * Delete a business (CASCADES to business_transactions)
+   */
+  async deleteBusiness(userId: string | undefined, id: string): Promise<void> {
+    const uid = await requireUserId(userId);
+
+    const { error } = await supabase
+      .from('businesses')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('id')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Business "${id}"`);
+    }
+  }
+
+  /**
+   * List business transactions, optionally filtered
+   */
+  async listTransactions(
+    userId?: string,
+    params?: BusinessTransactionListParams
+  ): Promise<BusinessTransactionEntity[]> {
+    const uid = await requireUserId(userId);
+
+    let query = supabase.from('business_transactions').select('*').eq('user_id', uid);
+
+    if (params?.businessId) query = query.eq('business_id', params.businessId);
+    if (params?.type) query = query.eq('type', params.type);
+    if (params?.startDate) query = query.gte('occurred_at', params.startDate);
+    if (params?.endDate) query = query.lte('occurred_at', params.endDate);
+
+    query = query.order('occurred_at', { ascending: false });
+
+    const { data, error } = await query;
+    if (error) {
+      throw toServiceError(error, 'BusinessService.listTransactions');
+    }
+    return ((data ?? []) as unknown as BusinessTransactionRow[]).map(toBusinessTransaction);
+  }
+
+  /**
+   * Get a single business transaction by ID
+   */
+  async getTransactionById(
+    userId: string | undefined,
+    id: string
+  ): Promise<BusinessTransactionEntity | null> {
+    const uid = await requireUserId(userId);
+
+    const { data, error } = await supabase
+      .from('business_transactions')
+      .select('*')
+      .eq('id', id)
+      .eq('user_id', uid)
+      .maybeSingle();
+
+    if (error) {
+      throw toServiceError(error, 'Business transaction lookup');
+    }
+    return data ? toBusinessTransaction(data as unknown as BusinessTransactionRow) : null;
+  }
+
+  /**
+   * Create a business transaction
+   */
+  async createTransaction(data: CreateBusinessTransactionData): Promise<BusinessTransactionEntity> {
+    const uid = await requireUserId(data.userId);
+
+    const { data: row, error } = await supabase
+      .from('business_transactions')
+      .insert({
+        user_id: uid,
+        business_id: data.businessId,
+        description: data.description,
+        amount: data.amount,
+        type: data.type,
+        occurred_at: data.date,
+        notes: data.notes ?? null,
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, 'BusinessService.createTransaction');
+    }
+    if (!row) {
+      throw ServiceError.notFound('Business transaction');
+    }
+    return toBusinessTransaction(row as unknown as BusinessTransactionRow);
+  }
+
+  /**
+   * Update a business transaction
+   */
+  async updateTransaction(
+    userId: string | undefined,
+    id: string,
+    data: UpdateBusinessTransactionData
+  ): Promise<BusinessTransactionEntity> {
+    const uid = await requireUserId(userId);
+
+    const patch: Record<string, unknown> = {};
+    if (data.description !== undefined) patch.description = data.description;
+    if (data.amount !== undefined) patch.amount = data.amount;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.date !== undefined) patch.occurred_at = data.date;
+    if (data.notes !== undefined) patch.notes = data.notes;
+
+    const { data: row, error } = await supabase
+      .from('business_transactions')
+      .update(patch)
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('*')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Business transaction "${id}"`);
+    }
+    if (!row) {
+      throw ServiceError.notFound('Business transaction', id);
+    }
+    return toBusinessTransaction(row as unknown as BusinessTransactionRow);
+  }
+
+  /**
+   * Delete a business transaction
+   */
+  async deleteTransaction(userId: string | undefined, id: string): Promise<void> {
+    const uid = await requireUserId(userId);
+
+    const { error } = await supabase
+      .from('business_transactions')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', uid)
+      .select('id')
+      .single();
+
+    if (error) {
+      throw toServiceError(error, `Business transaction "${id}"`);
+    }
+  }
+}
+
+/**
+ * Singleton instance
+ */
+export const apiBusinessService = new ApiBusinessService();
