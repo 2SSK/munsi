@@ -32,6 +32,7 @@ export default function BusinessScreen() {
 
   const businesses = useBusinessStore((state) => state.businesses);
   const isLoading = useBusinessStore((state) => state.isLoading);
+  const error = useBusinessStore((state) => state.error);
   const fetchAll = useBusinessStore((state) => state.fetchAll);
   const createBusiness = useBusinessStore((state) => state.createBusiness);
 
@@ -111,6 +112,31 @@ export default function BusinessScreen() {
               <Text className="text-sm text-muted-foreground mt-3">
                 Loading sources...
               </Text>
+            </View>
+          ) : error ? (
+            <View className="items-center justify-center py-20 px-5">
+              <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
+                <Icon
+                  as={Briefcase}
+                  size={28}
+                  className="text-muted-foreground"
+                />
+              </View>
+              <Text className="font-medium text-foreground mb-1">
+                Couldn't load income sources
+              </Text>
+              <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
+                {error}
+              </Text>
+              <TouchableOpacity
+                onPress={() => fetchAll()}
+                activeOpacity={0.8}
+                className="px-4 py-2 bg-primary rounded-full"
+              >
+                <Text className="text-sm font-medium text-primary-foreground">
+                  Try again
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : businesses.length > 0 ? (
             <View className="gap-3">

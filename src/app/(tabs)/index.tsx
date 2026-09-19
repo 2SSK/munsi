@@ -21,6 +21,7 @@ export default function ExpensesScreen() {
   const searchQuery = usePersonalStore((state) => state.searchQuery);
   const setSearchQuery = usePersonalStore((state) => state.setSearchQuery);
   const isLoading = usePersonalStore((state) => state.isLoading);
+  const error = usePersonalStore((state) => state.error);
   const fetchAll = usePersonalStore((state) => state.fetchAll);
 
   // Month transactions and stats come from the personal store (selected month)
@@ -168,6 +169,26 @@ export default function ExpensesScreen() {
           isLoading && visibleTransactions.length === 0 ? (
             <View className="items-center justify-center py-20 px-5">
               <ActivityIndicator color="#94a3b8" />
+            </View>
+          ) : error && visibleTransactions.length === 0 ? (
+            <View className="items-center justify-center py-20 px-5">
+              <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
+                <Icon as={Wallet} size={28} className="text-muted-foreground" />
+              </View>
+              <Text className="font-medium text-foreground mb-1">
+                Couldn't load transactions
+              </Text>
+              <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
+                {error}
+              </Text>
+              <Pressable
+                onPress={() => fetchAll()}
+                className="px-4 py-2 bg-primary rounded-full active:bg-primary/90"
+              >
+                <Text className="text-sm font-medium text-primary-foreground">
+                  Try again
+                </Text>
+              </Pressable>
             </View>
           ) : (
             <View className="items-center justify-center py-20 px-5">

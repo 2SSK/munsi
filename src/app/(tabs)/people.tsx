@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Plus, ChevronRight, User, Search } from "lucide-react-native";
@@ -28,6 +29,8 @@ export default function PeopleScreen() {
 
   const fetchPeople = usePeopleStore((state) => state.fetchPeople);
   const createPerson = usePeopleStore((state) => state.createPerson);
+  const isLoadingPeople = usePeopleStore((state) => state.isLoadingPeople);
+  const error = usePeopleStore((state) => state.error);
 
   const { format } = useCurrency();
 
@@ -104,7 +107,32 @@ export default function PeopleScreen() {
         className="flex-1 px-5"
         contentContainerClassName="py-4 pb-24"
       >
-        {filteredPeople.length > 0 ? (
+        {isLoadingPeople && filteredPeople.length === 0 ? (
+          <View className="items-center justify-center py-20">
+            <ActivityIndicator color="#94a3b8" />
+          </View>
+        ) : error && filteredPeople.length === 0 ? (
+          <View className="items-center justify-center py-20 px-5">
+            <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
+              <Icon as={User} size={28} className="text-muted-foreground" />
+            </View>
+            <Text className="font-medium text-foreground mb-1">
+              Couldn't load people
+            </Text>
+            <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
+              {error}
+            </Text>
+            <TouchableOpacity
+              onPress={() => fetchPeople()}
+              activeOpacity={0.8}
+              className="px-4 py-2 bg-primary rounded-full"
+            >
+              <Text className="text-sm font-medium text-primary-foreground">
+                Try again
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : filteredPeople.length > 0 ? (
           <View className="gap-3">
             {filteredPeople.map((person) => (
               <TouchableOpacity

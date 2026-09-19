@@ -74,6 +74,7 @@ export default function BusinessDetailScreen() {
   const createTransaction = useBusinessStore((state) => state.createTransaction);
   const businesses = useBusinessStore((state) => state.businesses);
   const isLoading = useBusinessStore((state) => state.isLoading);
+  const error = useBusinessStore((state) => state.error);
 
   const business = useSelectedBusiness();
   const transactions = useBusinessTransactions(id);
@@ -107,11 +108,27 @@ export default function BusinessDetailScreen() {
 
   if (!source) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <Text className="text-foreground">Source not found</Text>
-        <Button onPress={() => router.back()} className="mt-4">
-          <Text className="text-primary-foreground">Go Back</Text>
-        </Button>
+      <View className="flex-1 items-center justify-center bg-background px-6">
+        {error ? (
+          <>
+            <Text className="text-foreground font-medium">
+              Couldn't load this source
+            </Text>
+            <Text className="text-sm text-muted-foreground text-center mt-1 mb-4">
+              {error}
+            </Text>
+            <Button onPress={() => fetchAll()} className="mt-2">
+              <Text className="text-primary-foreground">Retry</Text>
+            </Button>
+          </>
+        ) : (
+          <>
+            <Text className="text-foreground">Source not found</Text>
+            <Button onPress={() => router.back()} className="mt-4">
+              <Text className="text-primary-foreground">Go Back</Text>
+            </Button>
+          </>
+        )}
       </View>
     );
   }

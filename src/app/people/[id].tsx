@@ -42,6 +42,7 @@ export default function PersonDetailScreen() {
     )
   );
   const isLoading = usePeopleStore((state) => state.isLoading);
+  const error = usePeopleStore((state) => state.error);
   const isLoadingTransactions = usePeopleStore(
     (state) => state.isLoadingTransactions
   );
@@ -75,11 +76,17 @@ export default function PersonDetailScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSettling, setIsSettling] = useState(false);
   const [isAccruing, setIsAccruing] = useState(false);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
 
   useEffect(() => {
     if (id) {
-      fetchPerson(id);
-      fetchTransactions(id);
+      setIsDetailLoading(true);
+      // fetchPerson does not toggle store isLoading, so track detail load
+      // locally (API mode: direct entry to this screen needs this gate).
+      Promise.all([
+        fetchPerson(id).catch(() => undefined),
+        fetchTransactions(id).catch(() => undefined),
+      ]).finally(() => setIsDetailLoading(false));
     }
   }, [id, fetchPerson, fetchTransactions]);
 
@@ -176,7 +183,7 @@ export default function PersonDetailScreen() {
       .finally(() => setIsAccruing(false));
   }, [id, recomputeInterest]);
 
-  if (isLoading && !person) {
+  if ((isLoading || isDetailLoading) && !person) {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-background">
         <ActivityIndicator size="large" className="text-primary" />
@@ -186,11 +193,35 @@ export default function PersonDetailScreen() {
 
   if (!person) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <Text className="text-foreground">Person not found</Text>
-        <Button onPress={() => router.back()} className="mt-4">
-          <Text className="text-primary-foreground">Go Back</Text>
-        </Button>
+      <View className="flex-1 items-center justify-center bg-background px-6">
+        {error ? (
+          <>
+            <Text className="text-foreground font-medium">
+              Couldn't load this person
+            </Text>
+            <Text className="text-sm text-muted-foreground text-center mt-1 mb-4">
+              {error}
+            </Text>
+            <Button
+              onPress={() => {
+                if (id) {
+                  fetchPerson(id);
+                  fetchTransactions(id);
+                }
+              }}
+              className="mt-2"
+            >
+              <Text className="text-primary-foreground">Retry</Text>
+            </Button>
+          </>
+        ) : (
+          <>
+            <Text className="text-foreground">Person not found</Text>
+            <Button onPress={() => router.back()} className="mt-4">
+              <Text className="text-primary-foreground">Go Back</Text>
+            </Button>
+          </>
+        )}
       </View>
     );
   }
@@ -489,7 +520,7 @@ export default function PersonDetailScreen() {
                   : 'text-red-500'
               )}
             >
-              ₹{amount || '0'}
+              {format(Number(amount) || 0)}
             </Text>
           </View>
 

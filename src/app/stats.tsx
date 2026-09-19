@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
+import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
 import Svg, { Circle, G } from "react-native-svg";
@@ -105,6 +105,9 @@ export default function StatsScreen() {
   const fetchAll = usePersonalStore((state) => state.fetchAll);
   const people = usePeopleStore((state) => state.people);
   const fetchPeople = usePeopleStore((state) => state.fetchPeople);
+  const isLoading = usePersonalStore((state) => state.isLoading);
+  const error = usePersonalStore((state) => state.error);
+  const isLoadingPeople = usePeopleStore((state) => state.isLoadingPeople);
 
   const stats = useMonthlyStats();
   const categorySpending = useCategorySpending();
@@ -401,7 +404,47 @@ export default function StatsScreen() {
                     totalSpending > 0
                       ? Math.round((payee.amount / totalSpending) * 100)
                       : 0;
-                  return (
+// API mode: avoid flashing zeros while the stores hydrate on first open
+  const hasData =
+    accountsWithBalances.length > 0 ||
+    categories.length > 0 ||
+    people.length > 0;
+
+  if ((isLoading || isLoadingPeople) && !hasData) {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center bg-card">
+        <Stack.Screen options={{ headerShown: false }} />
+        <ActivityIndicator size="large" className="text-primary" />
+      </SafeAreaView>
+    );
+  }
+
+  if (error && !hasData) {
+    return (
+      <SafeAreaView className="flex-1 items-center justify-center bg-card px-6">
+        <Stack.Screen options={{ headerShown: false }} />
+        <Text className="text-foreground font-medium">
+          Couldn't load your data
+        </Text>
+        <Text className="text-sm text-muted-foreground text-center mt-1 mb-4">
+          {error}
+        </Text>
+        <Pressable
+          onPress={() => {
+            fetchAll();
+            if (people.length === 0) fetchPeople();
+          }}
+          className="px-4 py-2 bg-primary rounded-full active:bg-primary/90"
+        >
+          <Text className="text-sm font-medium text-primary-foreground">
+            Try again
+          </Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
+  return (
                     <View key={payee.payee}>
                       <View className="flex-row items-center justify-between mb-1.5">
                         <View className="flex-row items-center gap-2 flex-1">
