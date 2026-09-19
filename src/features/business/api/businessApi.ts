@@ -33,6 +33,46 @@ import type {
   BusinessFilters,
   BusinessTransactionFilters,
 } from '../types';
+import { apiBusinessService } from '@/services/api';
+import type { BusinessEntity, BusinessTransactionEntity } from '@/services/types';
+import { useApi } from '@/config';
+
+/**
+ * Map a DB-backed BusinessEntity onto the app Business shape.
+ */
+function toBusinessFromEntity(business: BusinessEntity): Business {
+  return {
+    id: business.id,
+    name: business.name,
+    type: business.type,
+    description: business.description,
+    monthlyIncome: business.monthlyIncome,
+    totalIncome: business.totalIncome,
+    transactionCount: business.transactionCount,
+    lastActivity: business.lastActivity ?? '',
+    createdAt: business.createdAt,
+    isActive: business.isActive,
+  };
+}
+
+/**
+ * Map a DB-backed BusinessTransactionEntity onto the app BusinessTransaction
+ * shape (category / notes are mock-only; category is dropped).
+ */
+function toBusinessTransactionFromEntity(
+  transaction: BusinessTransactionEntity
+): BusinessTransaction {
+  return {
+    id: transaction.id,
+    businessId: transaction.businessId,
+    description: transaction.description,
+    amount: transaction.amount,
+    type: transaction.type,
+    date: transaction.date,
+    notes: transaction.notes ?? undefined,
+    createdAt: transaction.createdAt,
+  };
+}
 
 // ==========================================
 // Mock Data
@@ -239,10 +279,19 @@ const mockBusinessTransactions: BusinessTransaction[] = [
 // ==========================================
 
 /**
- * Feature flag to enable mock mode
- * Set to false when backend API is ready
+ * Feature flag to enable mock mode.
+ *
+ * Derived from the global `EXPO_PUBLIC_USE_API` env flag (Phase 3.2): when
+ * `useApi` is true the api layer serves real Supabase data; otherwise it
+ * serves the in-memory mock dataset. The store layer reads the same flag for
+ * its refetch-after-mutate / filter pass-through semantics, so both layers
+ * switch together — a single env var controls the whole seam.
+ *
+ * For a staged per-feature rollout ahead of the global cutover (Phase 3.4),
+ * temporarily hardcode `false` here for that one feature while the others
+ * stay on mocks.
  */
-const USE_MOCK_MODE = true;
+const USE_MOCK_MODE = !useApi;
 
 /**
  * Simulates network delay for realistic testing
@@ -304,9 +353,13 @@ const businessApiEndpoints = {
       return filtered;
     }
 
-    // TODO: Implement real API call
-    // return apiClient.get<Business[]>('/api/businesses', { params: filters });
-    throw new Error('Real API not implemented yet');
+    // Real API: filter server-side (type / active / ilike search).
+    const businesses = await apiBusinessService.listBusinesses(undefined, {
+      type: filters?.type,
+      isActive: filters?.isActive,
+      search: filters?.search,
+    });
+    return businesses.map(toBusinessFromEntity);
   },
 
   /**
@@ -325,8 +378,11 @@ const businessApiEndpoints = {
       return business;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const business = await apiBusinessService.getBusinessById(undefined, id);
+    if (!business) {
+      throw new Error(`Business ${id} not found`);
+    }
+    return toBusinessFromEntity(business);
   },
 
   /**
@@ -367,8 +423,13 @@ const businessApiEndpoints = {
       return newBusiness;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const created = await apiBusinessService.createBusiness({
+      name: data.name,
+      type: data.type,
+      description: data.description ?? undefined,
+      monthlyIncome: data.monthlyIncome,
+    });
+    return toBusinessFromEntity(created);
   },
 
   /**
@@ -396,8 +457,14 @@ const businessApiEndpoints = {
       return updated;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const updated = await apiBusinessService.updateBusiness(undefined, id, {
+      name: data.name,
+      type: data.type,
+      description: data.description,
+      monthlyIncome: data.monthlyIncome,
+      isActive: data.isActive,
+    });
+    return toBusinessFromEntity(updated);
   },
 
   /**
@@ -429,8 +496,8 @@ const businessApiEndpoints = {
       return;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: business_transactions are CASCADE-deleted by the DB.
+    await apiBusinessService.deleteBusiness(undefined, id);
   },
 };
 
@@ -477,8 +544,14 @@ const transactionApiEndpoints = {
       return filtered;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: filter server-side (business / type / date range).
+    const transactions = await apiBusinessService.listTransactions(undefined, {
+      businessId: filters?.businessId,
+      type: filters?.type,
+      startDate: filters?.startDate,
+      endDate: filters?.endDate,
+    });
+    return transactions.map(toBusinessTransactionFromEntity);
   },
 
   /**
@@ -497,8 +570,11 @@ const transactionApiEndpoints = {
       return transaction;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const transaction = await apiBusinessService.getTransactionById(undefined, id);
+    if (!transaction) {
+      throw new Error(`Transaction ${id} not found`);
+    }
+    return toBusinessTransactionFromEntity(transaction);
   },
 
   /**
@@ -541,8 +617,17 @@ const transactionApiEndpoints = {
       return newTransaction;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: the DB trigger maintains totalIncome / transactionCount /
+    // lastActivity from the inserted row; category is mock-only and dropped.
+    const created = await apiBusinessService.createTransaction({
+      businessId: data.businessId,
+      description: data.description,
+      amount: data.amount,
+      type: data.type,
+      date: data.date,
+      notes: data.notes ?? null,
+    });
+    return toBusinessTransactionFromEntity(created);
   },
 
   /**
@@ -570,8 +655,14 @@ const transactionApiEndpoints = {
       return updated;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const updated = await apiBusinessService.updateTransaction(undefined, id, {
+      description: data.description,
+      amount: data.amount,
+      type: data.type,
+      date: data.date,
+      notes: data.notes,
+    });
+    return toBusinessTransactionFromEntity(updated);
   },
 
   /**
@@ -593,8 +684,7 @@ const transactionApiEndpoints = {
       return;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    await apiBusinessService.deleteTransaction(undefined, id);
   },
 };
 

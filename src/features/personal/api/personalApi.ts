@@ -38,6 +38,17 @@ import { mockTransactions, mockAccounts, mockCategories } from '@/services/mock'
 import type { Category as MockCategory } from '@/services/mock';
 import { resolveCategoryIcon, DEFAULT_CATEGORY_ICON } from '../constants/categoryIcons';
 import { normalizeCategoryColor } from '../constants/categoryColors';
+import {
+  apiTransactionService,
+  apiAccountService,
+  apiCategoryService,
+} from '@/services/api';
+import type {
+  CategoryEntity,
+  UpdateTransactionData,
+  UpdateCategoryData,
+} from '@/services/types';
+import { useApi } from '@/config';
 
 /**
  * Category with icon component (from mock data)
@@ -78,10 +89,33 @@ function toCategoryWithIcon(category: MockCategory): CategoryWithIcon {
 }
 
 /**
- * Feature flag to enable mock mode
- * Set to false when backend API is ready
+ * Feature flag to enable mock mode.
+ *
+ * Derived from the global `EXPO_PUBLIC_USE_API` env flag (Phase 3.2): when
+ * `useApi` is true the api layer serves real Supabase data; otherwise it
+ * serves the in-memory mock dataset. The store layer reads the same flag for
+ * its refetch-after-mutate / filter pass-through semantics, so both layers
+ * switch together — a single env var controls the whole seam.
+ *
+ * For a staged per-feature rollout ahead of the global cutover (Phase 3.4),
+ * temporarily hardcode `false` here for that one feature while the others
+ * stay on mocks.
  */
-const USE_MOCK_MODE = true;
+const USE_MOCK_MODE = !useApi;
+
+/**
+ * Map a DB-backed CategoryEntity onto the store-facing CategoryWithIcon shape.
+ */
+function toCategoryWithIconFromEntity(category: CategoryEntity): CategoryWithIcon {
+  return {
+    id: category.id,
+    name: category.name,
+    icon: resolveCategoryIcon(category.iconName ?? DEFAULT_CATEGORY_ICON),
+    color: normalizeCategoryColor(category.color ?? ''),
+    type: category.type,
+    parentId: category.parentId ?? null,
+  };
+}
 
 /**
  * Simulates network delay for realistic testing
@@ -143,9 +177,14 @@ const transactionApi = {
       return filtered;
     }
     
-    // TODO: Implement real API call
-    // return apiClient.get<Transaction[]>('/api/personal/transactions', { params: filters });
-    throw new Error('Real API not implemented yet');
+    // Real API: filter server-side by account/category ID + date range.
+    return apiTransactionService.list({
+      accountId: filters?.accountId,
+      category: filters?.categoryId,
+      type: filters?.type,
+      startDate: filters?.startDate,
+      endDate: filters?.endDate,
+    });
   },
 
   /**
@@ -186,8 +225,11 @@ const transactionApi = {
       return transaction;
     }
     
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const transaction = await apiTransactionService.getById(id);
+    if (!transaction) {
+      throw new Error(`Transaction ${id} not found`);
+    }
+    return transaction;
   },
 
   /**
@@ -227,8 +269,16 @@ const transactionApi = {
       return newTransaction;
     }
     
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: data.category is a category ID; data.account may be an ID or
+    // a display name — the service resolves id-or-name for the account.
+    return apiTransactionService.create({
+      description: data.description ?? '',
+      amount: data.amount,
+      type: data.type,
+      category: data.category,
+      accountId: data.account || 'Cash',
+      date: data.date,
+    });
   },
 
   /**
@@ -256,8 +306,15 @@ const transactionApi = {
       return updated;
     }
     
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: map UpdateTransactionInput onto the service DTO.
+    const patch: UpdateTransactionData = {};
+    if (data.description !== undefined) patch.description = data.description;
+    if (data.amount !== undefined) patch.amount = data.amount;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.category !== undefined) patch.category = data.category;
+    if (data.account !== undefined) patch.accountId = data.account;
+    if (data.date !== undefined) patch.date = data.date;
+    return apiTransactionService.update(id, patch);
   },
 
   /**
@@ -279,8 +336,7 @@ const transactionApi = {
       return;
     }
     
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return apiTransactionService.delete(id);
   },
 };
 
@@ -296,7 +352,7 @@ const accountApi = {
       await simulateDelay();
       return [...mockAccounts];
     }
-    throw new Error('Real API not implemented yet');
+    return apiAccountService.list();
   },
 
   /**
@@ -311,7 +367,11 @@ const accountApi = {
       }
       return account;
     }
-    throw new Error('Real API not implemented yet');
+    const account = await apiAccountService.getById(id);
+    if (!account) {
+      throw new Error(`Account ${id} not found`);
+    }
+    return account;
   },
 
   /**
@@ -338,7 +398,14 @@ const accountApi = {
       mockAccounts.unshift(newAccount);
       return newAccount;
     }
-    throw new Error('Real API not implemented yet');
+    // Real API: creditLimit is mock-only and not persisted.
+    return apiAccountService.create({
+      name: data.name,
+      type: data.type,
+      balance: data.balance ?? 0,
+      color: data.color,
+      currency: data.currency,
+    });
   },
 
   /**
@@ -360,7 +427,13 @@ const accountApi = {
       mockAccounts[index] = updated;
       return updated;
     }
-    throw new Error('Real API not implemented yet');
+    // Real API: pending/creditLimit are mock-only and not persisted.
+    return apiAccountService.update(id, {
+      name: data.name,
+      type: data.type,
+      balance: data.balance,
+      color: data.color,
+    });
   },
 
   /**
@@ -378,7 +451,7 @@ const accountApi = {
       mockAccounts.splice(index, 1);
       return;
     }
-    throw new Error('Real API not implemented yet');
+    return apiAccountService.delete(id);
   },
 };
 
@@ -397,8 +470,9 @@ const categoryApi = {
       return mockCategories.map((c) => toCategoryWithIcon(c));
     }
     
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: user categories + readable system defaults (deleted excluded).
+    const categories = await apiCategoryService.list();
+    return categories.map((c) => toCategoryWithIconFromEntity(c));
   },
 
   /**
@@ -417,8 +491,11 @@ const categoryApi = {
       return toCategoryWithIcon(category);
     }
     
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const category = await apiCategoryService.getById(id);
+    if (!category) {
+      throw new Error(`Category ${id} not found`);
+    }
+    return toCategoryWithIconFromEntity(category);
   },
 
   /**
@@ -443,7 +520,14 @@ const categoryApi = {
       mockCategories.unshift(newCategory);
       return toCategoryWithIcon(newCategory);
     }
-    throw new Error('Real API not implemented yet');
+    const created = await apiCategoryService.create({
+      name: data.name,
+      type: data.type,
+      parentId: data.parentId ?? null,
+      iconName: data.iconName,
+      color: data.color,
+    });
+    return toCategoryWithIconFromEntity(created);
   },
 
   /**
@@ -473,7 +557,15 @@ const categoryApi = {
       mockCategories[index] = updated;
       return toCategoryWithIcon(updated);
     }
-    throw new Error('Real API not implemented yet');
+    // Real API: map UpdateCategoryInput onto the service DTO.
+    const patch: UpdateCategoryData = {};
+    if (data.name !== undefined) patch.name = data.name;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.color !== undefined) patch.color = data.color;
+    if (data.parentId !== undefined) patch.parentId = data.parentId;
+    if (data.iconName !== undefined) patch.iconName = data.iconName;
+    const updatedCategory = await apiCategoryService.update(id, patch);
+    return toCategoryWithIconFromEntity(updatedCategory);
   },
 
   /**
@@ -495,7 +587,8 @@ const categoryApi = {
       });
       return;
     }
-    throw new Error('Real API not implemented yet');
+    // Real API: reparents children to null, then soft-deletes the category.
+    return apiCategoryService.delete(id);
   },
 };
 

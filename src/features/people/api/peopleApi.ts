@@ -31,12 +31,38 @@ import type {
   PersonFilters,
   PersonWithStats,
 } from '../types';
+import { apiPeopleService } from '@/services/api';
+import type { PersonEntity } from '@/services/types';
+import { useApi } from '@/config';
 
 /**
- * Feature flag to enable mock mode
- * Set to false when backend API is ready
+ * Map a DB-backed PersonEntity onto the app Person shape (note is never null
+ * in the app type; interestRate is mock-only and omitted in real mode).
  */
-const USE_MOCK_MODE = true;
+function toPersonFromEntity(person: PersonEntity): Person {
+  return {
+    id: person.id,
+    name: person.name,
+    note: person.note ?? undefined,
+    balance: person.balance,
+    transactionCount: person.transactionCount,
+  };
+}
+
+/**
+ * Feature flag to enable mock mode.
+ *
+ * Derived from the global `EXPO_PUBLIC_USE_API` env flag (Phase 3.2): when
+ * `useApi` is true the api layer serves real Supabase data; otherwise it
+ * serves the in-memory mock dataset. The store layer reads the same flag for
+ * its refetch-after-mutate / filter pass-through semantics, so both layers
+ * switch together — a single env var controls the whole seam.
+ *
+ * For a staged per-feature rollout ahead of the global cutover (Phase 3.4),
+ * temporarily hardcode `false` here for that one feature while the others
+ * stay on mocks.
+ */
+const USE_MOCK_MODE = !useApi;
 
 /**
  * Simulates network delay for realistic testing
@@ -290,9 +316,12 @@ const peopleApi = {
       return filtered;
     }
 
-    // TODO: Implement real API call
-    // return apiClient.get<Person[]>('/api/people', { params: filters });
-    throw new Error('Real API not implemented yet');
+    // Real API: filter server-side (balance relation + ilike search).
+    const people = await apiPeopleService.list(undefined, {
+      type: filters?.type,
+      searchQuery: filters?.searchQuery,
+    });
+    return people.map(toPersonFromEntity);
   },
 
   /**
@@ -319,8 +348,19 @@ const peopleApi = {
       };
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: person + transactions → PersonWithStats via the same
+    // balance convention (credits − debits) as the DB trigger.
+    const [person, transactions] = await Promise.all([
+      apiPeopleService.getById(undefined, id),
+      apiPeopleService.getTransactions(undefined, id),
+    ]);
+    if (!person) {
+      return null;
+    }
+    return {
+      ...toPersonFromEntity(person),
+      stats: calculateStats(transactions),
+    };
   },
 
   /**
@@ -357,8 +397,12 @@ const peopleApi = {
       return newPerson;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: interestRate is mock-only and not persisted.
+    const created = await apiPeopleService.create({
+      name: data.name,
+      note: data.note ?? null,
+    });
+    return toPersonFromEntity(created);
   },
 
   /**
@@ -386,8 +430,11 @@ const peopleApi = {
       return updated;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const updated = await apiPeopleService.update(undefined, id, {
+      name: data.name,
+      note: data.note,
+    });
+    return toPersonFromEntity(updated);
   },
 
   /**
@@ -411,8 +458,7 @@ const peopleApi = {
       return;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    await apiPeopleService.delete(undefined, id);
   },
 
   /**
@@ -433,8 +479,7 @@ const peopleApi = {
       );
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return apiPeopleService.getTransactions(undefined, personId);
   },
 
   /**
@@ -481,8 +526,15 @@ const peopleApi = {
       return newTransaction;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // Real API: the mock-only category field is dropped; the DB trigger
+    // maintains the person's balance from the inserted row.
+    return apiPeopleService.createTransaction({
+      personId: data.personId,
+      description: data.description,
+      amount: data.amount,
+      type: data.type,
+      date: data.date,
+    });
   },
 
   /**
@@ -548,8 +600,12 @@ const peopleApi = {
       return updated;
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return apiPeopleService.updateTransaction(undefined, transactionId, {
+      description: data.description,
+      amount: data.amount,
+      type: data.type,
+      date: data.date,
+    });
   },
 
   /**
@@ -589,8 +645,7 @@ const peopleApi = {
       throw new Error(`Transaction ${transactionId} not found`);
     }
 
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    await apiPeopleService.deleteTransaction(undefined, transactionId);
   },
 };
 
