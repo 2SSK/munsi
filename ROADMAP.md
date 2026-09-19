@@ -23,7 +23,7 @@ git commit           # small, focused commits per task
 |-------|--------|
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
-| 2 — Auth (Google OAuth) | ⬜ Next |
+| 2 — Auth (Google OAuth) | 🔄 E2E pending (device) |
 | 3 — Supabase integration | ⬜ |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
@@ -197,8 +197,8 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 **Objective:** sign in with Google → Supabase session → profile row exists → private routes guarded.
 
 **Supabase console setup (manual, one-time):**
-- [ ] Enable Google provider in Supabase Dashboard → Authentication → Providers; add your Google OAuth client ID/secret (from Google Cloud Console).
-- [ ] Add redirect URL: `mscom.sk.munsi://` (verify scheme from `app.json` — it's `munsi` unless EAS changed it; Supabase needs the *exact* callback, commonly `munsi://login-callback` or the `makeRedirectUri` output).
+- [x] Enable Google provider in Supabase Dashboard → Authentication → Providers; add your Google OAuth client ID/secret (from Google Cloud Console). **Done 2026-09-19:** provider enabled with web client ID/secret, nonce checks OFF, allow-without-email OFF.
+- [x] Add redirect URLs. **Verified in the console: `munsi://**` and `exp://**`** (site URL `https://llkyvmrsadrwiawbfcyt.supabase.co`). The old text suggested a stale `mscom.sk.munsi://` — the actual scheme in `app.json` is `munsi`, and Supabase needs the wildcard `munsi://**` (deep-link return from the auth browser via `makeRedirectUri()`) plus `exp://**` (classic Expo Go dev-client return).
 - [ ] Note: phone OTP is deferred — do NOT enable it (SMS costs).
 
 ### 2.1 — Dependencies
@@ -270,7 +270,7 @@ Files: `src/services/api/accountService.ts`, `transactionService.ts`, `client.ts
   // src/config/index.ts
   export const useApi = process.env.EXPO_PUBLIC_USE_API === 'true'
   ```
-- [ ] Keep the flag default OFF until 3.4 lands; flip it per-feature as each service is verified.
+- [ ] Keep the flag default OFF until 3.4 lands. Staged per-feature rollout = temporarily hardcode the api layer's `USE_MOCK_MODE` const in one `features/{feature}/api/*.ts` file (do NOT flip the store lever alone — it must stay in sync with the api layer).
 
 ### 3.3 — Seed remote DB with demo dataset
 
