@@ -20,12 +20,12 @@ See `ROADMAP.md` for the detailed, live tracking document.
 
 ## Tabs
 
-| Tab | Route | What it does |
-|-----|-------|--------------|
-| **Personal** | `(tabs)/index.tsx` | Income/expense ledger, monthly view, add/delete transactions, accounts |
-| **People** | `(tabs)/people.tsx` | Lend/borrow tracking — people, transactions, interest, settle up |
-| **Business** | `(tabs)/business.tsx` | Income sources and business income |
-| **Settings** | `(tabs)/settings.tsx` | Currency, accounts, categories (CRUD), passcode, backup, help |
+| Tab          | Route                 | What it does                                                           |
+| ------------ | --------------------- | ---------------------------------------------------------------------- |
+| **Personal** | `(tabs)/index.tsx`    | Income/expense ledger, monthly view, add/delete transactions, accounts |
+| **People**   | `(tabs)/people.tsx`   | Lend/borrow tracking — people, transactions, interest, settle up       |
+| **Business** | `(tabs)/business.tsx` | Income sources and business income                                     |
+| **Settings** | `(tabs)/settings.tsx` | Currency, accounts, categories (CRUD), passcode, backup, help          |
 
 Plus a **Stats** screen (`app/stats.tsx`): month picker, category donut, month-over-month deltas, top payees, account balances, net worth.
 
@@ -81,6 +81,7 @@ src/
 ### Feature isolation
 
 Features never import from each other. Cross-feature data flows through:
+
 - **Props** for parent → child,
 - **Shared types** from `@/types`,
 - **Global store state** (Zustand stores are cross-feature readable).
@@ -100,8 +101,8 @@ Selection logic in `src/services/index.ts`:
 
 ```ts
 const USE_MOCKS =
-  process.env.EXPO_PUBLIC_USE_MOCKS === 'true' ||
-  (typeof __DEV__ !== 'undefined' && __DEV__);
+  process.env.EXPO_PUBLIC_USE_MOCKS === "true" ||
+  (typeof __DEV__ !== "undefined" && __DEV__);
 ```
 
 - **Development** → mocks by default (`__DEV__` is true)
@@ -113,21 +114,21 @@ Reset all mock data to seed state at runtime with `resetAllMockData()` (mock mod
 ## Path aliases
 
 ```ts
-import { Transaction } from '@/types';
-import { usePersonalStore } from '@/features/personal/stores';
-import { cn } from '@/shared/utils';
-import { supabase } from '@/services/supabase/client';
-import { useTheme } from '@/providers';
+import { Transaction } from "@/types";
+import { usePersonalStore } from "@/features/personal/stores";
+import { cn } from "@/shared/utils";
+import { supabase } from "@/services/supabase/client";
+import { useTheme } from "@/providers";
 ```
 
-| Alias | Maps to |
-|-------|---------|
-| `@/` | `src/` |
-| `@/features/*` | `src/features/*` |
-| `@/shared/*` | `src/shared/*` |
-| `@/services/*` | `src/services/*` |
+| Alias           | Maps to           |
+| --------------- | ----------------- |
+| `@/`            | `src/`            |
+| `@/features/*`  | `src/features/*`  |
+| `@/shared/*`    | `src/shared/*`    |
+| `@/services/*`  | `src/services/*`  |
 | `@/providers/*` | `src/providers/*` |
-| `@/config/*` | `src/config/*` |
+| `@/config/*`    | `src/config/*`    |
 
 ## Stack
 

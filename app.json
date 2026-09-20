@@ -8,6 +8,7 @@
     "icon": "./src/assets/images/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "developmentClient": true,
     "ios": {
       "supportsTablet": true
     },
