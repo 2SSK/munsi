@@ -31,6 +31,14 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 /**
+ * Upper bound on how long the app may sit behind the loader waiting for auth
+ * to settle. Generous enough that a slow cold start never trips it, but finite
+ * so that a resolution that never completes (a wedged client call, a dropped
+ * deep link) degrades into a usable app instead of a permanent loader.
+ */
+const AUTH_RESOLUTION_TIMEOUT_MS = 8000;
+
+/**
  * Ensure the user's `profiles` row exists after sign-in.
  *
  * The DB trigger `handle_new_user()` already creates a row on auth user
@@ -84,6 +92,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [isSessionRestored, setIsSessionRestored] = useState(false);
   const [isLaunchDeepLinkChecked, setIsLaunchDeepLinkChecked] = useState(false);
   const [authFlow, setAuthFlow] = useState<AuthFlowState>(IDLE_AUTH_FLOW_STATE);
+  const [isResolutionTimedOut, setIsResolutionTimedOut] = useState(false);
+  // Tracks whether an auth event has landed, so the mount-time `getSession()`
+  // read knows it is stale and must not overwrite a newer session.
+  const authEventSeenRef = React.useRef(false);
 
   useEffect(() => {
     const cleanupAutoRefresh = setupSupabaseAutoRefresh();
@@ -107,6 +119,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
     supabase.auth
       .getSession()
       .then(({ data }) => {
+        // A session event that landed while this read was in flight is newer
+        // than the read, so it wins. Without this guard the restore clobbers a
+        // fresh sign-in with the value it was issued before it — i.e. `null` —
+        // which silently logs the user straight back out.
+        if (authEventSeenRef.current) return;
         setSession(data.session ?? null);
       })
       .catch((err: unknown) => {
@@ -118,11 +135,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+      // Deliberately does nothing but set state. supabase-js dispatches auth
+      // events while holding its internal auth lock, so ANY Supabase call
+      // awaited from in here deadlocks it — the profile write never lands and
+      // every later `getSession()` blocks, which strands the route guard on
+      // the loader forever. Profile syncing is driven from an effect keyed on
+      // the user id instead (see below), which covers both fresh sign-ins and
+      // restored sessions and cannot deadlock.
+      authEventSeenRef.current = true;
       setSession(newSession ?? null);
-      if (event === 'SIGNED_IN' && newSession?.user) {
-        await syncProfile(newSession.user);
-      }
     });
 
     return () => {
@@ -164,7 +186,39 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, []);
 
-  const isResolvingAuth = !(isSessionRestored && isLaunchDeepLinkChecked);
+  // Single place that guarantees a `profiles` row exists, keyed on the user id
+  // so it runs once per signed-in user. Keying on `SIGNED_IN` alone was not
+  // enough: that event only fires for a fresh sign-in, so a user whose row went
+  // missing (deleted by hand, or a trigger that never fired) stayed broken
+  // forever once their session was persisted — every account/transaction/people
+  // query foreign-keys to this row. Driving it off the restored session heals
+  // those users on the next launch, and it lives outside the auth event, so it
+  // cannot deadlock supabase-js's auth lock.
+  useEffect(() => {
+    const user = session?.user;
+    if (!user) return;
+    void syncProfile(user);
+  }, [session?.user?.id]);
+
+  // Safety net: never let a resolution that never settles trap the user on the
+  // loader. Both flags above clear independently, and a failure in either
+  // client call is already caught — this only covers the case where a promise
+  // never settles at all, which would otherwise be indistinguishable from a
+  // slow start. Re-runs as the flags change, so a healthy resolve cancels it.
+  useEffect(() => {
+    if (isSessionRestored && isLaunchDeepLinkChecked) return;
+    const timer = setTimeout(() => {
+      console.warn(
+        '[AuthProvider] Auth did not settle within ' +
+          `${AUTH_RESOLUTION_TIMEOUT_MS}ms; releasing the route guard.`
+      );
+      setIsResolutionTimedOut(true);
+    }, AUTH_RESOLUTION_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [isSessionRestored, isLaunchDeepLinkChecked]);
+
+  const isResolvingAuth =
+    !(isSessionRestored && isLaunchDeepLinkChecked) && !isResolutionTimedOut;
 
   // Derived from the subscribed state (not the module singleton) so the guard
   // always re-renders on a transition.

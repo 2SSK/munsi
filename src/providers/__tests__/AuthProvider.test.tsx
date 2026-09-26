@@ -90,9 +90,13 @@ function setupProfilesApi(options: { existing?: { id: string; currency: string }
 }
 
 /** Capture the onAuthStateChange callback the provider registers and return a
- * `fire(event, session)` helper that invokes it. */
+ * `fire(event, session)` helper that invokes it.
+ *
+ * The callback only sets state — profile syncing is driven by an effect keyed
+ * on the user id — so firing is synchronous. Wrap it in `act` and let `waitFor`
+ * observe the resulting profile write. */
 function captureAuthListener() {
-  let listener: ((event: string, session: unknown) => Promise<void> | void) | undefined;
+  let listener: ((event: string, session: unknown) => unknown) | undefined;
   mockAuth.onAuthStateChange.mockImplementation((cb: any) => {
     listener = cb;
     return { data: { subscription: { unsubscribe: jest.fn() } } };
@@ -201,6 +205,59 @@ describe("AuthProvider", () => {
       await waitFor(() => expect(result.current.isResolvingAuth).toBe(false));
       expect(result.current.isAuthenticated).toBe(false);
     });
+
+    it("does not let a slow getSession() clobber a session that arrived first", async () => {
+      // Real race: the mount-time `getSession()` read is issued before the
+      // sign-in finishes, so it resolves with the pre-sign-in value (null).
+      // Applying it blindly logged the user straight back out.
+      let resolveGetSession: (v: unknown) => void = () => {};
+      mockAuth.getSession.mockReturnValue(
+        new Promise((resolve) => {
+          resolveGetSession = resolve;
+        })
+      );
+      const fire = captureAuthListener();
+      setupProfilesApi({ existing: { id: "user-123", currency: "INR" } });
+
+      const { result } = renderHook(() => useAuth(), { wrapper });
+
+      // Sign-in lands while the restore read is still in flight.
+      await act(async () => {
+        fire("SIGNED_IN", makeSession());
+      });
+      expect(result.current.isAuthenticated).toBe(true);
+
+      // Now the stale read lands, carrying the pre-sign-in `null`.
+      await act(async () => {
+        resolveGetSession({ data: { session: null }, error: null });
+      });
+
+      expect(result.current.session).not.toBeNull();
+      expect(result.current.isAuthenticated).toBe(true);
+    });
+
+    it("releases the gate even if resolution never settles", async () => {
+      // A promise that never resolves is indistinguishable from a slow start
+      // until you put a bound on it. Without the timeout the loader is a
+      // dead end: the user cannot sign in, sign out, or reach any screen.
+      jest.useFakeTimers();
+      try {
+        mockAuth.getSession.mockReturnValue(new Promise(() => {}));
+        mockConsumeCallback.mockReturnValue(new Promise(() => {}) as never);
+
+        const { result } = renderHook(() => useAuth(), { wrapper });
+
+        expect(result.current.isResolvingAuth).toBe(true);
+
+        await act(async () => {
+          jest.advanceTimersByTime(8000);
+        });
+
+        expect(result.current.isResolvingAuth).toBe(false);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
   });
 
   describe("auth flow state", () => {
@@ -256,6 +313,51 @@ describe("AuthProvider", () => {
   });
 
   describe("profile sync", () => {
+    it("returns from the auth event without awaiting the profile write", () => {
+      // Regression guard for the deadlock that shipped: supabase-js dispatches
+      // `onAuthStateChange` while holding its internal auth lock. Returning a
+      // pending promise from this callback (i.e. `await`ing `syncProfile`)
+      // holds that lock forever, which blocks the profile insert AND every
+      // later `getSession()` — leaving the route guard on the loader with no
+      // way forward. The callback must be synchronous.
+      let listener: ((event: string, session: unknown) => unknown) | undefined;
+      mockAuth.onAuthStateChange.mockImplementation((cb: any) => {
+        listener = cb;
+        return { data: { subscription: { unsubscribe: jest.fn() } } };
+      });
+      setupProfilesApi({ existing: null });
+      renderHook(() => useAuth(), { wrapper });
+
+      const returned = listener!("SIGNED_IN", makeSession());
+
+      expect(returned).toBeUndefined();
+      expect(typeof (returned as unknown as Promise<unknown>)?.then).toBe(
+        "undefined"
+      );
+    });
+
+    it("syncs the profile from a RESTORED session, not just a fresh sign-in", async () => {
+      // The real-world case that stayed broken: once a session is persisted,
+      // `SIGNED_IN` never fires again, so keying the sync on that event left
+      // these users with no profile row forever.
+      mockAuth.getSession.mockResolvedValue({
+        data: { session: makeSession() },
+        error: null,
+      });
+      const { insert } = setupProfilesApi({ existing: null });
+
+      renderHook(() => useAuth(), { wrapper });
+
+      await waitFor(() => expect(insert).toHaveBeenCalled());
+      expect(insert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: "user-123",
+          currency: "INR",
+          full_name: "Demo User",
+        })
+      );
+    });
+
     it("syncs the profile on SIGNED_IN for a brand-new user (seeds INR)", async () => {
       const fire = captureAuthListener();
       const { insert } = setupProfilesApi({ existing: null });
@@ -266,6 +368,7 @@ describe("AuthProvider", () => {
         await fire("SIGNED_IN", makeSession());
       });
 
+      await waitFor(() => expect(insert).toHaveBeenCalled());
       expect(insert).toHaveBeenCalledWith(
         expect.objectContaining({
           id: "user-123",
@@ -285,6 +388,7 @@ describe("AuthProvider", () => {
         await fire("SIGNED_IN", makeSession());
       });
 
+      await waitFor(() => expect(insert).toHaveBeenCalled());
       expect(insert).toHaveBeenCalledWith(
         expect.objectContaining({
           avatar_path: "avatars/x.png",
@@ -304,6 +408,7 @@ describe("AuthProvider", () => {
         await fire("SIGNED_IN", makeSession());
       });
 
+      await waitFor(() => expect(update).toHaveBeenCalled());
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ full_name: "Demo User" })
       );
