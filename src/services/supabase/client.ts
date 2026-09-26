@@ -20,11 +20,14 @@ export const supabase = createClient<Database>(
       storage: Platform.OS !== 'web' ? AsyncStorage : undefined,
       autoRefreshToken: true,
       persistSession: true,
-      detectSessionInUrl: false,
+      // Web uses the full-page redirect flow: Supabase returns the user to the
+      // app with `?code=...` in the URL and supabase-js auto-detects and
+      // exchanges it. Native has no window.location to watch (the login screen
+      // exchanges the code manually via exchangeCodeForSession).
+      detectSessionInUrl: Platform.OS === 'web',
       // Native apps must use the PKCE flow: the auth code is exchanged with
       // exchangeCodeForSession in the login screen (never exposes tokens in
-      // the deep link). detectSessionInUrl stays false because there is no
-      // window.location on native to watch.
+      // the deep link).
       flowType: 'pkce',
       storageKey: 'munsi-auth',
     },

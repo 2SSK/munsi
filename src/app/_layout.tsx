@@ -2,13 +2,15 @@ import { Loader } from "@/components/Loader";
 import { Stack, useSegments, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { cssInterop } from "nativewind";
-import { Text, View, ActivityIndicator } from "react-native";
+import { Text, View, ActivityIndicator, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as WebBrowser from "expo-web-browser";
 import { cn } from "@/shared/utils";
 import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from "@react-navigation/native";
 import { tokens } from "@/shared/theme";
 import { useEffect } from "react";
 import { useAuth } from "@/providers/AuthProvider";
+import { resolveAuthRedirect } from "@/services/auth";
 
 import { Providers, useTheme } from "@/providers";
 import "../../global.css";
@@ -26,27 +28,36 @@ cssInterop(SafeAreaView, { className: "style" });
 const REAL_AUTH_MODE = process.env.EXPO_PUBLIC_USE_MOCKS === 'false';
 
 /**
- * Route guard used only in real-auth mode. While the session is being
- * restored from AsyncStorage we show a loader; unauthenticated users are
- * bounced to /login; the login screen itself is always reachable.
+ * Route guard used only in real-auth mode. It holds a loader until auth has
+ * *resolved* — the stored session has been read and any OAuth callback deep
+ * link has been consumed — and never redirects while a sign-in is in flight.
+ * Redirecting before that point is what used to unmount the screen owning the
+ * PKCE code exchange and strand a successful sign-in on `/login`.
+ *
+ * The loader is also held while `isAuthenticating`. The OAuth redirect target
+ * is the bare `munsi://` scheme, so the callback deep link carries an empty
+ * path and expo-router matches no route for it; without this the user would
+ * see its "Unmatched Route" screen flash while the code is being exchanged.
+ *
+ * The decision itself is a pure function (`resolveAuthRedirect`) so it can be
+ * unit-tested without rendering NativeWind components.
  */
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isResolvingAuth, isAuthenticating } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    if (isLoading) return;
+    const target = resolveAuthRedirect({
+      isResolvingAuth,
+      isAuthenticating,
+      isAuthenticated,
+      segments,
+    });
+    if (target) router.replace(target);
+  }, [isAuthenticated, isResolvingAuth, isAuthenticating, segments, router]);
 
-    const inAuthGroup = segments[0] === 'login';
-    if (!isAuthenticated && !inAuthGroup) {
-      router.replace('/login');
-    } else if (isAuthenticated && inAuthGroup) {
-      router.replace('/(tabs)');
-    }
-  }, [isAuthenticated, isLoading, segments, router]);
-
-  if (isLoading) {
+  if (isResolvingAuth || isAuthenticating) {
     return <Loader />;
   }
   return children;
@@ -110,6 +121,18 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    // Web only: closes the auth popup once it navigates back with the OAuth
+    // callback. Must run on the page that opened it (same origin), and
+    // `maybeCompleteAuthSession` is unavailable on native, hence the guard.
+    if (Platform.OS !== 'web') return;
+    try {
+      WebBrowser.maybeCompleteAuthSession();
+    } catch (err) {
+      console.error('[RootLayout] maybeCompleteAuthSession failed:', err);
+    }
+  }, []);
+
   return (
     <Providers>
       <RootLayoutNav />

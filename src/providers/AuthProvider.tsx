@@ -1,11 +1,30 @@
 import React, { createContext, useContext, useEffect, useState, PropsWithChildren } from 'react';
 import { supabase, setupSupabaseAutoRefresh } from '@/services/supabase/client';
-import type { Session } from '@supabase/supabase-js';
+import {
+  IDLE_AUTH_FLOW_STATE,
+  consumePendingOAuthCallback,
+  resetAuthFlow,
+  signInWithGoogle as startGoogleSignIn,
+  subscribeAuthFlow,
+} from '@/services/auth';
+import type { AuthFlowState } from '@/services/auth';
+import type { Session, Subscription } from '@supabase/supabase-js';
 
 interface AuthContextType {
   session: Session | null;
-  isLoading: boolean;
+  /**
+   * True until the stored session has been read AND any launch deep link has
+   * been consumed. The router guard must not redirect while this is true: on
+   * the first frames there is no session yet, and a cold-started OAuth
+   * callback still has a code to exchange.
+   */
+  isResolvingAuth: boolean;
   isAuthenticated: boolean;
+  /** True while a Google sign-in is in flight (browser open / code exchange). */
+  isAuthenticating: boolean;
+  /** User-facing message from the last failed sign-in, or `null`. */
+  authError: string | null;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -62,22 +81,44 @@ async function syncProfile(user: Session['user']): Promise<void> {
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isSessionRestored, setIsSessionRestored] = useState(false);
+  const [isLaunchDeepLinkChecked, setIsLaunchDeepLinkChecked] = useState(false);
+  const [authFlow, setAuthFlow] = useState<AuthFlowState>(IDLE_AUTH_FLOW_STATE);
 
   useEffect(() => {
-    const cleanup = setupSupabaseAutoRefresh();
+    const cleanupAutoRefresh = setupSupabaseAutoRefresh();
+    const unsubscribeAuthFlow = subscribeAuthFlow(setAuthFlow);
 
-    supabase.auth.getSession()
-      .then((res) => {
-        setSession((res as any).data?.session ?? null);
-        setIsLoading(false);
+    // A cold start from `munsi://?code=…` has no JS flow behind it any more
+    // (the browser was launched by a process that is gone), so the pending code
+    // is consumed here — before auth reports itself resolved, so the guard
+    // waits instead of redirecting to /login.
+    //
+    // `finally` (not `then`) so a failure can never wedge the guard on the
+    // loader, and an explicit `catch` so a rejection is never unhandled.
+    void consumePendingOAuthCallback()
+      .catch((err: unknown) => {
+        console.error('[AuthProvider] Launch OAuth callback failed:', err);
+      })
+      .finally(() => {
+        setIsLaunchDeepLinkChecked(true);
+      });
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        setSession(data.session ?? null);
       })
       .catch((err: unknown) => {
         console.error('[AuthProvider] getSession error', err);
-        setIsLoading(false);
+      })
+      .finally(() => {
+        setIsSessionRestored(true);
       });
 
-    const { data } = supabase.auth.onAuthStateChange(async (event, newSession) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event, newSession) => {
       setSession(newSession ?? null);
       if (event === 'SIGNED_IN' && newSession?.user) {
         await syncProfile(newSession.user);
@@ -85,23 +126,60 @@ export function AuthProvider({ children }: PropsWithChildren) {
     });
 
     return () => {
-      try { (data?.subscription as any)?.unsubscribe?.(); } catch (_) { /* ignore */ }
-      try { cleanup?.(); } catch (_) { /* ignore */ }
+      try {
+        (subscription as Subscription | undefined)?.unsubscribe?.();
+      } catch (_) {
+        /* ignore */
+      }
+      try {
+        unsubscribeAuthFlow();
+      } catch (_) {
+        /* ignore */
+      }
+      try {
+        cleanupAutoRefresh?.();
+      } catch (_) {
+        /* ignore */
+      }
     };
+  }, []);
+
+  const signInWithGoogle = React.useCallback(async () => {
+    try {
+      await startGoogleSignIn();
+    } catch {
+      // The flow already logged the cause and published the message through
+      // `authError`; swallow so the Pressable handler never sees a rejection.
+    }
   }, []);
 
   const signOut = React.useCallback(async () => {
     try {
       await supabase.auth.signOut();
     } finally {
+      // Clear any in-flight OAuth state too: a sign-out must not leave the
+      // sign-in button stuck disabled if a flow happened to be in progress.
+      resetAuthFlow();
       setSession(null);
     }
   }, []);
 
+  const isResolvingAuth = !(isSessionRestored && isLaunchDeepLinkChecked);
+
+  // Derived from the subscribed state (not the module singleton) so the guard
+  // always re-renders on a transition.
+  const isAuthenticating =
+    authFlow.status === 'opening-browser' ||
+    authFlow.status === 'awaiting-callback' ||
+    authFlow.status === 'exchanging';
+
   const value: AuthContextType = {
     session,
-    isLoading,
+    isResolvingAuth,
     isAuthenticated: !!session,
+    isAuthenticating,
+    authError: authFlow.status === 'error' ? authFlow.error : null,
+    signInWithGoogle,
     signOut,
   };
 

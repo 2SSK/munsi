@@ -1,74 +1,26 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
-import * as WebBrowser from "expo-web-browser";
-import { makeRedirectUri } from "expo-auth-session";
-import { supabase } from "@/services/supabase/client";
-
-WebBrowser.maybeCompleteAuthSession();
+import { useAuth } from "@/providers/AuthProvider";
 
 /**
- * Extract the `code` query param from the OAuth callback URL.
- * Handles both `?code=` (query) forms the redirect may take.
+ * Sign-in screen.
+ *
+ * Presentation plus one handler. The flow itself lives in `@/services/auth` (a
+ * module-level singleton) so the deep-link listener and the PKCE code exchange
+ * survive this screen being unmounted by the router guard, and so the redirect
+ * target stays the bare `munsi://` scheme rather than a path owned by a screen.
+ *
+ * Note there are deliberately no hooks here beyond `useCallback`: the flow
+ * registers its `Linking` listener from module scope, before the browser is
+ * opened, which is what makes a warm OAuth return impossible to miss.
  */
-function extractOAuthCode(url: string): string | null {
-  try {
-    const { searchParams } = new URL(url);
-    return searchParams.get("code");
-  } catch {
-    // Some RN runtimes lack a full URL implementation; fall back to regex.
-    const match = url.match(/[?&]code=([^&]+)/);
-    return match ? decodeURIComponent(match[1]) : null;
-  }
-}
-
 export default function LoginScreen() {
-  const [isSigningIn, setIsSigningIn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { signInWithGoogle, isAuthenticating, authError } = useAuth();
 
-  const handleGoogleLogin = useCallback(async () => {
-    try {
-      setError(null);
-      setIsSigningIn(true);
-
-      const redirectTo = makeRedirectUri();
-      const { data, error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo, skipBrowserRedirect: true },
-      });
-
-      if (oauthError) throw oauthError;
-      if (!data?.url) throw new Error("No OAuth URL returned");
-
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-
-      if (result.type !== "success" || !result.url) {
-        setError("Sign-in was cancelled.");
-        return;
-      }
-
-      // PKCE flow: swap the auth code from the callback URL for a session.
-      // The URL looks like: <redirectTo>?code=<auth_code>
-      // exchangeCodeForSession persists the session in AsyncStorage and
-      // fires SIGNED_IN, which AuthProvider uses to sync the profile and the
-      // route guard in _layout.tsx to redirect to the tabs.
-      const code = extractOAuthCode(result.url);
-      if (!code) {
-        setError("Sign-in failed: no auth code in the callback URL.");
-        return;
-      }
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-      if (exchangeError) throw exchangeError;
-    } catch (err) {
-      console.error("[Login] Google sign-in failed:", err);
-      setError(
-        err instanceof Error ? err.message : "Something went wrong. Try again."
-      );
-    } finally {
-      setIsSigningIn(false);
-    }
-  }, []);
-
-  const busy = isSigningIn;
+  const handleGoogleLogin = useCallback(() => {
+    // The flow reports failures through `authError`; it never rejects here.
+    void signInWithGoogle();
+  }, [signInWithGoogle]);
 
   return (
     <View className="flex-1 bg-background items-center justify-center px-8">
@@ -88,10 +40,12 @@ export default function LoginScreen() {
       {/* Google sign-in */}
       <Pressable
         onPress={handleGoogleLogin}
-        disabled={busy}
+        disabled={isAuthenticating}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: isAuthenticating, busy: isAuthenticating }}
         className="flex-row items-center justify-center gap-3 w-full h-12 rounded-xl border border-border bg-card active:bg-accent disabled:opacity-50"
       >
-        {busy ? (
+        {isAuthenticating ? (
           <ActivityIndicator size="small" color="#4285F4" />
         ) : (
           <Text className="text-lg font-medium text-foreground">
@@ -103,13 +57,13 @@ export default function LoginScreen() {
           </Text>
         )}
         <Text className="text-sm font-medium text-foreground">
-          {busy ? "Signing in…" : "Continue with Google"}
+          {isAuthenticating ? "Signing in…" : "Continue with Google"}
         </Text>
       </Pressable>
 
-      {error ? (
+      {authError ? (
         <Text className="text-sm text-destructive mt-4 text-center">
-          {error}
+          {authError}
         </Text>
       ) : null}
 
