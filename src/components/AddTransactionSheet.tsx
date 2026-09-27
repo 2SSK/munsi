@@ -3,6 +3,7 @@ import { View, Text, Modal, Pressable, Platform, KeyboardAvoidingView } from 're
 import { BlurView } from 'expo-blur';
 import { X } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
+import { contentColumnStyle } from '@/components/layout/ContentColumn';
 
 interface AddTransactionSheetProps {
   isOpen: boolean;
@@ -25,7 +26,10 @@ export function AddTransactionSheet({ isOpen, onClose, title, children }: AddTra
       >
         <Pressable className="absolute inset-0 bg-black/50" onPress={onClose} />
         
-        <View className="bg-background rounded-t-3xl overflow-hidden border-t border-border">
+        <View
+          className="bg-background rounded-t-3xl md:rounded-3xl overflow-hidden border-t border-border md:border"
+          style={contentColumnStyle}
+        >
             {/* Header */}
             <View className="flex-row items-center justify-between px-5 py-4 border-b border-border/50">
               <Text className="text-lg font-semibold text-foreground">{title || 'Add Transaction'}</Text>

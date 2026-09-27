@@ -5,6 +5,7 @@ import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet, Search, X
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TransactionRow } from '@/components/TransactionRow';
+import { CONTENT_COLUMN_CLASS, contentColumnStyle } from '@/components/layout/ContentColumn';
 import { Icon } from '@/components/ui/icon';
 import {
   usePersonalStore,
@@ -65,7 +66,7 @@ export default function ExpensesScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       
       {/* Header & Stats */}
-      <View className="px-5 py-4 bg-background/95 border-b border-border/50 z-10">
+      <View className={`px-5 py-4 bg-background/95 border-b border-border/50 z-10 ${CONTENT_COLUMN_CLASS}`}>
         {/* Month Navigation */}
         <View className="flex-row items-center justify-between mb-4">
           <View className="flex-row items-center gap-1">
@@ -165,6 +166,7 @@ export default function ExpensesScreen() {
         )}
         contentContainerStyle={{ paddingBottom: 100 }}
         stickySectionHeadersEnabled={false}
+        style={contentColumnStyle}
         ListEmptyComponent={
           isLoading && visibleTransactions.length === 0 ? (
             <View className="items-center justify-center py-20 px-5">

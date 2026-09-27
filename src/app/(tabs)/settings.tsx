@@ -1,4 +1,5 @@
 import { View, Text, ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import {
   Settings,
@@ -11,11 +12,18 @@ import {
   LogOut,
 } from "lucide-react-native";
 import { SettingsRow } from "@/components/settings";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 import { useMockUser, useAuth } from "@/providers";
 
 // Real-auth mode matches providers/index.tsx. In mock mode the demo user is
 // auto signed-in and there is no Supabase session to end.
 const REAL_AUTH_MODE = process.env.EXPO_PUBLIC_USE_MOCKS === "false";
+
+// The tab bar is `position: absolute` with a fixed height (see (tabs)/_layout),
+// so it floats over the scroll content instead of pushing it. Without matching
+// bottom padding the last row is unreachable — it sits underneath the bar.
+const TAB_BAR_HEIGHT = 80;
 
 // Account section shown in the Settings screen after the menu.
 // Only one auth provider is mounted per mode (matching providers/index.tsx),
@@ -115,6 +123,7 @@ const menuItems = [
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   const handleNavigate = (screen: (typeof menuItems)[number]["id"]) => {
     console.log(`Navigating to: /setting/${screen}`);
@@ -124,8 +133,13 @@ export default function SettingsScreen() {
   return (
     <View className="flex-1 bg-background">
       <ScrollView
-        className="flex-1"
+        className={cn("flex-1", CONTENT_COLUMN_CLASS)}
         contentContainerClassName="px-5 py-6 gap-6"
+        contentContainerStyle={{
+          // Keep the watermark clear of the floating tab bar so it can actually
+          // be scrolled into view.
+          paddingBottom: TAB_BAR_HEIGHT + insets.bottom,
+        }}
       >
         {/* Settings Menu */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden">

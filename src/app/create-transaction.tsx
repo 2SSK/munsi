@@ -52,18 +52,24 @@ import {
   Calendar,
   Camera,
   Check,
+  ChevronDown,
+  ChevronLeft,
   ChevronRight,
   FileText,
   Image as ImageIcon,
   RefreshCw,
   Tag,
+  X,
 } from "lucide-react-native";
 
 import { cn } from "@/shared/utils/cn";
 import { formatCurrency } from "@/shared/utils";
+import { buildCategoryTree, resolveCategorySelection } from "@/features/personal/utils";
+import type { CategoryTreeNode } from "@/features/personal/utils";
 import { SettingsHeader } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
+import { contentColumnStyle } from "@/components/layout/ContentColumn";
 import { useTheme } from "@/providers/ThemeProvider";
 import { useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
@@ -164,7 +170,7 @@ const AmountHeroSection = React.forwardRef<
     }, []);
 
     return (
-      <View className="rounded-2xl bg-card/95 dark:bg-gray-900/80 px-6 py-7 items-center">
+      <View className="rounded-2xl bg-card/95 dark:bg-gray-900/80 px-6 py-5 items-center">
         <Pressable
           onPress={handlePress}
           accessibilityRole="button"
@@ -267,22 +273,166 @@ function TypeSelector({ value, onChange }: TypeSelectorProps) {
   );
 }
 
-interface CategorySelectorProps {
+interface CategoryFieldsProps {
   categories: CategoryWithIcon[];
   recent: CategoryWithIcon[];
   value: string | null;
-  onChange: (id: string) => void;
-  type?: 'expense' | 'income';
+  onChange: (id: string | null) => void;
+  type: "expense" | "income";
   error?: string;
   showErrors: boolean;
 }
 
-interface GroupedCategory {
-  parent: CategoryWithIcon;
-  children: CategoryWithIcon[];
+type CategorySheetMode = "category" | "subcategory";
+
+/**
+ * Bottom sheet that lists a set of options.
+ *
+ * Rendered in place of the keyboard: the panel is anchored to the bottom edge
+ * and capped at roughly one keyboard's height. Tapping anywhere on the dimmed
+ * backdrop closes it.
+ */
+function PickerSheet({
+  visible,
+  title,
+  subtitle,
+  onClose,
+  onBack,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  onBack?: () => void;
+  children: React.ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <Pressable
+        style={styles.sheetBackdrop}
+        onPress={onClose}
+        accessibilityLabel="Close"
+        accessibilityRole="button"
+      >
+        {/* Swallow taps on the panel so they don't reach the backdrop. */}
+        <View
+          onStartShouldSetResponder={() => true}
+          className="bg-card"
+          style={[
+            styles.sheetPanel,
+            { paddingBottom: Math.max(insets.bottom, 12) },
+          ]}
+        >
+          <View className="flex-row items-center justify-between mb-1">
+            {onBack ? (
+              <Pressable
+                onPress={onBack}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Back to categories"
+                className="p-1 -ml-1 rounded-full"
+              >
+                <Icon as={ChevronLeft} size={20} className="text-foreground" />
+              </Pressable>
+            ) : (
+              <View className="w-6" />
+            )}
+            <Text className="text-base font-semibold text-foreground">
+              {title}
+            </Text>
+            <Pressable
+              onPress={onClose}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              className="p-1 -mr-1 rounded-full"
+            >
+              <Icon as={X} size={18} className="text-muted-foreground" />
+            </Pressable>
+          </View>
+          {subtitle ? (
+            <Text className="text-xs text-muted-foreground text-center mb-2">
+              {subtitle}
+            </Text>
+          ) : null}
+          <ScrollView
+            style={styles.sheetScroll}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
+        </View>
+      </Pressable>
+    </Modal>
+  );
 }
 
-function CategorySelector({
+function SheetOption({
+  category,
+  selected,
+  showChevron,
+  onPress,
+}: {
+  category: CategoryWithIcon;
+  selected: boolean;
+  showChevron: boolean;
+  onPress: () => void;
+}) {
+  const IconComponent = category.icon;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      className={cn(
+        "flex-row items-center gap-3 px-4 py-3 rounded-xl",
+        selected ? "bg-primary/10" : "active:bg-secondary",
+      )}
+    >
+      {IconComponent ? (
+        <Icon
+          as={IconComponent}
+          size={18}
+          className={selected ? "text-primary" : "text-muted-foreground"}
+        />
+      ) : null}
+      <Text
+        className={cn(
+          "flex-1 text-base",
+          selected
+            ? "text-primary font-semibold"
+            : "text-foreground",
+        )}
+      >
+        {category.name}
+      </Text>
+      {selected ? (
+        <Icon as={Check} size={18} className="text-primary" />
+      ) : showChevron ? (
+        <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
+      ) : null}
+    </Pressable>
+  );
+}
+
+/**
+ * Category and Subcategory fields.
+ *
+ * Both start empty and open the picker sheet when tapped. Picking a parent with
+ * children drills into them instead of closing the sheet; picking a leaf stores
+ * it and closes. The form tracks a single `categoryId`, so selecting a
+ * subcategory stores the child's id (the parent is recovered from `parentId`).
+ */
+function CategoryFields({
   categories,
   recent,
   value,
@@ -290,157 +440,257 @@ function CategorySelector({
   type,
   error,
   showErrors,
-}: CategorySelectorProps) {
-  // Filter by transaction type when provided (transfers have no categories)
-  const filteredCategories = useMemo(
-    () => (type ? categories.filter((c) => c.type === type) : categories),
+}: CategoryFieldsProps) {
+  const [sheet, setSheet] = useState<CategorySheetMode | null>(null);
+  const [drillId, setDrillId] = useState<string | null>(null);
+
+  // Reuse the shared tree builder so the picker orders options the same way as
+  // the rest of the app. Icons are resolved separately because the store keeps
+  // resolved components while the tree helper is string-typed.
+  const rootNodes = useMemo(
+    () =>
+      buildCategoryTree(
+        categories
+          .filter((c) => c.type === type)
+          .map((c) => ({
+            id: c.id,
+            name: c.name,
+            type: c.type,
+            parentId: c.parentId ?? null,
+          })),
+      ),
     [categories, type],
   );
 
-  const filteredRecent = useMemo(
-    () => (type ? recent.filter((c) => c.type === type) : recent),
-    [recent, type],
+  const nodeById = useMemo(() => {
+    const map = new Map<string, CategoryTreeNode>();
+    // Plain function, not a hook: this runs inside useMemo's factory.
+    const walk = (nodes: CategoryTreeNode[]) => {
+      nodes.forEach((node) => {
+        map.set(node.id, node);
+        walk(node.children);
+      });
+    };
+    walk(rootNodes);
+    return map;
+  }, [rootNodes]);
+
+  const categoryById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories],
   );
 
-  const idMap = useMemo(
-    () => new Map(filteredCategories.map((c) => [c.id, c])),
-    [filteredCategories],
+  const toEntity = useCallback(
+    (node: CategoryTreeNode): CategoryWithIcon | null =>
+      categoryById.get(node.id) ?? null,
+    [categoryById],
   );
 
-  // Group categories: parents with their children, plus standalone categories
-  const { grouped, standalone } = useMemo(() => {
-    const parents = filteredCategories.filter((c) => !c.parentId);
-    const childrenMap = new Map<string, CategoryWithIcon[]>();
+  // The form stores a single id, so derive what each field shows: picking a
+  // subcategory must still surface its parent in the Category field.
+  const selection = useMemo(
+    () => resolveCategorySelection(rootNodes, value),
+    [rootNodes, value],
+  );
 
-    // Group children by parent
-    filteredCategories.forEach((c) => {
-      if (c.parentId) {
-        const existing = childrenMap.get(c.parentId) || [];
-        existing.push(c);
-        childrenMap.set(c.parentId, existing);
-      }
-    });
+  const hasSubcategories = selection.hasSubcategories;
 
-    // Parents that have children become groups
-    const grouped: GroupedCategory[] = [];
-    const standalone: CategoryWithIcon[] = [];
+  const closeSheet = useCallback(() => {
+    setSheet(null);
+    setDrillId(null);
+  }, []);
 
-    parents.forEach((parent) => {
-      const children = childrenMap.get(parent.id) || [];
-      if (children.length > 0) {
-        grouped.push({ parent, children });
-      } else {
-        standalone.push(parent);
-      }
-    });
+  const openSheet = useCallback((mode: CategorySheetMode) => {
+    setDrillId(null);
+    setSheet(mode);
+  }, []);
 
-    return { grouped, standalone };
-  }, [filteredCategories]);
-
-  const handleSelect = useCallback(
-    (id: string) => {
+  const handlePick = useCallback(
+    (node: CategoryTreeNode) => {
+      const entity = toEntity(node);
+      if (!entity) return;
       Haptics.selectionAsync().catch(() => undefined);
-      onChange(id);
+
+      if (node.children.length > 0) {
+        setDrillId(node.id);
+        return;
+      }
+      onChange(node.id);
+      closeSheet();
     },
-    [onChange],
+    [closeSheet, onChange, toEntity],
   );
 
-  const renderChip = useCallback((category: CategoryWithIcon, showParent = false) => {
-    const IconComponent = category.icon;
-    const selected = category.id === value;
-    const parentName = category.parentId ? idMap.get(category.parentId as string)?.name : null;
-    const label = showParent && parentName ? `${parentName}: ${category.name}` : category.name;
-    return (
-      <Pressable
-        key={category.id}
-        onPress={() => handleSelect(category.id)}
-        className={cn(
-          "px-4 py-2 mr-3 rounded-2xl flex-row items-center gap-2",
-          selected ? "bg-primary" : "bg-secondary",
-        )}
-      >
-        {IconComponent ? (
-          <Icon
-            as={IconComponent}
-            size={18}
-            className={
-              selected ? "text-primary-foreground" : "text-muted-foreground"
-            }
-          />
-        ) : null}
-        <Text
-          className={
-            selected
-              ? "text-primary-foreground font-semibold"
-              : "text-foreground"
-          }
-        >
-          {label}
-        </Text>
-      </Pressable>
-    );
-  }, [value, idMap, handleSelect]);
+  const clearSubcategory = useCallback(() => {
+    if (!selection.parentId) return;
+    Haptics.selectionAsync().catch(() => undefined);
+    onChange(selection.parentId);
+    closeSheet();
+  }, [closeSheet, onChange, selection.parentId]);
+
+  // Which list the sheet is currently showing.
+  const options = useMemo<CategoryWithIcon[]>(() => {
+    if (sheet === "subcategory") {
+      return (nodeById.get(selection.parentId ?? "")?.children ?? [])
+        .map(toEntity)
+        .filter((c): c is CategoryWithIcon => c !== null);
+    }
+    if (drillId) {
+      return (nodeById.get(drillId)?.children ?? [])
+        .map(toEntity)
+        .filter((c): c is CategoryWithIcon => c !== null);
+    }
+    return rootNodes.map(toEntity).filter((c): c is CategoryWithIcon => c !== null);
+  }, [drillId, nodeById, rootNodes, selection.parentId, sheet, toEntity]);
+
+  const drilledParent = drillId ? categoryById.get(drillId) : undefined;
+  const showRecents = sheet === "category" && !drillId && recent.length > 0;
 
   return (
     <View>
-      {/* Recent categories */}
-      <View className="mb-3">
-        <Text className="text-sm text-muted-foreground mb-2">Recent</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalGap}
+      <View className="mb-2">
+        <Text className="text-sm text-muted-foreground mb-2">Category</Text>
+        <Pressable
+          onPress={() => openSheet("category")}
+          accessibilityRole="button"
+          accessibilityLabel="Select category"
+          className="flex-row items-center gap-3 rounded-2xl bg-card/95 px-4 py-3"
         >
-          {filteredRecent.length === 0 ? (
-            <Text className="text-muted-foreground text-xs">
-              No recent categories yet
-            </Text>
-          ) : (
-            filteredRecent.map((c) => renderChip(c, true))
-          )}
-        </ScrollView>
+          <Icon
+            as={
+              (selection.parentId
+                ? categoryById.get(selection.parentId)?.icon
+                : undefined) ?? Tag
+            }
+            size={18}
+            className="text-muted-foreground"
+          />
+          <Text
+            className={cn(
+              "flex-1 text-base",
+              selection.parentName
+                ? "text-foreground font-semibold"
+                : "text-muted-foreground",
+            )}
+          >
+            {selection.parentName ?? "Select category"}
+          </Text>
+          <Icon as={ChevronDown} size={18} className="text-muted-foreground" />
+        </Pressable>
       </View>
 
-      {/* Grouped categories (parent + children) */}
-      {grouped.map(({ parent, children }) => (
-        <View key={parent.id} className="mb-3">
-          <Text className="text-sm text-muted-foreground mb-2">{parent.name}</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalGap}
+      {hasSubcategories ? (
+        <View className="mt-4">
+          <Text className="text-sm text-muted-foreground mb-2">Subcategory</Text>
+          <Pressable
+            onPress={() => openSheet("subcategory")}
+            accessibilityRole="button"
+            accessibilityLabel="Select subcategory"
+            className="flex-row items-center gap-3 rounded-2xl bg-card/95 px-4 py-3"
           >
-            {children.map((c) => renderChip(c, false))}
-          </ScrollView>
+            <Icon
+              as={
+                (selection.childId
+                  ? categoryById.get(selection.childId)?.icon
+                  : undefined) ?? Tag
+              }
+              size={18}
+              className="text-muted-foreground"
+            />
+            <Text
+              className={cn(
+                "flex-1 text-base",
+                selection.childName
+                  ? "text-foreground font-semibold"
+                  : "text-muted-foreground",
+              )}
+            >
+              {selection.childName ?? "Select subcategory"}
+            </Text>
+            <Icon as={ChevronDown} size={18} className="text-muted-foreground" />
+          </Pressable>
         </View>
-      ))}
-
-      {/* Standalone categories (no children) */}
-      {standalone.length > 0 && (
-        <View>
-          <Text className="text-sm text-muted-foreground mb-2">
-            {grouped.length > 0 ? 'Other' : 'All Categories'}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalGap}
-          >
-            {standalone.map((c) => renderChip(c, false))}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* Empty state */}
-      {filteredCategories.length === 0 && (
-        <Text className="text-muted-foreground text-xs">
-          No categories yet. Tap "Manage" to add some.
-        </Text>
-      )}
+      ) : null}
 
       {showErrors && error ? (
         <Text className="text-destructive text-xs mt-2">{error}</Text>
       ) : null}
+
+      <PickerSheet
+        visible={sheet !== null}
+        title={
+          drilledParent?.name ??
+          (sheet === "subcategory" ? "Select subcategory" : "Select category")
+        }
+        subtitle={
+          sheet === "subcategory" && selection.parentName
+            ? `Within ${selection.parentName}`
+            : undefined
+        }
+        onClose={closeSheet}
+        onBack={
+          drillId
+            ? () => setDrillId(null)
+            : sheet === "subcategory" && selection.parentId
+              ? () => setSheet("category")
+              : undefined
+        }
+      >
+        {showRecents ? (
+          <View className="mb-2">
+            <Text className="text-xs text-muted-foreground px-4 pb-1">
+              Recent
+            </Text>
+            {recent
+              .filter((c) => c.type === type)
+              .map((c) => (
+                <SheetOption
+                  key={`recent-${c.id}`}
+                  category={c}
+                  selected={c.id === value}
+                  showChevron={false}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => undefined);
+                    onChange(c.id);
+                    closeSheet();
+                  }}
+                />
+              ))}
+          </View>
+        ) : null}
+
+        {options.length === 0 ? (
+          <Text className="text-muted-foreground text-sm px-4 py-6 text-center">
+            {sheet === "subcategory"
+              ? "No subcategories here."
+              : "No categories yet. Add some from Settings."}
+          </Text>
+        ) : (
+          options.map((c) => (
+            <SheetOption
+              key={c.id}
+              category={c}
+              selected={c.id === value}
+              showChevron={(nodeById.get(c.id)?.children.length ?? 0) > 0}
+              onPress={() => {
+                const node = nodeById.get(c.id);
+                if (node) handlePick(node);
+              }}
+            />
+          ))
+        )}
+
+        {sheet === "subcategory" && selection.childId ? (
+          <Pressable
+            onPress={clearSubcategory}
+            accessibilityRole="button"
+            className="flex-row items-center gap-3 px-4 py-3 mt-1"
+          >
+            <Icon as={X} size={18} className="text-muted-foreground" />
+            <Text className="text-base text-muted-foreground">Clear</Text>
+          </Pressable>
+        ) : null}
+      </PickerSheet>
     </View>
   );
 }
@@ -571,84 +821,77 @@ function TransferAccountSelectors({
   );
 }
 
-interface DateRowProps {
+interface DateTimeRowProps {
   date: Date;
   time: Date;
   onDateChange: (date: Date) => void;
   onTimeChange: (time: Date) => void;
 }
 
-function DateRow({ date, time, onDateChange, onTimeChange }: DateRowProps) {
+/**
+ * Date and time as two separate fields.
+ *
+ * The form stores them independently (date = Y/M/D, time = H/M, combined on
+ * submit), so each half can be picked on its own. Tapping outside the native
+ * picker dismisses it: the iOS modal wires its backdrop to `onCancel` and the
+ * Android dialog reports a `dismissed` event.
+ */
+function DateTimeRow({ date, time, onDateChange, onTimeChange }: DateTimeRowProps) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
 
   const dateLabel = useMemo(() => {
-    const combined = new Date(date);
-    combined.setHours(time.getHours());
-    combined.setMinutes(time.getMinutes());
-    const timePart = format(combined, "hh:mm a");
-    if (isToday(combined)) return `Today, ${timePart}`;
-    if (isYesterday(combined)) return `Yesterday, ${timePart}`;
-    return `${format(combined, "MMM d")}, ${timePart}`;
+    if (isToday(date)) return "Today";
+    if (isYesterday(date)) return "Yesterday";
+    return format(date, "MMM d, yyyy");
+  }, [date]);
+
+  const timeLabel = useMemo(() => format(time, "hh:mm a"), [time]);
+
+  // Keep the picker's initial value on the same day as the stored date so the
+  // spinner opens on the day the user already picked.
+  const datePickerValue = useMemo(() => {
+    const withTime = new Date(date);
+    withTime.setHours(time.getHours(), time.getMinutes(), 0, 0);
+    return withTime;
   }, [date, time]);
 
-  const openSheet = useCallback(() => {
-    const handleSelection = (index: number) => {
-      switch (index) {
-        case 1:
-          setShowDatePicker(true);
-          break;
-        case 2:
-          setShowTimePicker(true);
-          break;
-        case 3: {
-          const yesterday = new Date();
-          yesterday.setDate(yesterday.getDate() - 1);
-          yesterday.setHours(time.getHours());
-          yesterday.setMinutes(time.getMinutes());
-          onDateChange(yesterday);
-          break;
-        }
-        default:
-          break;
-      }
-    };
-
-    if (Platform.OS === "ios") {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: ["Cancel", "Pick Date", "Pick Time", "Yesterday"],
-          cancelButtonIndex: 0,
-        },
-        handleSelection,
-      );
-    } else {
-      Alert.alert("Change date/time", undefined, [
-        { text: "Pick Date", onPress: () => setShowDatePicker(true) },
-        { text: "Pick Time", onPress: () => setShowTimePicker(true) },
-        { text: "Yesterday", onPress: () => handleSelection(3) },
-        { text: "Cancel", style: "cancel" },
-      ]);
-    }
-  }, [onDateChange, time]);
+  const fieldClass = "flex-1 flex-row items-center justify-between";
 
   return (
     <>
-      <Pressable
-        onPress={openSheet}
-        onLongPress={openSheet}
-        className="flex-row items-center justify-between rounded-2xl bg-card/95 px-4 py-3"
-      >
-        <View className="flex-row items-center gap-3">
-          <Icon as={Calendar} size={18} className="text-muted-foreground" />
-          <Text className="text-foreground font-semibold">{dateLabel}</Text>
-        </View>
-        <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
-      </Pressable>
+      <View className="flex-row items-center rounded-2xl bg-card/95 px-4 py-3 gap-3">
+        <Icon as={Calendar} size={18} className="text-muted-foreground" />
+        <Pressable
+          onPress={() => setShowDatePicker(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Date, ${dateLabel}`}
+          className={fieldClass}
+        >
+          <Text className="text-foreground font-semibold text-base">
+            {dateLabel}
+          </Text>
+          <Icon as={ChevronDown} size={16} className="text-muted-foreground" />
+        </Pressable>
+        <View className="w-px h-6 bg-muted-foreground/20" />
+        <Pressable
+          onPress={() => setShowTimePicker(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Time, ${timeLabel}`}
+          className={fieldClass}
+        >
+          <Text className="text-foreground font-semibold text-base">
+            {timeLabel}
+          </Text>
+          <Icon as={ChevronDown} size={16} className="text-muted-foreground" />
+        </Pressable>
+      </View>
+
       <DateTimePickerModal
         isVisible={showDatePicker}
         mode="date"
-        date={date}
+        date={datePickerValue}
+        display={Platform.OS === "ios" ? "inline" : "default"}
         onConfirm={(selected) => {
           setShowDatePicker(false);
           onDateChange(selected);
@@ -659,6 +902,8 @@ function DateRow({ date, time, onDateChange, onTimeChange }: DateRowProps) {
         isVisible={showTimePicker}
         mode="time"
         date={time}
+        is24Hour={false}
+        display={Platform.OS === "ios" ? "spinner" : "default"}
         onConfirm={(selected) => {
           setShowTimePicker(false);
           onTimeChange(selected);
@@ -1190,6 +1435,7 @@ export default function CreateTransactionScreen() {
           className="flex-1"
         >
           <ScrollView
+            style={contentColumnStyle}
             contentContainerStyle={{
               paddingTop: insets.top - 30,
               paddingHorizontal: 24,
@@ -1236,15 +1482,21 @@ export default function CreateTransactionScreen() {
               error={amountErrorVisible ? errors.amount : undefined}
               currencyFormatter={currencyFormatter}
             />
+            <DateTimeRow
+              date={formState.date}
+              time={formState.time}
+              onDateChange={setDate}
+              onTimeChange={setTime}
+            />
             {formState.type !== "transfer" && (
               <View>
                 <View className="flex-row justify-between items-center mb-2">
                   <Text className="text-sm text-muted-foreground">Category</Text>
-                  <Pressable onPress={() => router.push('/setting/categories')}>
+                  <Pressable onPress={() => router.push("/setting/categories")}>
                     <Text className="text-xs text-primary">Manage</Text>
                   </Pressable>
                 </View>
-                <CategorySelector
+                <CategoryFields
                   categories={categories}
                   recent={recentCategories}
                   value={formState.categoryId}
@@ -1255,6 +1507,15 @@ export default function CreateTransactionScreen() {
                 />
               </View>
             )}
+            <DescriptionRow
+              value={formState.description}
+              onChange={setDescription}
+              inputRef={descriptionInputRef}
+              suggestedCategory={suggestedCategory}
+              onAcceptSuggestion={() => {
+                if (suggestedCategory) setCategory(suggestedCategory.id);
+              }}
+            />
             {formState.type === "transfer" ? (
               <TransferAccountSelectors
                 accounts={accounts}
@@ -1289,21 +1550,6 @@ export default function CreateTransactionScreen() {
                 ) : null}
               </View>
             )}
-            <DateRow
-              date={formState.date}
-              time={formState.time}
-              onDateChange={setDate}
-              onTimeChange={setTime}
-            />
-            <DescriptionRow
-              value={formState.description}
-              onChange={setDescription}
-              inputRef={descriptionInputRef}
-              suggestedCategory={suggestedCategory}
-              onAcceptSuggestion={() => {
-                if (suggestedCategory) setCategory(suggestedCategory.id);
-              }}
-            />
             <AttachmentsSection
               attachments={formState.attachments}
               onPickImage={pickImage}
@@ -1421,8 +1667,27 @@ const styles = StyleSheet.create({
     opacity: 0,
     position: "absolute",
   },
+  sheetBackdrop: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  sheetPanel: {
+    // Sits in the keyboard's place: anchored to the bottom, capped to roughly
+    // one keyboard's height, and scrollable when the list is longer.
+    // Background comes from the `bg-card` NativeWind token so it follows the
+    // active theme.
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingTop: 12,
+    paddingHorizontal: 12,
+    maxHeight: 340,
+  },
+  sheetScroll: {
+    flexGrow: 0,
+  },
   amountText: {
-    fontSize: 54,
+    fontSize: 34,
     fontWeight: "700",
     fontVariant: ["tabular-nums"],
   },

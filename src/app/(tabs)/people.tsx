@@ -12,6 +12,7 @@ import { useRouter } from "expo-router";
 import { Plus, ChevronRight, User, Search } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { useCurrency } from "@/features/settings";
@@ -88,7 +89,12 @@ export default function PeopleScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
       {/* Header with Search */}
-      <View className="px-5 py-4 bg-background border-b border-border/50 sticky top-0 z-10">
+      <View
+        className={cn(
+          "px-5 py-4 bg-background border-b border-border/50 sticky top-0 z-10",
+          CONTENT_COLUMN_CLASS
+        )}
+      >
         <View className="relative">
           <View className="absolute left-3 top-3 z-10">
             <Icon as={Search} size={18} className="text-muted-foreground" />
@@ -104,7 +110,7 @@ export default function PeopleScreen() {
       </View>
 
       <ScrollView
-        className="flex-1 px-5"
+        className={cn("flex-1 px-5", CONTENT_COLUMN_CLASS)}
         contentContainerClassName="py-4 pb-24"
       >
         {isLoadingPeople && filteredPeople.length === 0 ? (

@@ -1,6 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { Delete } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
+import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
 
 interface NumericKeypadProps {
   value: string;
@@ -27,16 +28,16 @@ export function NumericKeypad({ value, onChange, onSubmit }: NumericKeypadProps)
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'delete'];
 
   return (
-    <View className="flex-row flex-wrap gap-2 p-4">
+    <View className={`flex-row flex-wrap gap-2 p-4 ${CONTENT_COLUMN_CLASS}`}>
       {keys.map((key) => (
         <Pressable
           key={key}
           onPress={() => handlePress(key)}
           className={`
-            w-[30%] h-14 rounded-xl items-center justify-center flex-grow
+            w-[30%] h-14 md:h-20 rounded-xl items-center justify-center flex-grow
             active:opacity-80
-            ${key === 'delete' 
-              ? 'bg-muted' 
+            ${key === 'delete'
+              ? 'bg-muted'
               : 'bg-secondary'
             }
           `}
@@ -44,7 +45,7 @@ export function NumericKeypad({ value, onChange, onSubmit }: NumericKeypadProps)
           {key === 'delete' ? (
             <Icon as={Delete} size={22} className="text-muted-foreground" />
           ) : (
-            <Text className="font-semibold text-xl text-foreground">{key}</Text>
+            <Text className="font-semibold text-xl md:text-2xl text-foreground">{key}</Text>
           )}
         </Pressable>
       ))}

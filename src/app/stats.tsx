@@ -16,6 +16,7 @@ import {
   Users,
 } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import {
   usePersonalStore,
   useMonthlyStats,
@@ -220,7 +221,9 @@ export default function StatsScreen() {
 
       <View className="flex-1 bg-background">
         {/* Header */}
-        <View className="px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card">
+        <View
+          className={`px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card ${CONTENT_COLUMN_CLASS}`}
+        >
           <Pressable
             onPress={() => router.back()}
             className="p-2 -ml-2 rounded-full active:bg-muted"
@@ -232,7 +235,7 @@ export default function StatsScreen() {
         </View>
 
         <ScrollView
-          className="flex-1"
+          className={`flex-1 ${CONTENT_COLUMN_CLASS}`}
           contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 40 }}
         >
           {/* ── Net Worth ── */}

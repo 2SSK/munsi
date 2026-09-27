@@ -11,6 +11,7 @@ import { useRouter } from "expo-router";
 import { Plus, ChevronRight, Briefcase, TrendingUp } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import {
@@ -66,7 +67,7 @@ export default function BusinessScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
       <ScrollView
-        className="flex-1"
+        className={cn("flex-1", CONTENT_COLUMN_CLASS)}
         contentContainerClassName="pb-24"
         contentInsetAdjustmentBehavior="never"
       >

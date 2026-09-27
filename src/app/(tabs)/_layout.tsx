@@ -3,6 +3,7 @@ import { useTheme } from "@/providers";
 import { colors as themeColors } from "@/shared/theme";
 import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
 import { View, Text } from "react-native";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
@@ -64,7 +65,7 @@ export default function TabsLayout() {
         options={{
           title: "Business",
           headerTitle: () => (
-            <View style={{ marginTop: -4 }}>
+            <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
               <Text className="text-2xl font-bold text-foreground">
                 Business
               </Text>
@@ -84,7 +85,7 @@ export default function TabsLayout() {
         options={{
           title: "Settings",
           headerTitle: () => (
-            <View style={{ marginTop: -4 }}>
+            <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
               <Text className="text-2xl font-bold text-foreground">
                 Settings
               </Text>
