@@ -24,7 +24,8 @@ git commit           # small, focused commits per task
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
 | 2 — Auth (Google OAuth) | 🔄 E2E pending (device) |
-| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.4 open |
+| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.5 open; 3.4 blocked on 3.5 |
+| 3.5 — Deferred Phase 1 gaps | 🔄 in progress |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
 
@@ -331,6 +332,11 @@ readable by anonymous clients by design (`categories_owner_or_system_read` is
 
 ### 3.4 — Cutover & cleanup (only after all features verified)
 
+⛔ **Blocked on 3.5a.** With categories still bypassing the seam, deleting the
+mocks leaves `useCategories` as the only feature talking to the real DB, and
+`EXPO_PUBLIC_USE_API=false` would silently stop meaning "no network". Cut over
+before 3.5a lands and category management breaks in mock mode.
+
 - [ ] Flip `EXPO_PUBLIC_USE_API=true`; run the full manual pass of every screen.
 - [ ] Delete mock services + mock-mode code paths + the flag (AGENTS.md: no compatibility layers). `src/services/mock/*`, mock branches in feature apis, `mock-api/` json-server file if unused.
   - Also delete `src/services/api/client.ts` (dead — zero consumers, only re-exported by the barrels at `src/services/api/index.ts:37` and `src/services/index.ts:149`) and the now-unused `mock-api` npm script in `package.json`.
@@ -346,6 +352,83 @@ readable by anonymous clients by design (`categories_owner_or_system_read` is
 - [ ] `npm run validate` green. → **42 suites / 571 tests passing, type-check clean.**
 
 ---
+
+## Phase 3.5 — Deferred Phase 1 gaps (must land before 3.4)
+
+**Why this phase exists.** Phase 1 built the full frontend against mock data. Four
+items were explicitly deferred to "the Supabase phase" and were never picked up.
+They are now the reason 3.4 (cutover) cannot happen: flipping
+`EXPO_PUBLIC_USE_API=true` with any of these open means the real services are
+missing columns, types, or an entire code path the mock path used to serve.
+
+Split out of Phase 3 rather than folded into it, because each item is
+independently shippable and 3.5a is a hard blocker while 3.5b–d are not.
+
+### 3.5a — Categories seam closure ⛔ BLOCKER for 3.4
+
+**Scope grew on inspection — this is two parallel category paths, not one
+stray file.** The audit found:
+
+- `ICategoryService` exists (`src/services/types.ts:375`) and `ApiCategoryService`
+  is implemented (`src/services/api/categoryService.ts`). The **real** service is
+  already used by `personalApi.ts` (lines 493–610) for transaction category
+  lookups.
+- But `useCategories` — the path behind `ManageCategoriesScreen` and
+  `CategoryEditorModal` — imports a **local** `src/features/categories/services/categoryService.ts`
+  that talks to Supabase directly, is typed `any`, and reads `useApi` **zero**
+  times. So category management hits the real DB even with
+  `EXPO_PUBLIC_USE_API=false`.
+- That local service exposes `reorder()`, which **is not a member of
+  `ICategoryService`** — so it cannot simply be swapped for the interface.
+- **No mock `ICategoryService` exists.** `src/services/mock/services/` has
+  account, transaction, userService and index only. `types.ts` documents this.
+- **Duplicate types:** `CategoryRecord` (`src/features/categories/types.ts:25`)
+  and `CategoryEntity` (`src/services/types.ts:334`) model the same row.
+
+- [ ] Add `reorder` to `ICategoryService`. Contract: `reorder(updates: Array<{ id: string; position: number }>): Promise<void>`.
+- [ ] Implement the mock `ICategoryService` in `src/services/mock/services/categoryService.ts`, backed by the same in-memory dataset the other mocks use, honouring `USE_MOCK_MODE`.
+- [ ] Delete `src/features/categories/services/categoryService.ts` (the `any`-typed bypass and its dead `try/require` fallback, whose `catch` can never fire).
+- [ ] Rewire `useCategories` through the seam, preserving its existing optimistic behaviour: temp-id insert + `replaceTempId` rollback on create, local-first update/remove/reorder.
+- [ ] Collapse `CategoryRecord` into `CategoryEntity` — one type, no back-compat alias.
+- [ ] Extend `seamParity.test.ts` to cover categories (4th feature).
+- [ ] Delete dead `src/services/api/client.ts` + its barrel re-exports at `src/services/api/index.ts:37` and `src/services/index.ts:149` (zero consumers; queued here rather than in 3.4 so the "no dead code" rule holds).
+
+### 3.5b — People interest columns (DB side only)
+
+**Not unimplemented — Phase 1 already built the whole interest + settle-up flow
+in the store and UI (see 1.2, all ticked).** Only the persistence is missing:
+`IPeopleService` has no interest members and the `people` table
+(`001_init_schema.sql:194`) is just `name, note, balance, transaction_count`.
+
+- [ ] Migration: `people.interest_rate` (monthly %, nullable), `people_transactions.interest`, `people_transactions.category` (`'principal'|'interest'`).
+- [ ] Extend `IPeopleService` + `ApiPeopleService` for interest/settle-up writes; map to the new columns.
+- [ ] Mock `IPeopleService` parity so the store compiles unchanged in both modes.
+- [ ] Not included: a `phone` column on `people` (UI placeholder was already removed — revisit with the business spec, not here).
+
+### 3.5c — Accounts: real columns + FK-based balance matching
+
+Deferred from 1.4. `currency` / `credit_limit` / `is_active` are **mock-only** fields.
+
+- [ ] Migration: `accounts.currency`, `accounts.credit_limit`, `accounts.is_active`.
+- [ ] Migrate balance matching from account **name** to the `account_id` FK — mock transactions still store names today, so this is a data-shape change, not just a query change.
+
+### 3.5d — Business: shared category tree + denormalized columns
+
+Deferred from 1.3. Business transactions store category **keys** today; personal
+ones store category **ids**. The two cannot share a tree until that is unified.
+
+- [ ] Route the business form/P&L to the shared categories tree.
+- [ ] `businesses.description` / `transaction_count` denormalized column sync in real API mode.
+
+### Phase 3.5 — Acceptance
+
+- [ ] `useCategories` reads zero `supabase` imports; `grep -rn "supabase" src/features/categories` → none outside the seam.
+- [ ] With `EXPO_PUBLIC_USE_API=false`, **no** screen issues a network request (verify in the network tab / airplane mode) — currently false because of categories.
+- [ ] `CategoryRecord` deleted; only `CategoryEntity` remains.
+- [ ] `npm run validate` green.
+
+---
+
 
 ## Cross-cutting — Tablet / adaptive layout
 
@@ -388,6 +471,12 @@ code, which AGENTS.md forbids.
 - [ ] Remaining 11 screens not adapted — pick the next batch by traffic.
 - [ ] Touch-target audit across all screens (the `h-9`/`h-10` heights inherited
       from shadcn's desktop-web sizing are suspects on a large screen).
+
+**Wave 2 polish (queued):**
+- [ ] Touch-target audit → every interactive element ≥44pt on tablet. Candidates: `h-9`/`h-10` from `src/shared/ui/button.tsx` and `input.tsx`, `h-8` on `select`, the `h-16` keypad (now `md:h-20`), and the `w-10` header spacer in `stats.tsx:231`.
+- [ ] Adapt the remaining screens: `setting/*` (accounts, categories, configuration, currency, backup, help, passcode, components, feedback), `login.tsx`, `business/[id].tsx` and `people/[id].tsx` edge cases.
+- [ ] `BottomSheet.tsx` is dead code (zero importers) — delete rather than adapt.
+- [ ] FAB: stays screen-anchored. Moving it to the content-column edge needs JS inset math against the measured column width; only worth it if the on-device pass says the full-bleed FAB looks detached.
 
 ---
 
