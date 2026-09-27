@@ -22,13 +22,49 @@ type ProfileRow = {
   full_name: string | null;
 };
 
-function currentUserFromProfile(row: ProfileRow | null, email?: string | null): User | null {
-  if (!row) return null;
+/**
+ * The subset of the auth user that the profile mapper reads.
+ */
+type AuthUserLike = {
+  id: string;
+  email?: string | null;
+  created_at?: string | null;
+  user_metadata?: { full_name?: string | null } | null;
+};
+
+/**
+ * Columns of `profiles` that the app writes.
+ *
+ * Declared here rather than in src/services/types.ts because IUserService is a
+ * frozen contract: the profile surface is additive and does not change the
+ * auth-only surface the rest of the app depends on.
+ */
+export interface ProfileUpdateData {
+  fullName?: string;
+  avatarPath?: string;
+  currency?: string;
+  timezone?: string;
+  locale?: string;
+}
+
+/**
+ * Map an auth user plus its `profiles` row onto the app `User` shape.
+ *
+ * Display-name precedence: the `profiles` row (the app's own source of truth,
+ * written by `updateProfile`) → OAuth `user_metadata.full_name` → the email
+ * local part. `createdAt` comes from the auth user, which is the only place
+ * sign-up time is recorded.
+ */
+export function toUser(authUser: AuthUserLike, profile: ProfileRow | null): User {
   return {
-    id: row.id,
-    email: email ?? '',
-    name: row.full_name ?? '',
-    createdAt: '',
+    id: authUser.id,
+    email: authUser.email ?? '',
+    name:
+      profile?.full_name ??
+      authUser.user_metadata?.full_name ??
+      authUser.email?.split('@')[0] ??
+      '',
+    createdAt: authUser.created_at ?? '',
   };
 }
 
@@ -36,6 +72,36 @@ function currentUserFromProfile(row: ProfileRow | null, email?: string | null): 
  * API implementation of IUserService
  */
 export class ApiUserService implements IUserService {
+  /**
+   * Read the signed-in user's own profile row. RLS (`profiles_owner`,
+   * `id = auth.uid()`) means a non-caller id returns null.
+   */
+  private async fetchProfileRow(id: string): Promise<ProfileRow | null> {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id, full_name')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error) {
+      throw toServiceError(error, 'Get profile');
+    }
+    return (data as unknown as ProfileRow | null) ?? null;
+  }
+
+  /** Resolve the current auth user or throw UNAUTHORIZED. */
+  private async requireAuthUser(): Promise<AuthUserLike> {
+    const { data, error } = await supabase.auth.getUser();
+    if (error) {
+      throw toServiceError(error, 'Get current user');
+    }
+    const authUser = data?.user;
+    if (!authUser) {
+      throw new ServiceError('Authentication required', 'UNAUTHORIZED', 401);
+    }
+    return authUser;
+  }
+
   /**
    * Sign in with email + password via Supabase Auth
    */
@@ -53,12 +119,7 @@ export class ApiUserService implements IUserService {
     }
 
     return {
-      user: {
-        id: data.user.id,
-        email: data.user.email ?? '',
-        name: (data.user.user_metadata?.full_name as string) ?? data.user.email ?? '',
-        createdAt: data.user.created_at ?? '',
-      },
+      user: toUser(data.user, null),
       token: data.session.access_token,
     };
   }
@@ -77,25 +138,10 @@ export class ApiUserService implements IUserService {
    * Get the current authenticated user (from the stored session / profiles)
    */
   async getCurrentUser(): Promise<User | null> {
-    const { data, error } = await supabase.auth.getUser();
-    if (error) {
-      throw toServiceError(error, 'Get current user');
-    }
+    const authUser = await this.requireAuthUser();
+    const profile = await this.fetchProfileRow(authUser.id);
 
-    const authUser = data?.user;
-    if (!authUser) return null;
-
-    const { data: profile, error: profileError } = await supabase
-      .from('profiles')
-      .select('id, full_name')
-      .eq('id', authUser.id)
-      .maybeSingle();
-
-    if (profileError) {
-      throw toServiceError(profileError, 'Get profile');
-    }
-
-    return currentUserFromProfile(profile as unknown as ProfileRow | null, authUser.email);
+    return toUser(authUser, profile);
   }
 
   /**
@@ -103,20 +149,54 @@ export class ApiUserService implements IUserService {
    * is reachable via RLS; other users return null).
    */
   async getById(id: string): Promise<User | null> {
-    const { data: authUser } = await supabase.auth.getUser();
-    if (authUser?.user?.id !== id) return null;
+    const { data } = await supabase.auth.getUser();
+    const authUser = data?.user;
+    if (authUser?.id !== id) return null;
 
-    const { data, error } = await supabase
+    return toUser(authUser, await this.fetchProfileRow(id));
+  }
+
+  /**
+   * Update the signed-in user's own profile row.
+   *
+   * Only the supplied fields are written. The `profiles_owner` RLS policy
+   * (FORCE'd, `id = auth.uid()`) restricts the write to the caller's own row,
+   * so no additional user_id filter is needed here.
+   *
+   * Note: ROADMAP 3.1 lists a `me()` read. `getCurrentUser()` above is that
+   * read — it is the member of the frozen IUserService contract — so a second
+   * `me()` alias was deliberately not added.
+   */
+  async updateProfile(data: ProfileUpdateData): Promise<User> {
+    const authUser = await this.requireAuthUser();
+
+    const patch: Record<string, unknown> = {};
+    if (data.fullName !== undefined) patch.full_name = data.fullName;
+    if (data.avatarPath !== undefined) patch.avatar_path = data.avatarPath;
+    if (data.currency !== undefined) patch.currency = data.currency;
+    if (data.timezone !== undefined) patch.timezone = data.timezone;
+    if (data.locale !== undefined) patch.locale = data.locale;
+
+    // Nothing to write — return current state instead of issuing a no-op update.
+    if (Object.keys(patch).length === 0) {
+      return toUser(authUser, await this.fetchProfileRow(authUser.id));
+    }
+
+    const { data: row, error } = await supabase
       .from('profiles')
+      .update(patch)
+      .eq('id', authUser.id)
       .select('id, full_name')
-      .eq('id', id)
-      .maybeSingle();
+      .single();
 
     if (error) {
-      throw toServiceError(error, 'Get user by id');
+      throw toServiceError(error, 'Update profile');
     }
-    const row = data as unknown as ProfileRow | null;
-    return currentUserFromProfile(row, authUser.user?.email);
+    if (!row) {
+      throw ServiceError.notFound('Profile', authUser.id);
+    }
+
+    return toUser(authUser, row as unknown as ProfileRow);
   }
 
   /**

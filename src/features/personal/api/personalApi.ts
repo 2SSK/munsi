@@ -124,6 +124,31 @@ const simulateDelay = (ms: number = 300) =>
   new Promise(resolve => setTimeout(resolve, ms));
 
 /**
+ * Resolve the calendar-month bounds used for server-side range queries.
+ *
+ * `occurred_at` is a `timestamptz` holding an absolute instant, and the
+ * service applies an inclusive `>= startDate` / `<= endDate` range, so the
+ * upper bound must be the final millisecond of the month.
+ *
+ * `new Date(y, m + 1, 0)` resolves to the last day *at 00:00 local*, which
+ * silently drops every transaction on the final day of the month. Deriving the
+ * bound from the first instant of the following month keeps the window
+ * month-complete and correct in any timezone.
+ *
+ * Exported for unit testing.
+ */
+export function getMonthRange(month: Date): { startDate: string; endDate: string } {
+  const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
+  const nextMonthStart = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+  const monthEnd = new Date(nextMonthStart.getTime() - 1);
+
+  return {
+    startDate: monthStart.toISOString(),
+    endDate: monthEnd.toISOString(),
+  };
+}
+
+/**
  * Transaction API endpoints
  */
 const transactionApi = {
@@ -200,13 +225,7 @@ const transactionApi = {
    * ```
    */
   async getByMonth(month: Date): Promise<Transaction[]> {
-    const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
-    const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-    
-    return this.list({
-      startDate: monthStart.toISOString(),
-      endDate: monthEnd.toISOString(),
-    });
+    return this.list(getMonthRange(month));
   },
 
   /**

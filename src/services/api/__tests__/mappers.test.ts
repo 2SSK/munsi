@@ -9,6 +9,7 @@ import { toAccount } from '../accountService';
 import { toCategory } from '../categoryService';
 import { toPerson, toPersonTransaction } from '../peopleService';
 import { toBusiness, toBusinessTransaction } from '../businessService';
+import { toUser } from '../userService';
 
 jest.mock('@/services/supabase/client', () => ({
   supabase: {},
@@ -208,5 +209,45 @@ describe('toBusinessTransaction', () => {
       created_at: '2026-01-01T00:00:00+00:00',
     });
     expect(t.type).toBe('income');
+  });
+});
+
+describe('toUser', () => {
+  const authUser = {
+    id: 'u1',
+    email: 'sk@example.com',
+    created_at: '2025-11-02T08:30:00+00:00',
+    user_metadata: { full_name: 'OAuth Name' },
+  };
+
+  it('prefers the profiles row for the display name and carries createdAt from auth', () => {
+    const user = toUser(authUser, { id: 'u1', full_name: 'Store Name' });
+    expect(user).toEqual({
+      id: 'u1',
+      email: 'sk@example.com',
+      name: 'Store Name',
+      createdAt: '2025-11-02T08:30:00+00:00',
+    });
+  });
+
+  it('falls back to OAuth metadata when profiles.full_name is null', () => {
+    expect(toUser(authUser, { id: 'u1', full_name: null }).name).toBe('OAuth Name');
+  });
+
+  it('falls back to the email local part when nothing else is available', () => {
+    expect(toUser({ id: 'u1', email: 'sk@example.com' }, null).name).toBe('sk');
+  });
+
+  it('keeps an intentionally cleared name instead of re-filling it', () => {
+    expect(toUser(authUser, { id: 'u1', full_name: '' }).name).toBe('');
+  });
+
+  it('degrades to empty strings rather than undefined', () => {
+    expect(toUser({ id: 'u1' }, null)).toEqual({
+      id: 'u1',
+      email: '',
+      name: '',
+      createdAt: '',
+    });
   });
 });

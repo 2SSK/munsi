@@ -13,7 +13,8 @@ export { ApiTransactionService, apiTransactionService, toTransaction } from './t
 export { ApiAccountService, apiAccountService, toAccount } from './accountService';
 
 // User Service
-export { ApiUserService, apiUserService } from './userService';
+export { ApiUserService, apiUserService, toUser } from './userService';
+export type { ProfileUpdateData } from './userService';
 
 // People Service
 export { ApiPeopleService, apiPeopleService, toPerson, toPersonTransaction } from './peopleService';
