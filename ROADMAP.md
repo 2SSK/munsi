@@ -24,7 +24,7 @@ git commit           # small, focused commits per task
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
 | 2 — Auth (Google OAuth) | 🔄 E2E pending (device) |
-| 3 — Supabase integration | ⬜ |
+| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.4 open |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
 
@@ -247,49 +247,147 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### 3.0 — Schema sync (before coding)
 
-- [ ] `npx supabase gen types typescript --project-id llkyvmrsadrwiawbfcyt > src/types/database.types.ts` (project id from the file header)
-- [ ] Diff local mock models vs. table columns; note discrepancies this phase fixes.
+- [x] `npx supabase gen types typescript --project-id llkyvmrsadrwiawbfcyt > src/types/database.types.ts` (project id from the file header)
+- [x] Diff local mock models vs. table columns; note discrepancies this phase fixes. → written up in `docs/phase3-schema-sync.md` (field-by-field matrix + advisor dispositions).
+
+**Security fix found here (applied to the live project).** Five trigger-only
+`SECURITY DEFINER` functions (`handle_new_user`, `handle_updated_at`,
+`log_audit_event`, `sync_person_balance`, `sync_business_stats`) were callable by
+an **unauthenticated** client through `/rest/v1/rpc/<fn>`. Fixed in
+`007`/`008`.
+
+Note for whoever re-derives this: the first attempt **reported success and did
+nothing**. Supabase applies
+`ALTER DEFAULT PRIVILEGES … GRANT ALL ON FUNCTIONS TO anon, authenticated, service_role`,
+so each function carried *explicit* per-role ACL entries that
+`REVOKE … FROM PUBLIC` cannot remove — `anon` and `authenticated` both have to be
+revoked by name. Both migrations are kept on purpose so the PUBLIC-only dead end
+is not repeated. All 20 app triggers stayed attached (trigger firing ignores
+EXECUTE); advisor `anon_security_definer_function_executable` cleared 5 → 0.
+
+Resulting EXECUTE grants — 5 trigger fns: `anon` ❌ `authenticated` ❌
+`service_role` ✅ · 5 read-model RPCs: `anon` ❌ `authenticated` ✅ `service_role` ✅
 
 ### 3.1 — Implement API services (currently `throw ServiceError.notImplemented`)
 
 Files: `src/services/api/accountService.ts`, `transactionService.ts`, `client.ts`, `index.ts`; feature stubs: `people/api/peopleApi.ts`, `business/api/businessApi.ts`, `personal/api/personalApi.ts`, `categories/*`.
 
-- [ ] `client.ts`: real HTTP layer via the existing supabase client (`src/services/supabase/client.ts`) — or if stores call services directly, implement services against supabase-js. No separate fetch wrapper needed; keep it simple.
-- [ ] `apiUserService`: `me()`, `updateProfile()` → `profiles` table.
-- [ ] `apiAccountService`: CRUD → `accounts` (RLS scopes to `user_id`).
-- [ ] `apiTransactionService`: CRUD + `getByMonth` → `transactions` (+ joins: category, account).
-- [ ] `people` + `people_transactions` services (incl. interest + settle-up writes).
-- [ ] `business` + `business_transactions` services.
-- [ ] `categories` service (tree query).
-- [ ] Every service maps DB Row ⇄ feature types; errors wrapped (existing `ServiceError` pattern).
+- [x] `client.ts`: real HTTP layer via the existing supabase client (`src/services/supabase/client.ts`) — or if stores call services directly, implement services against supabase-js. No separate fetch wrapper needed; keep it simple. → services are implemented directly against supabase-js. `src/services/api/client.ts` is **unused dead code** (only re-exported through the barrels at `src/services/api/index.ts:37` and `src/services/index.ts:149`, zero consumers) — **delete in 3.4**.
+- [x] `apiUserService`: `me()`, `updateProfile()` → `profiles` table. → `updateProfile()` added; the `me()` read is `getCurrentUser()`, the existing `IUserService` member — no second alias added, per the no-duplicates rule. `toUser()` is now a tested mapper (it previously hard-coded `createdAt: ''` and ignored OAuth metadata, so a Google user with no synced profile row got a blank name).
+- [x] `apiAccountService`: CRUD → `accounts` (RLS scopes to `user_id`).
+- [x] `apiTransactionService`: CRUD + `getByMonth` → `transactions` (+ joins: category, account). → **bug fixed**: `getByMonth` used `new Date(y, m+1, 0)` as its upper bound, which resolves to the last day at **00:00**, so every transaction later on the 28th–31st dropped out of month totals. Now derived from the next month's first instant via an exported pure `getMonthRange()` with 5 boundary tests.
+- [ ] `people` + `people_transactions` services (incl. interest + settle-up writes). → **partial**: interest is outstanding. It needs a migration *and* changes to `src/services/types.ts` (currently frozen) + the people stores, so it was flagged rather than half-implemented.
+- [x] `business` + `business_transactions` services.
+- [x] `categories` service (tree query).
+- [x] Every service maps DB Row ⇄ feature types; errors wrapped (existing `ServiceError` pattern).
+
+**`transactions.is_deleted` inconsistency — resolved to soft delete.** The column
+existed with `NOT NULL DEFAULT false`, all read paths filtered it, and four
+partial indexes were keyed on it, but `delete()` hard-deleted and never wrote it.
+Hard delete also cascaded into `attachments.transaction_id`
+(`ON DELETE CASCADE`) and discarded the row's `audit_logs` trail. `delete()` now
+issues `update({ is_deleted: true })` scoped to `(id, user_id, is_deleted=false)`;
+`trg_transactions_updated_at` bumps the timestamp. User-invisible (reads already
+excluded the row) and covered by
+`src/services/api/__tests__/transactionService.delete.test.ts`.
 
 ### 3.2 — Wire stores to API services
 
-- [ ] Feature stores accept the service via constructor/injection (they already take mocks) — pass API implementations. Use one env flag to choose:
+- [x] Feature stores accept the service via constructor/injection (they already take mocks) — pass API implementations. Use one env flag to choose:
   ```ts
   // src/config/index.ts
   export const useApi = process.env.EXPO_PUBLIC_USE_API === 'true'
   ```
-- [ ] Keep the flag default OFF until 3.4 lands. Staged per-feature rollout = temporarily hardcode the api layer's `USE_MOCK_MODE` const in one `features/{feature}/api/*.ts` file (do NOT flip the store lever alone — it must stay in sync with the api layer).
+- [x] Keep the flag default OFF until 3.4 lands. Staged per-feature rollout = temporarily hardcode the api layer's `USE_MOCK_MODE` const in one `features/{feature}/api/*.ts` file (do NOT flip the store lever alone — it must stay in sync with the api layer).
+
+The store lever and the api-layer `USE_MOCK_MODE` both derive from the single
+`useApi` export, so they cannot drift. That invariant is now **enforced by test**,
+not just documented: `src/features/__tests__/seamParity.test.ts` drives the real
+env var, reloads the seam in an isolated module registry so the module-scope consts
+re-evaluate, and asserts per feature that `storeLever === apiLayerServedRealData`.
+Verified it actually fails on drift (flipping one `USE_MOCK_MODE` alone was
+temporarily tested, then restored under checksum). Without this, the documented
+staged-rollout step would run real Supabase data behind mock-shaped optimistic
+store semantics and all 545 other tests would still pass.
+`src/config/__tests__/useApi.test.ts` pins the parsing contract (`'true'` only —
+`1`, `TRUE`, `yes`, `on`, `' true'` are all rejected).
+
+**Known gap: categories bypass the seam.** `useCategories` →
+`src/features/categories/services/categoryService.ts` hits Supabase directly,
+`any`-typed, and reads `useApi` **zero** times — so category management always
+touches the real DB even when `EXPO_PUBLIC_USE_API=false`. It skips both
+`ICategoryService` and `apiCategoryService`. Not fixed here: there is no mock
+`ICategoryService` (types.ts says so), so someone must first decide what mock
+mode means for categories. Intended fix: delete the local service, route
+`useCategories` through `apiCategoryService`, add a mock implementation behind
+`USE_MOCK_MODE = !useApi` to match the other features. Note the taxonomy is
+readable by anonymous clients by design (`categories_owner_or_system_read` is
+`TO public` and permits `user_id IS NULL`).
 
 ### 3.3 — Seed remote DB with demo dataset
 
-- [ ] Script under `supabase/seed/` (or `scripts/`): insert the same mock dataset (accounts, categories, transactions, people, businesses) for the test user — so local mock screens and remote screens look identical.
-- [ ] Verify seed idempotency (safe re-run).
+- [x] Script under `supabase/seed/` (or `scripts/`): insert the same mock dataset (accounts, categories, transactions, people, businesses) for the test user — so local mock screens and remote screens look identical. (landed in `48d91e9`; `supabase/migrations/004_seed_default_categories.sql`)
+- [x] Verify seed idempotency (safe re-run).
 
 ### 3.4 — Cutover & cleanup (only after all features verified)
 
 - [ ] Flip `EXPO_PUBLIC_USE_API=true`; run the full manual pass of every screen.
 - [ ] Delete mock services + mock-mode code paths + the flag (AGENTS.md: no compatibility layers). `src/services/mock/*`, mock branches in feature apis, `mock-api/` json-server file if unused.
+  - Also delete `src/services/api/client.ts` (dead — zero consumers, only re-exported by the barrels at `src/services/api/index.ts:37` and `src/services/index.ts:149`) and the now-unused `mock-api` npm script in `package.json`.
+  - **Before cutover**, close the categories seam gap listed under 3.2 — otherwise deleting the mocks leaves `useCategories` as the only feature still talking to the real DB, and `EXPO_PUBLIC_USE_API=false` would stop meaning "no network".
 - [ ] `grep -rn "mockTransactions\|mockPeople\|mockAccounts\|mockIncomeSources" src` → zero.
 - [ ] Confirm RLS: a second (different) Supabase user can't read the first user's rows.
 
 ### Phase 3 — Acceptance
 
 - [ ] All data on-device comes from Supabase (verify network tab / remove airplane mode test).
-- [ ] RLS enforced (cross-user isolation verified in console).
-- [ ] Zero mock imports remain; `EXPO_PUBLIC_USE_API` flag deleted.
-- [ ] `npm run validate` green.
+- [ ] RLS enforced (cross-user isolation verified in console). → trigger-function EXECUTE grants verified per role (3.0); **cross-user row isolation still needs a manual console check with a second user.**
+- [ ] Zero mock imports remain; `EXPO_PUBLIC_USE_API` flag deleted. → one non-runtime type import fixed already (`src/components/TransactionRow.tsx` was pulling `Transaction` from `@/services/mock`).
+- [ ] `npm run validate` green. → **42 suites / 571 tests passing, type-check clean.**
+
+---
+
+## Cross-cutting — Tablet / adaptive layout
+
+**Not previously on the roadmap.** Added after an audit found the app installed on
+iPad (`ios.supportsTablet: true` → full-screen, not compatibility mode) but was
+designed for a phone: orientation locked to portrait, **zero** responsive code
+(no `useWindowDimensions` / `Dimensions` / breakpoints anywhere in `src/`), and
+every screen full-bleed single-column.
+
+**Decision: keep the portrait lock** (`app.json` → `orientation: "portrait"`,
+mirrored by `android:screenOrientation`). The 4-tab shell with an absolute tab
+bar, corner FAB and bottom-anchored keypad fights landscape, and a side-rail
+rework is a product change, not a layout fix. Portrait lock does *not* mean a
+fixed window — iPad Split View / Stage Manager and Android multi-window still
+resize the app, and `configChanges` already includes
+`orientation|screenSize|screenLayout`, so the work is needed regardless.
+
+- [x] `src/components/layout/ContentColumn.tsx` — one place that caps readable
+      width (`max-w-[680px] self-center`), exported both as a class string and a
+      style object (`SectionList` `className` is unproven in this repo).
+- [x] Applied to 11 screens: the 4 tabs, `stats`, `create-transaction`, both
+      keypad-hosting detail screens, `AddTransactionSheet`, `NumericKeypad`
+      (now `md:h-20` / `md:text-2xl` — 64pt keys were badly proportioned at
+      680pt+). Sheets become fully-bordered centered dialogs at `md+`.
+- [x] 5 tests guard the class string and style object from drifting apart.
+
+**Cap is width-driven, not breakpoint-driven**, so it does not bind below 680pt:
+phones stay full-bleed, a narrow Split View pane still fills its width, and no
+`useWindowDimensions` subscription is needed to stay correct. A `useResponsive`
+hook was considered and deliberately **not** added — it would have been unused
+code, which AGENTS.md forbids.
+
+- [ ] **On-device verification — not done, no simulator was run.** Check: Split
+      View at ~400pt, a full 10.5" iPad, and that the `md:` keypad/sheet rules
+      actually fire.
+- [ ] Tab bar stays full-bleed on purpose (chrome convention). Its style is
+      `start:0/end:0`; capping it means over-constrained Yoga edges and
+      `yoga-layout` isn't installed, so it wasn't shipped as an unverifiable
+      guess. Revisit on-device.
+- [ ] Remaining 11 screens not adapted — pick the next batch by traffic.
+- [ ] Touch-target audit across all screens (the `h-9`/`h-10` heights inherited
+      from shadcn's desktop-web sizing are suspects on a large screen).
 
 ---
 
