@@ -226,11 +226,19 @@ export class ApiTransactionService implements ITransactionService {
   async delete(id: string): Promise<void> {
     const userId = await requireUserId();
 
+    // Soft delete, not a hard DELETE. Every read path already filters
+    // `is_deleted = false` and the four partial indexes on this table are keyed
+    // on it (001_init_schema.sql), so the column was designed for this — the
+    // writer was the only thing that disagreed. Hard-deleting would also cascade
+    // into `attachments.transaction_id` (ON DELETE CASCADE) and discard the
+    // `audit_logs` trail for the row. `trg_transactions_updated_at` bumps
+    // updated_at for us.
     const { error } = await supabase
       .from('transactions')
-      .delete()
+      .update({ is_deleted: true })
       .eq('id', id)
       .eq('user_id', userId)
+      .eq('is_deleted', false)
       .select('id')
       .single();
 

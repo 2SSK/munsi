@@ -13,7 +13,7 @@ import {
   ArrowUpRight,
   MoreHorizontal
 } from 'lucide-react-native';
-import type { Transaction } from '@/services/mock';
+import type { Transaction } from '@/types';
 import { Icon } from '@/components/ui/icon';
 import { formatCurrency } from '@/shared/utils';
 
