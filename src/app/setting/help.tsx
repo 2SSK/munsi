@@ -11,6 +11,8 @@ import {
 } from "lucide-react-native";
 import { SettingsHeader, SettingsSection } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 import { SettingsRow } from "@/components/settings/SettingsRow";
 
 const faqs = [
@@ -36,9 +38,12 @@ export default function HelpScreen() {
   return (
     <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
       <View className="flex-1 bg-background">
-        <SettingsHeader title="Help & Support" />
+        <SettingsHeader title="Help & Support" className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView
+          className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="p-5 gap-6"
+        >
         {/* Quick Links */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden">
           <SettingsRow

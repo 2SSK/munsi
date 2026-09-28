@@ -61,9 +61,12 @@ module.exports = {
     '/ios/',
     '/dist/',
     '\\.examples\\.tsx$',
-    // TEMPORARY: Skip UI component tests due to NativeWind v4 + Jest compatibility
-    '/src/components/ui/',
-    '/src/shared/ui/',
+    // TEMPORARY: skip *rendering* UI tests — NativeWind v4's cssInterop does not
+    // survive this Jest setup. Scoped to the known-broken test BY NAME, not to the
+    // whole directory: a blanket '/src/shared/ui/' prefix is a path-prefix match,
+    // so it silently swallowed every non-rendering test placed under those dirs
+    // too (src/shared/ui/__tests__/touchTargets.test.ts parses class strings and
+    // renders nothing, yet never ran). Add new rendering tests here by name.
     'floating-button.test.tsx',
   ],
 

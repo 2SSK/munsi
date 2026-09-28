@@ -586,7 +586,7 @@ export default function PersonDetailScreen() {
                 />
                 <TouchableOpacity
                   onPress={() => setShowNoteInput(false)}
-                  className="items-end p-2"
+                  className="items-end p-2 md:min-h-11"
                 >
                   <Text className="text-xs text-primary font-medium">Done</Text>
                 </TouchableOpacity>

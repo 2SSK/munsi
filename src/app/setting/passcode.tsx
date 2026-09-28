@@ -8,7 +8,8 @@ import {
   SettingsToggle,
   SettingsButton,
 } from "@/components/settings";
-import { cn } from "@/lib/utils";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 
 export default function PasscodeScreen() {
   const [passcodeEnabled, setPasscodeEnabled] = useState(false);
@@ -17,9 +18,12 @@ export default function PasscodeScreen() {
   return (
     <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
       <View className="flex-1 bg-background">
-        <SettingsHeader title="Passcode & Security" />
+        <SettingsHeader title="Passcode & Security" className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView
+          className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="p-5 gap-6"
+        >
         {/* Passcode Toggle */}
         <SettingsSection title="Passcode Lock" icon={Lock}>
           <SettingsToggle

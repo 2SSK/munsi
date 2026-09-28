@@ -1,4 +1,3 @@
-import type { ElementRef, Ref } from "react";
 import { View, Text, Pressable } from "react-native";
 import { LucideIcon } from "lucide-react-native";
 import { Icon } from "@/shared/ui/icon";
@@ -34,8 +33,6 @@ interface SettingsButtonProps {
   className?: string;
   /** Disabled state */
   disabled?: boolean;
-  /** Optional ref for focus management */
-  buttonRef?: Ref<ElementRef<typeof Pressable>>;
 }
 
 export function SettingsButton({
@@ -45,7 +42,6 @@ export function SettingsButton({
   onPress,
   className,
   disabled = false,
-  buttonRef,
 }: SettingsButtonProps) {
   const variantStyles = {
     default: "bg-primary active:bg-primary/90",
@@ -65,11 +61,14 @@ export function SettingsButton({
 
   return (
     <Pressable
-      ref={buttonRef}
       onPress={onPress}
       disabled={disabled}
       className={cn(
-        "w-full py-3.5 px-4 rounded-xl flex-row items-center justify-center gap-2",
+        // Height here is `py-3.5` + the label's own line box, so it lands right
+        // on the 44pt floor and can slip under it depending on the platform font
+        // metrics. `md:min-h-11` states the floor outright on tablet instead of
+        // inferring it from padding; the phone padding is unchanged.
+        "w-full py-3.5 px-4 rounded-xl flex-row items-center justify-center gap-2 md:min-h-11",
         variantStyles[variant],
         disabled && "opacity-50",
         className

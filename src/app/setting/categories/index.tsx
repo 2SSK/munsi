@@ -31,6 +31,8 @@ import {
 
 import { SettingsHeader } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
 import {
   resolveCategoryIcon,
@@ -300,7 +302,7 @@ export default function CategoriesSettingsScreen() {
                   <Pressable
                     onPress={() => handleEdit(child)}
                     hitSlop={8}
-                    className="p-1.5"
+                    className="p-1.5 md:p-3"
                   >
                     <Icon
                       as={Pencil}
@@ -311,7 +313,7 @@ export default function CategoriesSettingsScreen() {
                   <Pressable
                     onPress={() => handleDelete(child)}
                     hitSlop={8}
-                    className="p-1.5"
+                    className="p-1.5 md:p-3"
                   >
                     <Icon as={Trash2} size={12} className="text-destructive" />
                   </Pressable>
@@ -322,7 +324,7 @@ export default function CategoriesSettingsScreen() {
             {/* Add subcategory button */}
             <Pressable
               onPress={() => openNew(item.id)}
-              className="flex-row items-center gap-2 py-2 px-3"
+              className="flex-row items-center gap-2 py-2 px-3 md:py-3"
             >
               <Icon as={Plus} size={14} className="text-primary" />
               <Text className="text-primary text-sm">Add subcategory</Text>
@@ -338,9 +340,9 @@ export default function CategoriesSettingsScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
         <View className="flex-1 bg-background">
-          <SettingsHeader title="Categories" />
+          <SettingsHeader title="Categories" className={CONTENT_COLUMN_CLASS} />
 
-          <View className="flex-1 px-4 pt-4">
+          <View className={cn("flex-1 px-4 pt-4", CONTENT_COLUMN_CLASS)}>
             {categories.length === 0 ? (
               <View className="flex-1 items-center justify-center py-20">
                 <View className="bg-secondary/50 p-4 rounded-full mb-4">
@@ -354,7 +356,7 @@ export default function CategoriesSettingsScreen() {
                 </Text>
                 <Pressable
                   onPress={() => openNew()}
-                  className="flex-row items-center gap-2 px-4 py-2 bg-primary rounded-full"
+                  className="flex-row items-center gap-2 px-4 py-2 bg-primary rounded-full md:py-3"
                 >
                   <Icon
                     as={Plus}
@@ -378,7 +380,7 @@ export default function CategoriesSettingsScreen() {
                     {/* Add new parent category button */}
                     <Pressable
                       onPress={() => openNew()}
-                      className="flex-row items-center justify-center gap-2 mt-4 py-3 bg-primary/10 rounded-xl border border-primary/20"
+                      className="flex-row items-center justify-center gap-2 mt-4 py-3 bg-primary/10 rounded-xl border border-primary/20 md:min-h-11"
                     >
                       <Icon as={Plus} size={18} className="text-primary" />
                       <Text className="text-primary font-semibold">

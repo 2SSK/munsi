@@ -41,7 +41,11 @@ export function SettingsButton({
       onPress={onPress}
       disabled={disabled}
       className={cn(
-        "w-full py-3.5 px-4 rounded-xl flex-row items-center justify-center gap-2",
+        // Height here is `py-3.5` + the label's own line box, so it lands right
+        // on the 44pt floor and can slip under it depending on the platform font
+        // metrics. `md:min-h-11` states the floor outright on tablet instead of
+        // inferring it from padding; the phone padding is unchanged.
+        "w-full py-3.5 px-4 rounded-xl flex-row items-center justify-center gap-2 md:min-h-11",
         variantStyles[variant],
         disabled && "opacity-50",
         className

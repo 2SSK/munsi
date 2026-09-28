@@ -33,7 +33,7 @@ export function AddTransactionSheet({ isOpen, onClose, title, children }: AddTra
             {/* Header */}
             <View className="flex-row items-center justify-between px-5 py-4 border-b border-border/50">
               <Text className="text-lg font-semibold text-foreground">{title || 'Add Transaction'}</Text>
-              <Pressable onPress={onClose} className="p-2 -mr-2 active:opacity-50">
+              <Pressable onPress={onClose} className="p-2 -mr-2 active:opacity-50 md:p-3">
                 <Icon as={X} size={24} className="text-muted-foreground" />
               </Pressable>
             </View>

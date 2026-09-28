@@ -224,9 +224,11 @@ export default function StatsScreen() {
         <View
           className={`px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card ${CONTENT_COLUMN_CLASS}`}
         >
+          {/* 38pt and, unlike SettingsHeader's equivalent back button, no
+              hitSlop. `md:p-3` puts it back over the floor on tablet. */}
           <Pressable
             onPress={() => router.back()}
-            className="p-2 -ml-2 rounded-full active:bg-muted"
+            className="p-2 -ml-2 rounded-full active:bg-muted md:p-3"
           >
             <Icon as={ArrowLeft} size={22} className="text-foreground" />
           </Pressable>
@@ -275,7 +277,7 @@ export default function StatsScreen() {
           <View className="flex-row items-center justify-center gap-4">
             <Pressable
               onPress={() => changeMonth("prev")}
-              className="p-2 rounded-full bg-card border border-border/50 active:bg-muted"
+              className="p-2 rounded-full bg-card border border-border/50 active:bg-muted md:p-3.5"
             >
               <Icon as={ChevronLeft} size={18} className="text-foreground" />
             </Pressable>
@@ -288,7 +290,7 @@ export default function StatsScreen() {
             <Pressable
               onPress={() => changeMonth("next")}
               disabled={isCurrentMonth}
-              className={`p-2 rounded-full bg-card border border-border/50 active:bg-muted ${isCurrentMonth ? "opacity-30" : ""}`}
+              className={`p-2 rounded-full bg-card border border-border/50 active:bg-muted md:p-3.5 ${isCurrentMonth ? "opacity-30" : ""}`}
             >
               <Icon as={ChevronRight} size={18} className="text-foreground" />
             </Pressable>

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Star, MessageSquare, Bug, Lightbulb, Send } from "lucide-react-native";
 import { SettingsHeader, SettingsSection, SettingsButton } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
-import { cn } from "@/lib/utils";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 
 type FeedbackType = "general" | "bug" | "suggestion";
 
@@ -27,20 +28,26 @@ export default function FeedbackScreen() {
   return (
     <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
       <View className="flex-1 bg-background">
-        <SettingsHeader title="Feedback" />
+        <SettingsHeader title="Feedback" className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView
+          className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="p-5 gap-6"
+        >
         {/* Rating */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden p-4 items-center">
           <Text className="font-medium text-card-foreground mb-3">
             How would you rate this app?
           </Text>
+          {/* Stars are 32pt with no padding, so `md:p-3` grows the touch target
+              to 56pt on tablet without moving the stars apart on phones. */}
           <View className="flex-row gap-2">
             {[1, 2, 3, 4, 5].map((star) => (
               <TouchableOpacity
                 key={star}
                 onPress={() => setRating(star)}
                 activeOpacity={0.7}
+                className="md:p-3"
               >
                 <Icon
                   as={Star}

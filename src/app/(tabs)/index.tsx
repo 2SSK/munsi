@@ -72,7 +72,7 @@ export default function ExpensesScreen() {
           <View className="flex-row items-center gap-1">
             <Pressable 
               onPress={() => changeMonth('prev')}
-              className="p-2 rounded-full active:bg-muted"
+              className="p-2 rounded-full active:bg-muted md:p-3.5"
             >
               <Icon as={ChevronLeft} size={20} className="text-foreground" />
             </Pressable>
@@ -84,7 +84,7 @@ export default function ExpensesScreen() {
             
             <Pressable 
               onPress={() => changeMonth('next')}
-              className={`p-2 rounded-full active:bg-muted ${isCurrentMonth ? 'opacity-30' : ''}`}
+              className={`p-2 rounded-full active:bg-muted md:p-3.5 ${isCurrentMonth ? 'opacity-30' : ''}`}
               disabled={isCurrentMonth}
             >
               <Icon as={ChevronRight} size={20} className="text-foreground" />
@@ -93,7 +93,7 @@ export default function ExpensesScreen() {
           
           <Pressable 
             onPress={() => router.push('/stats' as any)}
-            className="p-2 rounded-full active:bg-muted"
+            className="p-2 rounded-full active:bg-muted md:p-3.5"
           >
             <Icon as={BarChart3} size={20} className="text-foreground" />
           </Pressable>

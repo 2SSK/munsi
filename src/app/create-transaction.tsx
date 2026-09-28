@@ -354,7 +354,7 @@ function PickerSheet({
               hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Close"
-              className="p-1 -mr-1 rounded-full"
+              className="p-1 -mr-1 rounded-full md:p-2"
             >
               <Icon as={X} size={18} className="text-muted-foreground" />
             </Pressable>

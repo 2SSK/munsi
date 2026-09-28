@@ -5,6 +5,8 @@ import { Plus, Building2, CreditCard, Wallet, TrendingUp, CircleEllipsis, Bankno
 import { SettingsHeader, SettingsRow, SettingsButton } from "@/components/settings";
 import { Switch } from "@/components/ui/switch";
 import { Icon } from "@/components/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 import { Account, AccountType } from "@/types";
 import { usePersonalStore, useComputedBalance } from "@/features/personal/stores/personalStore";
 import { computeAvailableCredit } from "@/features/personal/utils";
@@ -84,17 +86,19 @@ function AccountRow({ account, isLast, onEdit, onDelete, onToggleActive }: Accou
         isLast={isLast}
         onPress={() => onEdit(account)}
       />
-      {/* Edit/Delete actions */}
+      {/* Edit/Delete actions. `py-1.5` puts these at ~28pt with no hitSlop, the
+          smallest targets in the app; `md:py-3.5` lifts them onto the 44pt floor
+          on tablet and leaves the phone density alone. */}
       <View className="flex-row justify-end px-4 pb-2 gap-2 -mt-1">
         <Pressable
           onPress={() => onEdit(account)}
-          className="px-3 py-1.5 rounded-md bg-secondary active:bg-secondary/70"
+          className="px-3 py-1.5 rounded-md bg-secondary active:bg-secondary/70 md:px-4 md:py-3.5"
         >
           <Text className="text-xs font-medium text-foreground">Edit</Text>
         </Pressable>
         <Pressable
           onPress={() => onDelete(account)}
-          className="px-3 py-1.5 rounded-md bg-red-500/10 active:bg-red-500/20"
+          className="px-3 py-1.5 rounded-md bg-red-500/10 active:bg-red-500/20 md:px-4 md:py-3.5"
         >
           <Text className="text-xs font-medium text-red-500">Delete</Text>
         </Pressable>
@@ -174,6 +178,7 @@ export default function AccountsScreen() {
       <View className="flex-1 bg-background">
         <SettingsHeader
           title="Accounts"
+          className={CONTENT_COLUMN_CLASS}
           rightElement={
             <Pressable
               onPress={openAdd}
@@ -185,7 +190,10 @@ export default function AccountsScreen() {
           }
         />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-4">
+        <ScrollView
+          className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="p-5 gap-4"
+        >
           {/* Accounts List */}
           {isLoadingAccounts ? (
             <View className="py-10 items-center">

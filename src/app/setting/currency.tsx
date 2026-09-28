@@ -4,6 +4,8 @@ import { Check } from "lucide-react-native";
 
 import { SettingsHeader, SettingsSection, SettingsRow } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 import { CURRENCIES } from "@/features/settings/constants";
 import { useSettingsStore } from "@/features/settings/stores/settingsStore";
 
@@ -14,9 +16,12 @@ export default function CurrencyScreen() {
   return (
     <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
       <View className="flex-1 bg-background">
-        <SettingsHeader title="Currency" />
+        <SettingsHeader title="Currency" className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView
+          className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="p-5 gap-6"
+        >
           <View className="gap-1">
             <Text className="text-xs uppercase tracking-wide text-muted-foreground">
               Display Currency

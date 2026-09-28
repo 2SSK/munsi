@@ -1,6 +1,8 @@
 import { useCallback } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { useAuth } from "@/providers/AuthProvider";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 
 /**
  * Sign-in screen.
@@ -23,7 +25,17 @@ export default function LoginScreen() {
   }, [signInWithGoogle]);
 
   return (
-    <View className="flex-1 bg-background items-center justify-center px-8">
+    // Capped, but for one concrete reason rather than for consistency: the CTA
+    // below is `w-full`, so uncapped it stretches to the full window minus
+    // `px-8` — a ~704pt-wide button on a 10.5" iPad, with a short centred
+    // label marooned in the middle of it. The hero itself is `items-center`, so
+    // the logo and wordmark stay optically centred either way.
+    <View
+      className={cn(
+        "flex-1 bg-background items-center justify-center px-8",
+        CONTENT_COLUMN_CLASS
+      )}
+    >
       {/* Branding */}
       <View className="items-center mb-12">
         <View className="h-20 w-20 rounded-2xl bg-primary items-center justify-center mb-6 shadow-lg shadow-primary/30">

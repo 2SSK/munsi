@@ -19,9 +19,10 @@ import {
   SettingsRow,
 } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 import { useCurrency } from "@/features/settings";
 import { useTheme } from "@/providers";
-import { cn } from "@/lib/utils";
 
 const themeOptions = [
   { id: "light" as const, icon: Sun, label: "Light" },
@@ -38,9 +39,12 @@ export default function ConfigurationScreen() {
   return (
     <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
       <View className="flex-1 bg-background">
-        <SettingsHeader title="Configuration" />
+        <SettingsHeader title="Configuration" className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView
+          className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="p-5 gap-6"
+        >
           {/* Theme Section */}
           <SettingsSection title="Theme" icon={Palette}>
             <View className="p-4">

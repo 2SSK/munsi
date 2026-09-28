@@ -9,6 +9,8 @@ import {
   SettingsToggle,
 } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
 import { useState } from "react";
 
 export default function BackupScreen() {
@@ -17,9 +19,12 @@ export default function BackupScreen() {
   return (
     <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
       <View className="flex-1 bg-background">
-        <SettingsHeader title="Backup & Restore" />
+        <SettingsHeader title="Backup & Restore" className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
+        <ScrollView
+          className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="p-5 gap-6"
+        >
         {/* Last Backup Status */}
         <View className="bg-card rounded-2xl border border-border/50 overflow-hidden p-4">
           <View className="flex-row items-center gap-3">
