@@ -1,7 +1,15 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { useApi } from '@/config';
 import { Category } from '../types';
 import { storage } from '@/services/storage/asyncStorage';
+
+/**
+ * Per-feature API lever (mirrors peopleStore.usePeopleApi): defaults to the
+ * global useApi flag; flip to true to route the categories feature through
+ * the real Supabase-backed api layer ahead of the Phase 3.4 cutover.
+ */
+export const useCategoriesApi = useApi;
 
 type CategoryState = {
   categories: Category[];

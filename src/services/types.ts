@@ -339,9 +339,24 @@ export interface CategoryEntity {
   /** Raw icon name stored in the DB (e.g. 'utensils-crossed') */
   iconName?: string;
   color?: string;
+  /** Sort order within its parent (categories.position) */
+  position?: number;
   /** True when the row is a system default (categories.user_id IS NULL) */
   isSystem?: boolean;
 }
+
+/**
+ * A single "move category X to position N" instruction. Positions are absolute
+ * 0-based slots, matching what useCategoryStore.reorder() writes locally.
+ *
+ * Deliberately a `type` alias rather than an `interface`: object-literal types
+ * carry an implicit index signature, which keeps this assignable to the
+ * generated `Json` type that `supabase.rpc('reorder_categories', ...)` takes.
+ */
+export type CategoryReorderUpdate = {
+  id: string;
+  position: number;
+};
 
 /**
  * Data for creating a new category (user-owned; system rows are read-only)
@@ -368,9 +383,9 @@ export interface UpdateCategoryData {
 }
 
 /**
- * Category service interface (backed by the real Supabase API service;
- * no mock implementation exists — the categories feature talks to
- * @/features/categories hooks directly).
+ * Category service interface (mock + Supabase-backed API implementations both
+ * satisfy it). Wired into the categories feature via
+ * features/categories/api/categoriesApi.ts (ROADMAP Phase 3.5a).
  */
 export interface ICategoryService {
   /** User categories + readable system defaults (deleted rows excluded) */
@@ -378,6 +393,11 @@ export interface ICategoryService {
   getById(id: string): Promise<CategoryEntity | null>;
   create(data: CreateCategoryData): Promise<CategoryEntity>;
   update(id: string, data: UpdateCategoryData): Promise<CategoryEntity>;
+  /**
+   * Persist a new category order in one atomic request. System defaults are
+   * read-only, so a batch containing one fails as a whole (FORBIDDEN).
+   */
+  reorder(updates: CategoryReorderUpdate[]): Promise<void>;
   /** Reparent children to null, then soft-delete (deleted_at = now()) */
   delete(id: string): Promise<void>;
 }
@@ -389,6 +409,11 @@ export interface ICategoryService {
 /**
  * Person entity (mirrors the DB people table). balance is maintained by the
  * DB trigger: credits − debits (positive = they owe you).
+ *
+ * interestRate is the optional monthly percentage the ByajKhata (interest)
+ * flow accrues at. Absent (`undefined`) means "no rate set" — the DB column is
+ * nullable, and the mapper folds NULL to undefined so the entity stays
+ * structurally assignable to the app's `Person` type.
  */
 export interface PersonEntity {
   id: string;
@@ -396,7 +421,16 @@ export interface PersonEntity {
   note?: string | null;
   balance: number;
   transactionCount: number;
+  /** Monthly interest percentage (e.g. 2 = 2% per month) */
+  interestRate?: number;
 }
+
+/**
+ * Ledger entry kind: 'principal' moves the lent/borrowed amount, 'interest' is
+ * an accrual row created by recomputeInterest(). NULL/absent is treated as
+ * principal by the app's interest summary.
+ */
+export type PersonTransactionCategory = 'principal' | 'interest';
 
 /**
  * Person transaction entity (mirrors people_transactions).
@@ -408,6 +442,8 @@ export interface PersonTransactionEntity {
   amount: number;
   type: 'credit' | 'debit';
   date: string; // YYYY-MM-DD (occurred_at)
+  /** Ledger entry kind; undefined when the row predates the column */
+  category?: PersonTransactionCategory;
 }
 
 /**
@@ -421,25 +457,30 @@ export interface PersonListParams {
 }
 
 /**
- * Data for creating a new person. interestRate is NOT persisted (mock-only).
+ * Data for creating a new person. interestRate is persisted (nullable column);
+ * omit it to create a person with no interest rate.
  */
 export interface CreatePersonData {
   name: string;
   note?: string | null;
+  /** Monthly interest percentage; null/undefined leaves the column NULL */
+  interestRate?: number | null;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
 }
 
 /**
- * Data for updating a person. interestRate is NOT persisted (mock-only).
+ * Data for updating a person. Pass `interestRate: null` to clear the rate.
  */
 export interface UpdatePersonData {
   name?: string;
   note?: string | null;
+  interestRate?: number | null;
 }
 
 /**
- * Data for creating a person transaction. `category` (mock-only) is dropped.
+ * Data for creating a person transaction. `category` marks a ledger entry as a
+ * principal movement or an interest accrual.
  */
 export interface CreatePersonTransactionData {
   personId: string;
@@ -447,6 +488,7 @@ export interface CreatePersonTransactionData {
   amount: number;
   type: 'credit' | 'debit';
   date: string; // YYYY-MM-DD
+  category?: PersonTransactionCategory | null;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
 }
@@ -459,6 +501,7 @@ export interface UpdatePersonTransactionData {
   amount?: number;
   type?: 'credit' | 'debit';
   date?: string; // YYYY-MM-DD
+  category?: PersonTransactionCategory | null;
 }
 
 /**

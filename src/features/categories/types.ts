@@ -1,12 +1,16 @@
-/* Category types and fallbacks
- * Uses generated DB types when available; otherwise provides local interfaces.
+/* Category types
+ *
+ * The features layer speaks snake_case Category rows (matching the Supabase
+ * `categories` table columns). The ICategoryService seam — api/mock services —
+ * speaks camelCase CategoryEntity from @/services/types; the feature api layer
+ * (api/categoriesApi.ts) maps between the two.
+ *
+ * CategoryRecord/CategoryBase were removed in Phase 3.5a when the bypass
+ * service that produced them was deleted.
  */
-// If generated DB types exist at '@/types/database.types', the import can be added.
-// Keep file self-contained to avoid type errors when generated types are not present.
-// Fallbacks when generated types are not available
 export type CategoryType = 'expense' | 'income' | 'transfer';
 
-export interface CategoryBase {
+export interface Category {
   id: string;
   user_id?: string | null;
   name: string;
@@ -19,12 +23,6 @@ export interface CategoryBase {
   created_at?: string | null;
   updated_at?: string | null;
 }
-
-// Try to reuse generated type if present
-// No generated DB types detected in this repo snapshot — use local fallback
-export type CategoryRecord = CategoryBase;
-
-export interface Category extends CategoryBase {}
 
 export interface CategoryTreeNode extends Category {
   children?: Category[];

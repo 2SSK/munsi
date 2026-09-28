@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import useCategoryStore from '../stores/useCategoryStore';
-import { categoryService } from '../services/categoryService';
-import { useRealtimeCategories } from './useRealtimeCategories';
+import { categoriesApi } from '../api';
 import { Category, CategoryTreeNode } from '../types';
 import { useUserId } from '@/providers';
 
@@ -23,7 +22,7 @@ export function useCategories() {
     setLoading(true);
     setError(null);
     try {
-      const data = await categoryService.listForUser(userId);
+      const data = await categoriesApi.list(userId);
       set(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -32,7 +31,10 @@ export function useCategories() {
     }
   }, [userId, set]);
 
-  useRealtimeCategories(userId, fetch);
+  // NOTE: categories realtime (the deleted useRealtimeCategories no-op) is
+  // intentionally absent — a subscription would have to live outside the
+  // api-layer seam and violate the mock-mode no-network rule. If desired,
+  // reintroduce it through the seam (see ROADMAP Phase 3.5a acceptance).
 
   useEffect(() => {
     fetch();
@@ -45,7 +47,12 @@ export function useCategories() {
     const temp: Category = { id: tempId, name: payload.name ?? 'New', user_id: userId, parent_id: payload.parent_id ?? null, icon: payload.icon ?? null, color: payload.color ?? null, position: payload.position ?? null } as Category;
     addLocal(temp);
     try {
-      const created = await categoryService.create({ ...payload, user_id: userId });
+      const created = await categoriesApi.create(userId, {
+        name: payload.name ?? 'New',
+        parent_id: payload.parent_id ?? null,
+        icon: payload.icon ?? null,
+        color: payload.color ?? null,
+      });
       // replace temp id
       useCategoryStore.getState().replaceTempId(tempId, created.id);
       return created;
@@ -59,8 +66,7 @@ export function useCategories() {
   const update = useCallback(async (id: string, patch: Partial<Category>) => {
     updateLocal(id, patch);
     try {
-      const updated = await categoryService.update(id, patch);
-      return updated;
+      return await categoriesApi.update(id, patch);
     } catch (err) {
       throw err;
     }
@@ -69,7 +75,7 @@ export function useCategories() {
   const remove = useCallback(async (id: string) => {
     removeLocal(id);
     try {
-      await categoryService.delete(id);
+      await categoriesApi.remove(id);
     } catch (err) {
       throw err;
     }
@@ -79,7 +85,7 @@ export function useCategories() {
     reorderLocal(idsInOrder);
     try {
       const updates = idsInOrder.map((id, idx) => ({ id, position: idx }));
-      await categoryService.reorder(updates);
+      await categoriesApi.reorder(updates);
     } catch (err) {
       throw err;
     }

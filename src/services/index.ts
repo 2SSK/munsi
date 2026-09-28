@@ -145,9 +145,5 @@ export type {
 
 export { ServiceError } from './types';
 
-// API Client
-export { apiClient, ApiClient, ApiError } from './api/client';
-export type { ApiResponse } from './api/client';
-
 // Storage Service
 export { storage, StorageService, StorageError } from './storage/asyncStorage';

@@ -4,14 +4,15 @@
  * Quick test to verify all mock services work correctly.
  */
 
-import { mockTransactionService, mockAccountService, mockUserService } from '../services';
-import { DEMO_CREDENTIALS } from '../data';
+import { mockTransactionService, mockAccountService, mockUserService, mockCategoryService } from '../services';
+import { DEMO_CREDENTIALS, seedCategories } from '../data';
 
 describe('Mock Services', () => {
   beforeEach(() => {
     // Reset all mock data before each test
     mockTransactionService.resetMockData?.();
     mockAccountService.resetMockData?.();
+    mockCategoryService.resetMockData?.();
   });
 
   describe('MockTransactionService', () => {
@@ -138,5 +139,85 @@ describe('Mock Services', () => {
       await mockUserService.signOut();
       expect(await mockUserService.isAuthenticated()).toBe(false);
     });
+  });
+});
+
+describe('MockCategoryService', () => {
+  it('should list the canonical seed tree', async () => {
+    const categories = await mockCategoryService.list();
+    expect(categories.length).toBe(seedCategories.length);
+    // Same rows the API mode reads from Supabase (id-identical system defaults).
+    expect(categories.map((c) => c.id)).toContain(
+      '00000000-0000-4000-8000-000000000101'
+    );
+  });
+
+  it('should get a category by id', async () => {
+    const category = await mockCategoryService.getById(
+      '00000000-0000-4000-8000-000000000101'
+    );
+    expect(category).not.toBeNull();
+    expect(category?.name).toBe('Food & Dining');
+  });
+
+  it('should return null for an unknown category', async () => {
+    expect(await mockCategoryService.getById('missing-id')).toBeNull();
+  });
+
+  it('should create and then list a user category', async () => {
+    const created = await mockCategoryService.create({
+      userId: 'user-001',
+      name: '  New Category  ',
+      type: 'expense',
+      parentId: '00000000-0000-4000-8000-000000000101',
+      iconName: 'star',
+      color: '#fff000',
+    });
+
+    expect(created.name).toBe('New Category');
+    expect(created.parentId).toBe('00000000-0000-4000-8000-000000000101');
+    expect(created.isSystem).toBe(false);
+
+    const categories = await mockCategoryService.list();
+    expect(categories.find((c) => c.id === created.id)).toBeDefined();
+  });
+
+  it('should reject an empty category name', async () => {
+    await expect(
+      mockCategoryService.create({ userId: 'user-001', name: '   ', type: 'expense' })
+    ).rejects.toThrow('Category name is required');
+  });
+
+  it('should update a category', async () => {
+    const id = '00000000-0000-4000-8000-000000000201';
+    const updated = await mockCategoryService.update(id, { color: '#000000' });
+    expect(updated.color).toBe('#000000');
+    expect(updated.name).toBe('Groceries');
+  });
+
+  it('should apply positions via reorder', async () => {
+    await mockCategoryService.reorder([
+      { id: '00000000-0000-4000-8000-000000000201', position: 9 },
+    ]);
+    const groc = await mockCategoryService.getById(
+      '00000000-0000-4000-8000-000000000201'
+    );
+    expect(groc?.position).toBe(9);
+  });
+
+  it('should throw not-found on reorder of an unknown id', async () => {
+    await expect(
+      mockCategoryService.reorder([{ id: 'missing-id', position: 0 }])
+    ).rejects.toThrow('Category not found');
+  });
+
+  it('should delete a category', async () => {
+    const created = await mockCategoryService.create({
+      userId: 'user-001',
+      name: 'Temp',
+      type: 'expense',
+    });
+    await mockCategoryService.delete(created.id);
+    expect(await mockCategoryService.getById(created.id)).toBeNull();
   });
 });

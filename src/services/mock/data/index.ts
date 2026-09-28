@@ -18,3 +18,7 @@ export { seedUsers, demoUser, DEMO_CREDENTIALS } from './users';
 // Income source data
 export { mockIncomeSources, mockSourceTransactions } from './incomeSources';
 export type { IncomeSource, IncomeSourceType, SourceTransaction } from './incomeSources';
+
+// Category data (canonical system-default tree for the ICategoryService seam)
+export { seedCategories } from './categories';
+export type { CategoryEntity } from '@/services/types';

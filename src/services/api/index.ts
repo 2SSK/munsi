@@ -32,7 +32,3 @@ export { ApiCategoryService, apiCategoryService, toCategory } from './categorySe
 
 // Supabase error/auth helpers
 export { toServiceError, requireUserId, escapeLike } from './supabaseUtils';
-
-// Re-export API client
-export { apiClient, ApiClient, ApiError } from './client';
-export type { ApiResponse } from './client';

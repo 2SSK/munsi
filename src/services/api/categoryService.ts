@@ -12,9 +12,9 @@
  * - Deleting a category reparents its children to null first, so grandchild
  *   categories stay usable.
  *
- * NOTE: the categories FEATURE (src/features/categories) keeps talking to its
- * own service (features/categories/services/categoryService.ts) — this service
- * exists solely to back the personal API layer (personalApi.categoryApi).
+ * This service backs the shared ICategoryService seam consumed by the
+ * categories feature's api layer (features/categories/api/categoriesApi.ts,
+ * ROADMAP Phase 3.5a): api mode lists/creates/updates/reorders through it.
  *
  * @module services/api/categoryService
  */
@@ -22,6 +22,7 @@
 import type {
   ICategoryService,
   CategoryEntity,
+  CategoryReorderUpdate,
   CreateCategoryData,
   UpdateCategoryData,
 } from '@/services/types';
@@ -30,6 +31,10 @@ import { supabase } from '@/services/supabase/client';
 import { requireUserId, toServiceError } from './supabaseUtils';
 
 const CATEGORY_TYPE_VALUES = ['expense', 'income', 'transfer'];
+
+/** categories.id is a uuid, so a batch can only reference uuid-shaped ids. */
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type CategoryRow = {
   id: string;
@@ -54,8 +59,56 @@ export function toCategory(row: CategoryRow): CategoryEntity {
     parentId: row.parent_id,
     iconName: row.icon ?? undefined,
     color: row.color ?? undefined,
+    position: row.position,
     isSystem: row.user_id === null,
   };
+}
+
+/**
+ * Validate a reorder batch before it reaches the network and return the
+ * canonical payload for the reorder_categories RPC.
+ *
+ * Rejects, in this order: non-arrays, blank/ill-formed ids, non-integer or
+ * negative positions, and duplicated ids (a duplicate would make the RPC's
+ * updated-count check ambiguous). An empty batch is a valid no-op and is
+ * returned as-is so reorder() can skip the request entirely.
+ *
+ * Pure + exported so the batching contract is unit-testable without Supabase.
+ */
+export function normalizeCategoryReorder(
+  updates: CategoryReorderUpdate[]
+): CategoryReorderUpdate[] {
+  if (!Array.isArray(updates)) {
+    throw ServiceError.validation('Category reorder expects an array of updates');
+  }
+
+  const seen = new Set<string>();
+  const normalized: CategoryReorderUpdate[] = [];
+
+  for (const update of updates) {
+    const id = update?.id;
+    if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+      throw ServiceError.validation(
+        `Category reorder received an invalid category id: ${String(id)}`
+      );
+    }
+    if (!Number.isInteger(update.position) || update.position < 0) {
+      throw ServiceError.validation(
+        `Category reorder expects a non-negative integer position for "${id}", got ${String(
+          update.position
+        )}`
+      );
+    }
+    if (seen.has(id)) {
+      throw ServiceError.validation(
+        `Category reorder received "${id}" more than once`
+      );
+    }
+    seen.add(id);
+    normalized.push({ id, position: update.position });
+  }
+
+  return normalized;
 }
 
 /**
@@ -155,6 +208,42 @@ export class ApiCategoryService implements ICategoryService {
       throw ServiceError.notFound('Category', id);
     }
     return toCategory(row as unknown as CategoryRow);
+  }
+
+  /**
+   * Persist a new category order in ONE atomic request.
+   *
+   * The RPC (reorder_categories, migration 010) applies every position in a
+   * single statement, so a batch is all-or-nothing: a system default in the
+   * list fails the whole request rather than leaving a half-applied order.
+   * That matters because categories.position has no UNIQUE constraint — the
+   * store writes absolute 0-based slots, so a partial write would be
+   * indistinguishable from a successful reorder.
+   */
+  async reorder(updates: CategoryReorderUpdate[]): Promise<void> {
+    const payload = normalizeCategoryReorder(updates);
+    if (payload.length === 0) return;
+
+    await requireUserId();
+
+    const { data, error } = await supabase.rpc('reorder_categories', {
+      p_updates: payload,
+    });
+
+    if (error) {
+      throw toServiceError(error, 'CategoryService.reorder');
+    }
+
+    // The RPC only returns the ids it actually updated and raises on a short
+    // count, so this is a belt-and-braces check on the documented contract.
+    const updatedIds = (data ?? []) as string[];
+    if (updatedIds.length !== payload.length) {
+      throw new ServiceError(
+        'CategoryService.reorder: some categories could not be reordered',
+        'FORBIDDEN',
+        403
+      );
+    }
   }
 
   /**

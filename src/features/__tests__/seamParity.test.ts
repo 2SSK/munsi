@@ -26,7 +26,7 @@
  */
 
 import type { Transaction } from '@/types';
-import type { BusinessEntity, PersonEntity } from '@/services/types';
+import type { BusinessEntity, CategoryEntity, PersonEntity } from '@/services/types';
 
 const ENV_VAR = 'EXPO_PUBLIC_USE_API';
 
@@ -74,6 +74,19 @@ const REAL_BUSINESSES: BusinessEntity[] = [
   },
 ];
 
+const REAL_CATEGORIES: CategoryEntity[] = [
+  {
+    id: 'db-cat-1',
+    name: 'From Supabase',
+    type: 'expense',
+    parentId: null,
+    iconName: 'credit-card',
+    color: '#123456',
+    position: 0,
+    isSystem: true,
+  },
+];
+
 // ==========================================
 // Per-feature seam descriptor
 // ==========================================
@@ -92,7 +105,7 @@ interface FeatureDescriptor {
   /** Property path from the api export down to the list endpoint. */
   listPath: string[];
   /** Real service method that the API-mode branch must call. */
-  realService: 'apiTransactionService' | 'apiPeopleService' | 'apiBusinessService';
+  realService: 'apiTransactionService' | 'apiPeopleService' | 'apiBusinessService' | 'apiCategoryService';
   realMethod: string;
   /** Seeded value for the stubbed real service. */
   realResult: unknown[];
@@ -153,6 +166,31 @@ const FEATURES: FeatureDescriptor[] = [
     expectedInApiMode: REAL_BUSINESSES,
     mockMarker: 'biz_1',
   },
+  {
+    key: 'categories',
+    storePath: '@/features/categories/stores/useCategoryStore',
+    leverExport: 'useCategoriesApi',
+    apiPath: '@/features/categories/api',
+    apiExport: 'categoriesApi',
+    listPath: ['list'],
+    realService: 'apiCategoryService',
+    realMethod: 'list',
+    realResult: REAL_CATEGORIES,
+    // toCategoryFromEntity(): id, name, type, parent_id, icon, color, position.
+    expectedInApiMode: [
+      {
+        id: 'db-cat-1',
+        name: 'From Supabase',
+        type: 'expense',
+        parent_id: null,
+        icon: 'credit-card',
+        color: '#123456',
+        position: 0,
+      },
+    ],
+    // Food & Dining system-default seed id — present only in the mock dataset.
+    mockMarker: '00000000-0000-4000-8000-000000000101',
+  },
 ];
 
 interface LoadedSeam {
@@ -186,7 +224,7 @@ function loadSeam(envValue: string | undefined, feature: FeatureDescriptor): Loa
   const stubs: RealServiceStubs = {
     apiTransactionService: { list: jest.fn().mockResolvedValue(REAL_TRANSACTIONS) },
     apiAccountService: { list: jest.fn().mockResolvedValue([]) },
-    apiCategoryService: { list: jest.fn().mockResolvedValue([]) },
+    apiCategoryService: { list: jest.fn().mockResolvedValue(REAL_CATEGORIES) },
     apiPeopleService: { list: jest.fn().mockResolvedValue(REAL_PEOPLE) },
     apiBusinessService: { listBusinesses: jest.fn().mockResolvedValue(REAL_BUSINESSES) },
   };
@@ -294,17 +332,17 @@ describe('store ⇄ api-layer seam parity', () => {
   // Cross-feature guardrails
   // ==========================================
 
-  it('routes all three features off a single env var, with no feature left behind', async () => {
+  it('routes all four features off a single env var, with no feature left behind', async () => {
     const off = FEATURES.map((feature) => loadSeam(undefined, feature));
     await Promise.all(off.map((seam) => seam.list()));
 
-    expect(off.map((seam) => seam.realServiceCalls())).toEqual([0, 0, 0]);
-    expect(off.map((seam) => seam.lever)).toEqual([false, false, false]);
+    expect(off.map((seam) => seam.realServiceCalls())).toEqual([0, 0, 0, 0]);
+    expect(off.map((seam) => seam.lever)).toEqual([false, false, false, false]);
 
     const on = FEATURES.map((feature) => loadSeam('true', feature));
     await Promise.all(on.map((seam) => seam.list()));
 
-    expect(on.map((seam) => seam.realServiceCalls())).toEqual([1, 1, 1]);
-    expect(on.map((seam) => seam.lever)).toEqual([true, true, true]);
+    expect(on.map((seam) => seam.realServiceCalls())).toEqual([1, 1, 1, 1]);
+    expect(on.map((seam) => seam.lever)).toEqual([true, true, true, true]);
   });
 });

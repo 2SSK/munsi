@@ -59,6 +59,8 @@ export {
   mockAccountService,
   MockUserService, 
   mockUserService,
+  MockCategoryService, 
+  mockCategoryService,
 } from './services';
 
 // ==========================================
