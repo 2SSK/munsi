@@ -745,3 +745,77 @@ export function buildCategoryTree(categories: CategoryTreeInput[]): CategoryTree
   roots.forEach(sortChildren);
   return roots;
 }
+
+/**
+ * What the Category / Subcategory fields should display for a stored id.
+ */
+export interface CategorySelectionView {
+  /** Top-level parent to show in the Category field (null when nothing picked). */
+  parentId: string | null;
+  parentName: string | null;
+  /** Child to show in the Subcategory field, if the id pointed at a subcategory. */
+  childId: string | null;
+  childName: string | null;
+  /** Whether the Subcategory field should be offered at all. */
+  hasSubcategories: boolean;
+}
+
+const EMPTY_SELECTION: CategorySelectionView = {
+  parentId: null,
+  parentName: null,
+  childId: null,
+  childName: null,
+  hasSubcategories: false,
+};
+
+/**
+ * Split a stored category id into the parent/child pair the form displays.
+ *
+ * The form keeps a single `categoryId`, so picking "Groceries" stores the
+ * child's id. The Category field must still show "Food & Dining" and the
+ * Subcategory field "Groceries". Picking a parent that has no children yields
+ * the parent only, and `hasSubcategories` reports whether the Subcategory
+ * field should be offered.
+ *
+ * @param tree - Tree from {@link buildCategoryTree}
+ * @param selectedId - Stored category id, or null/empty when unset
+ */
+export function resolveCategorySelection(
+  tree: CategoryTreeNode[],
+  selectedId: string | null | undefined,
+): CategorySelectionView {
+  if (!selectedId) return EMPTY_SELECTION;
+
+  const byId = new Map<string, CategoryTreeNode>();
+  const walk = (nodes: CategoryTreeNode[]) => {
+    for (const node of nodes) {
+      byId.set(node.id, node);
+      walk(node.children);
+    }
+  };
+  walk(tree);
+
+  const node = byId.get(selectedId);
+  if (!node) return EMPTY_SELECTION;
+
+  if (node.parentId) {
+    const parent = byId.get(node.parentId);
+    if (parent) {
+      return {
+        parentId: parent.id,
+        parentName: parent.name,
+        childId: node.id,
+        childName: node.name,
+        hasSubcategories: parent.children.length > 0,
+      };
+    }
+  }
+
+  return {
+    parentId: node.id,
+    parentName: node.name,
+    childId: null,
+    childName: null,
+    hasSubcategories: node.children.length > 0,
+  };
+}
