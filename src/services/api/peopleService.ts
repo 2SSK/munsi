@@ -7,9 +7,15 @@
  * - people.balance = SUM(credit) - SUM(debit) per the trigger, so a positive
  *   balance means the person owes the user. Matches feature calculateStats;
  *   does NOT match the mock seed file's person-1 balance (+850 vs -850).
- * - people.interest_rate and people_transactions.category do not exist in the
- *   DB — they are mock-only and dropped on write.
  * - date = occurred_at.slice(0, 10).
+ * - Interest (ByajKhata) is persisted: people.interest_rate holds the monthly
+ *   percentage, and people_transactions.category marks a ledger entry as a
+ *   principal movement or an interest accrual. Both columns are nullable, and
+ *   NULL maps to undefined on the entity so PersonEntity stays assignable to
+ *   the app's `Person` type (interestRate?: number).
+ * - An interest accrual is an ordinary credit/debit row as far as the
+ *   sync_person_balance trigger is concerned, so balance accounting needs no
+ *   category awareness.
  *
  * @module services/api/peopleService
  */
@@ -18,6 +24,7 @@ import type {
   IPeopleService,
   PersonEntity,
   PersonTransactionEntity,
+  PersonTransactionCategory,
   PersonListParams,
   CreatePersonData,
   UpdatePersonData,
@@ -28,12 +35,18 @@ import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
 import { requireUserId, toServiceError, escapeLike } from './supabaseUtils';
 
+const PERSON_TRANSACTION_CATEGORIES: PersonTransactionCategory[] = [
+  'principal',
+  'interest',
+];
+
 type PersonRow = {
   id: string;
   name: string;
   note: string | null;
   balance: number;
   transaction_count: number;
+  interest_rate: number | string | null;
 };
 
 type PersonTransactionRow = {
@@ -43,6 +56,7 @@ type PersonTransactionRow = {
   amount: number;
   type: string;
   occurred_at: string;
+  category: string | null;
 };
 
 /** Map a people row onto the app PersonEntity shape. */
@@ -53,6 +67,7 @@ export function toPerson(row: PersonRow): PersonEntity {
     note: row.note,
     balance: Number(row.balance),
     transactionCount: row.transaction_count,
+    interestRate: row.interest_rate == null ? undefined : Number(row.interest_rate),
   };
 }
 
@@ -65,6 +80,9 @@ export function toPersonTransaction(row: PersonTransactionRow): PersonTransactio
     amount: Number(row.amount),
     type: row.type === 'debit' ? 'debit' : 'credit',
     date: row.occurred_at.slice(0, 10),
+    category: PERSON_TRANSACTION_CATEGORIES.includes(row.category as PersonTransactionCategory)
+      ? (row.category as PersonTransactionCategory)
+      : undefined,
   };
 }
 
@@ -118,7 +136,7 @@ export class ApiPeopleService implements IPeopleService {
   }
 
   /**
-   * Create a person. interestRate is intentionally not persisted.
+   * Create a person (interestRate is persisted; omit it for no rate)
    */
   async create(data: CreatePersonData): Promise<PersonEntity> {
     const uid = await requireUserId(data.userId);
@@ -129,6 +147,7 @@ export class ApiPeopleService implements IPeopleService {
         user_id: uid,
         name: data.name,
         note: data.note ?? null,
+        interest_rate: data.interestRate ?? null,
       })
       .select('*')
       .single();
@@ -155,6 +174,7 @@ export class ApiPeopleService implements IPeopleService {
     const patch: Record<string, unknown> = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.note !== undefined) patch.note = data.note;
+    if (data.interestRate !== undefined) patch.interest_rate = data.interestRate;
 
     const { data: row, error } = await supabase
       .from('people')
@@ -215,7 +235,7 @@ export class ApiPeopleService implements IPeopleService {
   }
 
   /**
-   * Create a person transaction. The mock-only category field is dropped.
+   * Create a person transaction. `category` marks principal vs interest.
    */
   async createTransaction(data: CreatePersonTransactionData): Promise<PersonTransactionEntity> {
     const uid = await requireUserId(data.userId);
@@ -229,6 +249,7 @@ export class ApiPeopleService implements IPeopleService {
         amount: data.amount,
         type: data.type,
         occurred_at: data.date,
+        category: data.category ?? null,
       })
       .select('*')
       .single();
@@ -257,6 +278,7 @@ export class ApiPeopleService implements IPeopleService {
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;
     if (data.date !== undefined) patch.occurred_at = data.date;
+    if (data.category !== undefined) patch.category = data.category;
 
     const { data: row, error } = await supabase
       .from('people_transactions')
