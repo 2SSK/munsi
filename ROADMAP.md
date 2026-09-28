@@ -385,31 +385,41 @@ stray file.** The audit found:
 - **Duplicate types:** `CategoryRecord` (`src/features/categories/types.ts:25`)
   and `CategoryEntity` (`src/services/types.ts:334`) model the same row.
 
-- [ ] Add `reorder` to `ICategoryService`. Contract: `reorder(updates: Array<{ id: string; position: number }>): Promise<void>`.
-- [ ] Implement the mock `ICategoryService` in `src/services/mock/services/categoryService.ts`, backed by the same in-memory dataset the other mocks use, honouring `USE_MOCK_MODE`.
-- [ ] Delete `src/features/categories/services/categoryService.ts` (the `any`-typed bypass and its dead `try/require` fallback, whose `catch` can never fire).
-- [ ] Rewire `useCategories` through the seam, preserving its existing optimistic behaviour: temp-id insert + `replaceTempId` rollback on create, local-first update/remove/reorder.
-- [ ] Collapse `CategoryRecord` into `CategoryEntity` — one type, no back-compat alias.
-- [ ] Extend `seamParity.test.ts` to cover categories (4th feature).
-- [ ] Delete dead `src/services/api/client.ts` + its barrel re-exports at `src/services/api/index.ts:37` and `src/services/index.ts:149` (zero consumers; queued here rather than in 3.4 so the "no dead code" rule holds).
+- [x] Add `reorder` to `ICategoryService`. Contract: `reorder(updates: Array<{ id: string; position: number }>): Promise<void>`.
+- [x] Implement the mock `ICategoryService` in `src/services/mock/services/categoryService.ts`, backed by the same in-memory dataset the other mocks use, honouring `USE_MOCK_MODE`. The dataset (`src/services/mock/data/categories.ts`) mirrors the live system-default tree id-for-id, so mock and API mode are identical for defaults.
+- [x] Delete `src/features/categories/services/categoryService.ts` (the `any`-typed bypass and its dead `try/require` fallback, whose `catch` can never fire).
+- [x] Rewire `useCategories` through the seam, preserving its existing optimistic behaviour: temp-id insert + `replaceTempId` rollback on create, local-first update/remove/reorder.
+- [x] Collapse `CategoryRecord` into `CategoryEntity` — one type, no back-compat alias. (Feature layer keeps its snake_case `Category`; `api/categoriesApi.ts` maps entity → feature row.)
+- [x] Extend `seamParity.test.ts` to cover categories (4th feature).
+- [x] Delete dead `src/services/api/client.ts` + its barrel re-exports at `src/services/api/index.ts:37` and `src/services/index.ts:149` (zero consumers; queued here rather than in 3.4 so the "no dead code" rule holds).
 
 ### 3.5b — People interest columns (DB side only)
 
 **Not unimplemented — Phase 1 already built the whole interest + settle-up flow
-in the store and UI (see 1.2, all ticked).** Only the persistence is missing:
-`IPeopleService` has no interest members and the `people` table
-(`001_init_schema.sql:194`) is just `name, note, balance, transaction_count`.
+in the store and UI (see 1.2, all ticked).** Only the persistence was missing.
+Delivered: `people.interest_rate` (monthly %, nullable) and
+`people_transactions.category` (`'principal' | 'interest'`).
 
-- [ ] Migration: `people.interest_rate` (monthly %, nullable), `people_transactions.interest`, `people_transactions.category` (`'principal'|'interest'`).
-- [ ] Extend `IPeopleService` + `ApiPeopleService` for interest/settle-up writes; map to the new columns.
-- [ ] Mock `IPeopleService` parity so the store compiles unchanged in both modes.
-- [ ] Not included: a `phone` column on `people` (UI placeholder was already removed — revisit with the business spec, not here).
+> **Deviated from this roadmap's wording:** `people_transactions.interest` was
+> deliberately **not** added. The app models interest as the `amount` of a row
+> whose `category = 'interest'` (via `peopleStore.recomputeInterest` →
+> `peopleApi.createTransaction`), so a separate column would be dead data.
+> Migration `009_people_interest_columns.sql` ships interest_rate + category
+> only.
+
+- [x] Migration: `people.interest_rate` (monthly %, nullable), `people_transactions.category` (`'principal'|'interest'`). `people_transactions.interest` intentionally omitted — see deviation note above.
+- [x] Extend `IPeopleService` + `ApiPeopleService` for interest/settle-up writes; map to the new columns.
+- [x] Mock `IPeopleService` parity so the store compiles unchanged in both modes. (People keeps its inline mock branch in `peopleApi.ts`, same convention as personal/business.)
+- [x] Not included: a `phone` column on `people` (UI placeholder was already removed — revisit with the business spec, not here).
 
 ### 3.5c — Accounts: real columns + FK-based balance matching
 
-Deferred from 1.4. `currency` / `credit_limit` / `is_active` are **mock-only** fields.
+Deferred from 1.4. `credit_limit` was the only mock-only field left — the audit
+found `currency` and `is_active` already exist (`001_init_schema.sql:79-81`),
+so the "currency / credit_limit / is_active are mock-only" claim was stale.
 
-- [ ] Migration: `accounts.currency`, `accounts.credit_limit`, `accounts.is_active`.
+- [x] Migration: `accounts.credit_limit` (`011_accounts_credit_limit.sql`, numeric(12,2) NULL). `currency` + `is_active` already exist.
+- [x] Wire `credit_limit` through the seam end-to-end: `CreateAccountData`/`UpdateAccountData` carry `creditLimit`; `ApiAccountService` maps/persists it (`toAccount` + insert + update); mock create passes it through; feature `personalApi` stops dropping it in real mode; seed/mock datasets (`seed_demo_data.sql`, `seedAccounts`) carry it for credit accounts; stale "@mock-only" comments corrected.
 - [ ] Migrate balance matching from account **name** to the `account_id` FK — mock transactions still store names today, so this is a data-shape change, not just a query change.
 
 ### 3.5d — Business: shared category tree + denormalized columns
@@ -422,10 +432,10 @@ ones store category **ids**. The two cannot share a tree until that is unified.
 
 ### Phase 3.5 — Acceptance
 
-- [ ] `useCategories` reads zero `supabase` imports; `grep -rn "supabase" src/features/categories` → none outside the seam.
-- [ ] With `EXPO_PUBLIC_USE_API=false`, **no** screen issues a network request (verify in the network tab / airplane mode) — currently false because of categories.
-- [ ] `CategoryRecord` deleted; only `CategoryEntity` remains.
-- [ ] `npm run validate` green.
+- [x] `useCategories` reads zero `supabase` imports; `grep -rn "supabase" src/features/categories` → none outside the seam.
+- [ ] With `EXPO_PUBLIC_USE_API=false`, **no** screen issues a network request (verify in the network tab / airplane mode). Categories no longer bypasses the seam (3.5a closed); remaining candidates are the auth/session bootstrap and any realtime subscription, which are all out of the seam's scope.
+- [x] `CategoryRecord` deleted; only `CategoryEntity` remains.
+- [x] `npm run validate` green.
 
 ---
 
