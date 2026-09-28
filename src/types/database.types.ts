@@ -22,6 +22,7 @@ export type Database = {
           balance: number
           color: string | null
           created_at: string
+          credit_limit: number | null
           currency: string
           id: string
           is_active: boolean
@@ -34,6 +35,7 @@ export type Database = {
           balance?: number
           color?: string | null
           created_at?: string
+          credit_limit?: number | null
           currency?: string
           id?: string
           is_active?: boolean
@@ -46,6 +48,7 @@ export type Database = {
           balance?: number
           color?: string | null
           created_at?: string
+          credit_limit?: number | null
           currency?: string
           id?: string
           is_active?: boolean
@@ -379,6 +382,7 @@ export type Database = {
           balance: number
           created_at: string
           id: string
+          interest_rate: number | null
           name: string
           note: string | null
           transaction_count: number
@@ -389,6 +393,7 @@ export type Database = {
           balance?: number
           created_at?: string
           id?: string
+          interest_rate?: number | null
           name: string
           note?: string | null
           transaction_count?: number
@@ -399,6 +404,7 @@ export type Database = {
           balance?: number
           created_at?: string
           id?: string
+          interest_rate?: number | null
           name?: string
           note?: string | null
           transaction_count?: number
@@ -418,6 +424,7 @@ export type Database = {
       people_transactions: {
         Row: {
           amount: number
+          category: string | null
           created_at: string
           description: string
           id: string
@@ -429,6 +436,7 @@ export type Database = {
         }
         Insert: {
           amount: number
+          category?: string | null
           created_at?: string
           description: string
           id?: string
@@ -440,6 +448,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          category?: string | null
           created_at?: string
           description?: string
           id?: string
@@ -702,6 +711,7 @@ export type Database = {
         Args: { p_account_id: string }
         Returns: number
       }
+      reorder_categories: { Args: { p_updates: Json }; Returns: string[] }
     }
     Enums: {
       [_ in never]: never

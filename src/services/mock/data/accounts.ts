@@ -28,6 +28,7 @@ export const seedAccounts: Account[] = [
     type: 'credit',
     balance: -24875.00,
     pending: -5000,
+    creditLimit: 300000,
     color: '#F58220',
   },
   {

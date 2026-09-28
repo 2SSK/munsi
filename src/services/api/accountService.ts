@@ -4,8 +4,10 @@
  * Real Supabase-backed implementation of IAccountService.
  *
  * Mapping notes (see PHASE3.md):
- * - accounts.pending / accounts.credit_limit don't exist in the DB — those
- *   fields are mock-only and are never set on the mapped Account.
+ * - accounts.pending doesn't exist in the DB — that field is mock-only and is
+ *   never set on the mapped Account.
+ * - accounts.credit_limit IS a real column (011_accounts_credit_limit.sql,
+ *   Phase 3.5c) — mapped onto Account.creditLimit for credit-type accounts.
  * - Deleting an account CASCADES to its transactions in the DB (the mock
  *   simply removed the account object). Documented in PHASE3.md.
  *
@@ -32,6 +34,7 @@ type AccountRow = {
   currency: string;
   color: string | null;
   is_active: boolean;
+  credit_limit: number | null;
   created_at: string;
 };
 
@@ -48,6 +51,7 @@ export function toAccount(row: AccountRow): Account {
     currency: row.currency,
     color: row.color ?? undefined,
     isActive: row.is_active,
+    creditLimit: row.credit_limit == null ? undefined : Number(row.credit_limit),
   };
 }
 
@@ -106,6 +110,7 @@ export class ApiAccountService implements IAccountService {
         balance: data.balance,
         color: data.color ?? null,
         currency: data.currency ?? 'USD',
+        credit_limit: data.creditLimit ?? null,
       })
       .select('*')
       .single();
@@ -132,6 +137,7 @@ export class ApiAccountService implements IAccountService {
     if (data.color !== undefined) patch.color = data.color;
     if (data.currency !== undefined) patch.currency = data.currency;
     if (data.isActive !== undefined) patch.is_active = data.isActive;
+    if (data.creditLimit !== undefined) patch.credit_limit = data.creditLimit;
     // NOTE: data.pending is mock-only and intentionally not persisted.
 
     const { data: row, error } = await supabase

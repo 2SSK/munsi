@@ -94,6 +94,8 @@ export class MockAccountService implements IAccountService {
       type: data.type,
       balance: data.balance,
       color: data.color,
+      currency: data.currency,
+      creditLimit: data.creditLimit,
     };
 
     accounts.push(account);

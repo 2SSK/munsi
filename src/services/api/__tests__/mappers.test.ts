@@ -63,6 +63,7 @@ describe('toAccount', () => {
     currency: 'INR',
     color: '#004B8D',
     is_active: true,
+    credit_limit: null as number | null,
     created_at: '2026-01-01T00:00:00+00:00',
   };
 
@@ -76,6 +77,7 @@ describe('toAccount', () => {
       currency: 'INR',
       color: '#004B8D',
       isActive: true,
+      creditLimit: undefined,
     });
   });
 
@@ -83,6 +85,16 @@ describe('toAccount', () => {
     const a = toAccount({ ...row, type: 'mystery', color: null });
     expect(a.type).toBe('other');
     expect(a.color).toBeUndefined();
+  });
+
+  it('maps credit_limit onto creditLimit for credit-type accounts (Phase 3.5c)', () => {
+    const a = toAccount({
+      ...row,
+      type: 'credit',
+      credit_limit: 300000,
+    });
+    expect(a.creditLimit).toBe(300000);
+    expect(a.type).toBe('credit');
   });
 });
 

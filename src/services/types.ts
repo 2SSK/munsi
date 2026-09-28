@@ -198,6 +198,8 @@ export interface CreateAccountData {
   balance: number;
   color?: string;
   currency?: string;
+  /** Credit limit for credit-type accounts (persisted to accounts.credit_limit). */
+  creditLimit?: number;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
 }
@@ -213,6 +215,8 @@ export interface UpdateAccountData {
   color?: string;
   currency?: string;
   isActive?: boolean;
+  /** Credit limit for credit-type accounts (persisted to accounts.credit_limit). */
+  creditLimit?: number;
 }
 
 /**

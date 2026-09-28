@@ -32,14 +32,14 @@
 -- -----------------------------------------------------------------------------
 -- Accounts  (6 — names/balances/colors mirror data/accounts.ts, currency INR)
 -- -----------------------------------------------------------------------------
-INSERT INTO accounts (id, user_id, name, type, balance, currency, color, is_active)
+INSERT INTO accounts (id, user_id, name, type, balance, currency, color, is_active, credit_limit)
 VALUES
-  ('00000000-0000-4000-8000-000000000001', :user_id::uuid, 'HDFC Savings',   'bank',     156420.50, 'INR', '#004B8D', true),
-  ('00000000-0000-4000-8000-000000000002', :user_id::uuid, 'ICICI Credit',   'credit',  -24875.00, 'INR', '#F58220', true),
-  ('00000000-0000-4000-8000-000000000003', :user_id::uuid, 'Cash',           'cash',      8500.00, 'INR', '#10B981', true),
-  ('00000000-0000-4000-8000-000000000004', :user_id::uuid, 'Paytm Wallet',   'wallet',    2450.75, 'INR', '#00BAF2', true),
-  ('00000000-0000-4000-8000-000000000005', :user_id::uuid, 'GPay Wallet',    'wallet',    1230.00, 'INR', '#4285F4', true),
-  ('00000000-0000-4000-8000-000000000006', :user_id::uuid, 'SBI Fixed Deposit', 'bank', 500000.00, 'INR', '#1E3A8A', true)
+  ('00000000-0000-4000-8000-000000000001', :user_id::uuid, 'HDFC Savings',   'bank',     156420.50, 'INR', '#004B8D', true, NULL),
+  ('00000000-0000-4000-8000-000000000002', :user_id::uuid, 'ICICI Credit',   'credit',  -24875.00, 'INR', '#F58220', true, 300000),
+  ('00000000-0000-4000-8000-000000000003', :user_id::uuid, 'Cash',           'cash',      8500.00, 'INR', '#10B981', true, NULL),
+  ('00000000-0000-4000-8000-000000000004', :user_id::uuid, 'Paytm Wallet',   'wallet',    2450.75, 'INR', '#00BAF2', true, NULL),
+  ('00000000-0000-4000-8000-000000000005', :user_id::uuid, 'GPay Wallet',    'wallet',    1230.00, 'INR', '#4285F4', true, NULL),
+  ('00000000-0000-4000-8000-000000000006', :user_id::uuid, 'SBI Fixed Deposit', 'bank', 500000.00, 'INR', '#1E3A8A', true, NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- -----------------------------------------------------------------------------

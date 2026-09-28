@@ -158,7 +158,7 @@ export interface CreateAccountInput {
   color?: string;
   /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
   currency?: string;
-  /** Credit limit (credit type only). @mock-only — no schema column. */
+  /** Credit limit (credit type only). Backed by `accounts.credit_limit` (Phase 3.5c). */
   creditLimit?: number;
 }
 
@@ -176,7 +176,7 @@ export interface UpdateAccountInput {
   balance?: number;
   /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
   currency?: string;
-  /** Credit limit (credit type only). @mock-only — no schema column. */
+  /** Credit limit (credit type only). Backed by `accounts.credit_limit` (Phase 3.5c). */
   creditLimit?: number;
   /** Active/inactive toggle */
   isActive?: boolean;

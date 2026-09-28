@@ -417,13 +417,14 @@ const accountApi = {
       mockAccounts.unshift(newAccount);
       return newAccount;
     }
-    // Real API: creditLimit is mock-only and not persisted.
+    // Real API: creditLimit is persisted via accounts.credit_limit (Phase 3.5c).
     return apiAccountService.create({
       name: data.name,
       type: data.type,
       balance: data.balance ?? 0,
       color: data.color,
       currency: data.currency,
+      creditLimit: data.creditLimit,
     });
   },
 
@@ -446,12 +447,13 @@ const accountApi = {
       mockAccounts[index] = updated;
       return updated;
     }
-    // Real API: pending/creditLimit are mock-only and not persisted.
+    // Real API: pending is mock-only; creditLimit persisted via credit_limit (Phase 3.5c).
     return apiAccountService.update(id, {
       name: data.name,
       type: data.type,
       balance: data.balance,
       color: data.color,
+      creditLimit: data.creditLimit,
     });
   },
 

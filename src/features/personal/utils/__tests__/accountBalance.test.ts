@@ -92,7 +92,7 @@ describe('computeAccountBalance', () => {
 });
 
 describe('computeAvailableCredit', () => {
-  it('returns null when creditLimit is absent (mock-only field)', () => {
+  it('returns null when creditLimit is absent', () => {
     const account = makeAccount({ type: 'credit', creditLimit: undefined });
     expect(computeAvailableCredit(account, -100)).toBeNull();
   });

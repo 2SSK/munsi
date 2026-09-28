@@ -632,7 +632,7 @@ export function computeAccountBalance(account: Account, transactions: Transactio
  * `creditLimit + balance`. Positive (credit) balances do not extend the
  * limit beyond the approved amount.
  *
- * @note `creditLimit` is a mock-only field (no DB column). When absent,
+ * @note `creditLimit` maps to `accounts.credit_limit` (Phase 3.5c). When absent,
  *       returns null.
  *
  * @param account - Account (credit type)

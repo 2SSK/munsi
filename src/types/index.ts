@@ -36,8 +36,6 @@ export interface Transaction {
  * ('cash','bank','credit','wallet','investment','other')
  *
  * @note `investment` and `other` are added for DB parity.
- * @note `creditLimit` is mock-only (no DB column) — same pattern as
- *       `Person.interestRate`. Deferred schema column if needed later.
  */
 export type AccountType = 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
 
@@ -51,7 +49,7 @@ export interface Account {
   color?: string;
   /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
   currency?: string;
-  /** Available credit limit for credit-type cards. @mock-only — no schema column. */
+  /** Credit limit for credit-type cards. Backed by `accounts.credit_limit` (Phase 3.5c). */
   creditLimit?: number;
   /** Account active/inactive toggle. Matches schema `accounts.is_active` (default true). */
   isActive?: boolean;
