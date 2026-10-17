@@ -23,8 +23,8 @@ git commit           # small, focused commits per task
 |-------|--------|
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
-| 2 — Auth (Google OAuth) | 🔄 E2E pending (device) |
-| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.5 open; 3.4 blocked on 3.5 |
+| 2 — Auth (Google OAuth) | ✅ Complete (2026-10-17, device-verified) |
+| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.4 blocked on 3.5c/3.5d leftovers + cross-user RLS check |
 | 3.5 — Deferred Phase 1 gaps | 🔄 in progress |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
@@ -229,16 +229,18 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 
 ### 2.4 — Manual E2E verification
 
-- [ ] Fresh install (dev build or Expo Go with `scheme`): tap Google → browser → deep link back → app signed in.
-- [ ] Kill & relaunch → still signed in (AsyncStorage session restore).
-- [ ] Sign out → private routes redirect to `/login`.
+**Verified on device by the user 2026-10-17** (OAuth sign-in + profile sync).
+
+- [x] Fresh install (dev build or Expo Go with `scheme`): tap Google → browser → deep link back → app signed in.
+- [x] Kill & relaunch → still signed in (AsyncStorage session restore).
+- [x] Sign out → private routes redirect to `/login`.
 
 ### Phase 2 — Acceptance
 
-- [ ] Sign-in/out works on a device, survives app restart.
-- [ ] `profiles` row created for the user with `default_currency='INR'`.
-- [ ] Unauthenticated users cannot reach tab screens.
-- [ ] `npm run validate` green.
+- [x] Sign-in/out works on a device, survives app restart.
+- [x] `profiles` row created for the user with `default_currency='INR'`.
+- [x] Unauthenticated users cannot reach tab screens.
+- [x] `npm run validate` green.
 
 ---
 
