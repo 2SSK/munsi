@@ -3,11 +3,15 @@ import { useTheme } from "@/providers";
 import { colors as themeColors } from "@/shared/theme";
 import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
 import { View, Text, StyleSheet } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { TabIcon } from "@/components/layout/TabIcon";
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
+  // Android is edge-to-edge (SDK 54): an explicit tabBarStyle.height disables
+  // React Navigation's own inset handling, so add the system nav bar back in.
+  const insets = useSafeAreaInsets();
 
   // Get colors based on current theme from our single source of truth
   const colors = isDark ? themeColors.dark : themeColors.light;
@@ -35,8 +39,8 @@ export default function TabsLayout() {
           borderTopColor: colors.border,
           position: "absolute",
           elevation: 0,
-          height: 76,
-          paddingBottom: 12,
+          height: 64 + insets.bottom,
+          paddingBottom: 8 + insets.bottom,
           paddingTop: 12,
         },
       }}

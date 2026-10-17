@@ -14,6 +14,7 @@ import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { Button } from "@/components/ui/button";
 import { FloatingButton } from "@/shared/ui/floating-button";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Icon } from "@/components/ui/icon";
 import {
   useBusinessStore,
@@ -27,6 +28,7 @@ import { cn } from "@/lib/utils";
 
 export default function BusinessScreen() {
   const router = useRouter();
+  const tabBarHeight = useBottomTabBarHeight();
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [newSourceName, setNewSourceName] = useState("");
   const [newSourceType, setNewSourceType] =
@@ -70,7 +72,7 @@ export default function BusinessScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={["bottom"]}>
       <ScrollView
         className={cn("flex-1", CONTENT_COLUMN_CLASS)}
-        contentContainerClassName="pb-24"
+        contentContainerStyle={{ paddingBottom: tabBarHeight + 88 }}
         contentInsetAdjustmentBehavior="never"
       >
         {/* Total Monthly Income Card */}
@@ -174,8 +176,14 @@ export default function BusinessScreen() {
 
                   {/* Amount */}
                   <View className="items-end">
-                    <Text className="font-mono text-[14px] tabular-nums text-success">
-                      +{formatCurrency(source.monthlyIncome)}
+                    <Text
+                      className={cn(
+                        "font-mono text-[14px] tabular-nums",
+                        source.monthlyIncome > 0 ? "text-success" : "text-muted-foreground",
+                      )}
+                    >
+                      {source.monthlyIncome > 0 ? "+" : ""}
+                      {formatCurrency(source.monthlyIncome)}
                     </Text>
                     <Text className="text-[12px] text-muted-foreground mt-0.5">
                       this month
@@ -212,6 +220,7 @@ export default function BusinessScreen() {
 
       {/* FAB */}
       <FloatingButton
+        bottomOffset={tabBarHeight + 16}
         icon={Plus}
         onPress={() => setShowAddSheet(true)}
         accessibilityLabel="Add income source"

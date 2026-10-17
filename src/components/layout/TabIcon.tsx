@@ -6,7 +6,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import type { LucideIcon } from "lucide-react-native";
-import { DURATION, EASE_OUT } from "@/shared/theme/motion";
+import { DURATION, EASE_OUT_WORKLET } from "@/shared/theme/motion";
 
 interface TabIconProps {
   icon: LucideIcon;
@@ -27,7 +27,7 @@ export function TabIcon({ icon: IconComponent, color, focused }: TabIconProps) {
   useEffect(() => {
     progress.value = withTiming(focused ? 1 : 0, {
       duration: DURATION.normal,
-      easing: EASE_OUT,
+      easing: EASE_OUT_WORKLET,
     });
   }, [focused, progress]);
 

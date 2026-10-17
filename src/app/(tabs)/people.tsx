@@ -15,6 +15,7 @@ import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { Button } from "@/components/ui/button";
 import { FloatingButton } from "@/shared/ui/floating-button";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Icon } from "@/components/ui/icon";
 import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,7 @@ import { usePeopleStore, useFilteredPeople } from "@/features/people";
 
 export default function PeopleScreen() {
   const router = useRouter();
+  const tabBarHeight = useBottomTabBarHeight();
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [newPersonName, setNewPersonName] = useState("");
   const [newPersonNote, setNewPersonNote] = useState("");
@@ -115,7 +117,7 @@ export default function PeopleScreen() {
 
       <ScrollView
         className={cn("flex-1 px-5", CONTENT_COLUMN_CLASS)}
-        contentContainerClassName="pb-28"
+        contentContainerStyle={{ paddingBottom: tabBarHeight + 88 }}
       >
         {isLoadingPeople && filteredPeople.length === 0 ? (
           <View className="items-center justify-center py-20">
@@ -233,6 +235,7 @@ export default function PeopleScreen() {
 
       {/* FAB */}
       <FloatingButton
+        bottomOffset={tabBarHeight + 16}
         icon={Plus}
         onPress={() => setShowAddSheet(true)}
         accessibilityLabel="Add person"

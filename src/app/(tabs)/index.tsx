@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TransactionRow } from '@/components/TransactionRow';
 import { CONTENT_COLUMN_CLASS, contentColumnStyle } from '@/components/layout/ContentColumn';
 import { FloatingButton } from '@/shared/ui/floating-button';
+import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { Icon } from '@/components/ui/icon';
 import {
   usePersonalStore,
@@ -18,6 +19,7 @@ import { useCurrency } from '@/features/settings';
 
 export default function ExpensesScreen() {
   const router = useRouter();
+  const tabBarHeight = useBottomTabBarHeight();
   const selectedMonth = usePersonalStore((state) => state.selectedMonth);
   const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
   const searchQuery = usePersonalStore((state) => state.searchQuery);
@@ -165,7 +167,8 @@ export default function ExpensesScreen() {
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</Text>
           </View>
         )}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        // Clear the (inset-aware) tab bar plus the FAB
+        contentContainerStyle={{ paddingBottom: tabBarHeight + 88 }}
         stickySectionHeadersEnabled={false}
         style={contentColumnStyle}
         ListEmptyComponent={
@@ -220,6 +223,7 @@ export default function ExpensesScreen() {
 
       {/* FAB - Navigate to full create transaction screen */}
       <FloatingButton
+        bottomOffset={tabBarHeight + 16}
         icon={Plus}
         onPress={() => router.push('/create-transaction' as any)}
         accessibilityLabel="Add transaction"

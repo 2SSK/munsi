@@ -31,6 +31,11 @@ import {
   useInterestSummary,
   useBalanceAsOfDate,
 } from '@/features/people';
+import type { PersonTransaction } from '@/types';
+
+// Stable fallback: a fresh `[]` per selector call is a new snapshot every
+// read, which React flags ("getSnapshot should be cached") and can loop.
+const NO_TRANSACTIONS: PersonTransaction[] = [];
 
 export default function PersonDetailScreen() {
   const router = useRouter();
@@ -57,7 +62,7 @@ export default function PersonDetailScreen() {
 
   const transactions = usePeopleStore(
     useCallback(
-      (state) => (id ? state.personTransactions[id] || [] : []),
+      (state) => (id ? state.personTransactions[id] ?? NO_TRANSACTIONS : NO_TRANSACTIONS),
       [id]
     )
   );
@@ -335,70 +340,50 @@ export default function PersonDetailScreen() {
               <ActivityIndicator className="text-primary" />
             </View>
           ) : transactions.length > 0 ? (
-            <View className="gap-3">
-              {transactions.map((transaction) => {
+            <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {transactions.map((transaction, index) => {
                 const isCredit = transaction.type === 'credit';
                 const isInterest = transaction.category === 'interest';
                 return (
                   <View
                     key={transaction.id}
                     className={cn(
-                      'flex-row px-2',
-                      isCredit ? 'justify-start' : 'justify-end'
+                      'flex-row items-center gap-3 px-4 py-3.5',
+                      index > 0 && 'border-t border-border'
                     )}
                   >
-                    <View
+                    <View className="w-9 h-9 rounded-xl bg-secondary items-center justify-center">
+                      <Icon
+                        as={isInterest ? Cable : isCredit ? ArrowDownLeft : ArrowUpRight}
+                        size={16}
+                        className={
+                          isInterest
+                            ? 'text-primary'
+                            : isCredit
+                              ? 'text-success'
+                              : 'text-muted-foreground'
+                        }
+                      />
+                    </View>
+                    <View className="flex-1">
+                      <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+                        {transaction.description}
+                      </Text>
+                      <Text className="font-mono text-[12px] text-muted-foreground mt-0.5">
+                        {isInterest ? 'interest · ' : ''}
+                        {transaction.date}
+                      </Text>
+                    </View>
+                    {/* Received money carries colour; sent money reads as plain text */}
+                    <Text
                       className={cn(
-                        'max-w-[85%] rounded-[20px] p-4 shadow-sm',
-                        isCredit
-                          ? 'bg-green-500/10 rounded-tl-sm'
-                          : 'bg-red-500/10 rounded-tr-sm',
-                        isInterest && 'bg-blue-500/10 border border-blue-500/20'
+                        'font-mono text-[14px] tabular-nums',
+                        isCredit ? 'text-success' : 'text-foreground'
                       )}
                     >
-                      <View className="flex-row items-center gap-3">
-                        <View
-                          className={cn(
-                            'w-8 h-8 rounded-full items-center justify-center shrink-0',
-                            isInterest
-                              ? 'bg-blue-500/20'
-                              : isCredit
-                                ? 'bg-green-500/20'
-                                : 'bg-red-500/20'
-                          )}
-                        >
-                          <Icon
-                            as={isInterest ? Cable : isCredit ? ArrowDownLeft : ArrowUpRight}
-                            size={14}
-                            className={
-                              isInterest
-                                ? 'text-blue-500'
-                                : isCredit
-                                  ? 'text-green-500'
-                                  : 'text-red-500'
-                            }
-                          />
-                        </View>
-                        <View className="flex-1 min-w-0">
-                          <Text className="font-medium text-base text-foreground">
-                            {transaction.description}
-                          </Text>
-                          <Text className="text-xs text-muted-foreground mt-0.5">
-                            {isInterest ? 'Interest · ' : ''}
-                            {transaction.date}
-                          </Text>
-                        </View>
-                        <Text
-                          className={cn(
-                            'font-bold text-base tabular-nums ml-2',
-                            isCredit ? 'text-green-500' : 'text-red-500'
-                          )}
-                        >
-                          {isCredit ? '+' : '-'}
-                          {formatCurrency(transaction.amount)}
-                        </Text>
-                      </View>
-                    </View>
+                      {isCredit ? '+' : '-'}
+                      {formatCurrency(transaction.amount)}
+                    </Text>
                   </View>
                 );
               })}

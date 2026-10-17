@@ -24,8 +24,8 @@ git commit           # small, focused commits per task
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
 | 2 — Auth (Google OAuth) | ✅ Complete (2026-10-17, device-verified) |
-| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.4 blocked on 3.5c/3.5d leftovers + cross-user RLS check |
-| 3.5 — Deferred Phase 1 gaps | 🔄 3 items left (3.5c FK, 3.5d denorm sync, acceptance) |
+| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.4 (cutover) unblocked — needs Supabase access for RLS + live verification |
+| 3.5 — Deferred Phase 1 gaps | ✅ Complete (2026-10-17) |
 | UI — Design system (Tokyo Night) | 🔄 foundation + 4 tabs done; detail/settings screens open |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
@@ -436,7 +436,7 @@ ones store category **ids**. The two cannot share a tree until that is unified.
 ### Phase 3.5 — Acceptance
 
 - [x] `useCategories` reads zero `supabase` imports; `grep -rn "supabase" src/features/categories` → none outside the seam.
-- [ ] With `EXPO_PUBLIC_USE_API=false`, **no** screen issues a network request (verify in the network tab / airplane mode). Categories no longer bypasses the seam (3.5a closed); remaining candidates are the auth/session bootstrap and any realtime subscription, which are all out of the seam's scope.
+- [x] **Verified 2026-10-17 (Expo web, Playwright, all 18 routes):** zero Supabase/data requests in mock mode. Only external request is the Google Fonts stylesheet `global.css` `@import`s for Inter — web-only (native never evaluates it); goes away when Inter is bundled (UI section). ~~With `EXPO_PUBLIC_USE_API=false`, **no** screen issues a network request (verify in the network tab / airplane mode).~~ Categories no longer bypasses the seam (3.5a closed); remaining candidates are the auth/session bootstrap and any realtime subscription, which are all out of the seam's scope.
 - [x] `CategoryRecord` deleted; only `CategoryEntity` remains.
 - [x] `npm run validate` green.
 
@@ -461,7 +461,7 @@ motion = one OutCubic curve at 120/220/400 ms (`src/shared/theme/motion.ts`).
 - [ ] `setting/*` screens + `login.tsx`.
 - [ ] Inter for UI text (per-weight font families; `font-semibold` must resolve to a face on Android).
 - [ ] Delete `src/components/ui` (deprecated duplicate of `src/shared/ui`) after migrating imports.
-- [ ] On-device pass (haptics, native driver, font registration) — Waydroid via `wdstart`.
+- [x] On-device pass on Waydroid (debug dev-client build, x86_64): mono font resolves natively; fixed three native-only bugs web hid — Reanimated rejected the RN `Easing` curve (now `EASE_OUT_WORKLET`), the tab bar sat under Android's edge-to-edge nav bar (explicit height disabled React Navigation's inset handling), and person-detail history bubbles collapsed to zero width. Open: Settings footer heart renders black on native.
 
 ---
 
