@@ -11,17 +11,18 @@ import React, { useCallback, useMemo, useState, useEffect } from "react";
 import {
   View,
   Text,
-  Pressable,
-  FlatList,
+  TouchableOpacity,
+  ScrollView,
   ActionSheetIOS,
   Alert,
   Platform,
 } from "react-native";
-import { Stack } from "expo-router";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Stack, useRouter } from "expo-router";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Plus,
   Tag,
@@ -29,10 +30,11 @@ import {
   Trash2,
 } from "lucide-react-native";
 
-import { SettingsHeader } from "@/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
+import { getColors } from "@/shared/theme";
+import { useTheme } from "@/providers";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
 import {
   resolveCategoryIcon,
@@ -41,7 +43,36 @@ import {
 import CategoryEditorModal from "@/features/settings/components/CategoryEditorModal";
 import type { CategoryType } from "@/types/category";
 
+type CategoryItem = {
+  id: string;
+  name: string;
+  color: string;
+  icon?: any;
+  type?: CategoryType;
+  parentId?: string | null;
+};
+
+const TYPE_GROUPS: { type: CategoryType; label: string }[] = [
+  { type: "expense", label: "Expense" },
+  { type: "income", label: "Income" },
+  { type: "transfer", label: "Transfer" },
+];
+
+/**
+ * A category's own colour (data, not theme) at low opacity, for its icon tile.
+ * Non-hex values fall back to the neutral secondary token.
+ */
+function tintOf(color: string | undefined, fallback: string): string {
+  if (color && /^#[0-9a-f]{6}$/i.test(color)) return `${color}26`;
+  return fallback;
+}
+
 export default function CategoriesSettingsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
+
   const categories = usePersonalStore((s) => s.categories);
   const fetchCategories = usePersonalStore((s) => s.fetchCategories);
   const deleteCategory = usePersonalStore((s) => s.deleteCategory);
@@ -68,6 +99,16 @@ export default function CategoriesSettingsScreen() {
   const parents = useMemo(
     () => categories.filter((c) => !c.parentId),
     [categories]
+  );
+
+  // Parents grouped by type, in a fixed order; empty groups are dropped.
+  const parentGroups = useMemo(
+    () =>
+      TYPE_GROUPS.map((g) => ({
+        ...g,
+        items: parents.filter((p) => (p.type ?? "expense") === g.type),
+      })).filter((g) => g.items.length > 0),
+    [parents]
   );
 
   const childrenMap = useMemo(() => {
@@ -202,133 +243,115 @@ export default function CategoriesSettingsScreen() {
     [handleDelete, handleEdit]
   );
 
-  const renderParent = ({
-    item,
-  }: {
-    item: {
-      id: string;
-      name: string;
-      color: string;
-      icon?: any;
-      type?: CategoryType;
-      parentId?: string | null;
-    };
-  }) => {
+  const renderActions = (item: CategoryItem, compact = false) => (
+    <View className="flex-row items-center">
+      <TouchableOpacity
+        onPress={() => handleEdit(item)}
+        activeOpacity={0.6}
+        hitSlop={4}
+        className="w-9 h-9 rounded-full items-center justify-center"
+        accessibilityRole="button"
+        accessibilityLabel={`Edit ${item.name}`}
+      >
+        <Icon as={Pencil} size={compact ? 14 : 16} className="text-muted-foreground" />
+      </TouchableOpacity>
+      <TouchableOpacity
+        onPress={() => handleDelete(item)}
+        activeOpacity={0.6}
+        hitSlop={4}
+        className="w-9 h-9 rounded-full items-center justify-center"
+        accessibilityRole="button"
+        accessibilityLabel={`Delete ${item.name}`}
+      >
+        <Icon as={Trash2} size={compact ? 14 : 16} className="text-expense" />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderParent = (item: CategoryItem, isFirst: boolean) => {
     const children = childrenMap[item.id] || [];
     const hasChildren = children.length > 0;
     const isExpanded = expandedParents.has(item.id);
-    const itemIcon = item.icon ?? resolveCategoryIcon(item.name);
+    // Category icons are drawn raw with the category's own colour (data), so
+    // they render correctly on native without a className.
+    const ItemIcon = item.icon ?? resolveCategoryIcon(item.name);
+    const itemColor = item.color || colors["muted-foreground"];
 
     return (
-      <View className="mb-2">
+      <View key={item.id} className={cn("w-full", !isFirst && "border-t border-border")}>
         {/* Parent Row */}
-        <Pressable
+        <TouchableOpacity
           onPress={() => hasChildren && toggleExpand(item.id)}
           onLongPress={() => handleLongPress(item)}
-          className="flex-row items-center justify-between bg-card rounded-xl px-4 py-3 border border-border/30"
+          activeOpacity={0.6}
+          className="w-full pl-4 pr-2 py-3.5 flex-row items-center gap-3"
           accessibilityRole="button"
           accessibilityLabel={`${item.name} category${hasChildren ? `, ${children.length} subcategories` : ""}`}
         >
-          <View className="flex-row items-center gap-3 flex-1">
+          <View
+            className="w-10 h-10 rounded-xl items-center justify-center"
+            style={{ backgroundColor: tintOf(item.color, colors.secondary) }}
+          >
+            <ItemIcon size={18} color={itemColor} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+              {item.name}
+            </Text>
             {hasChildren ? (
+              <Text className="text-[13px] text-muted-foreground mt-0.5">
+                <Text className="font-mono tabular-nums">{children.length}</Text>
+                {children.length === 1 ? " subcategory" : " subcategories"}
+              </Text>
+            ) : null}
+          </View>
+
+          {renderActions(item)}
+
+          {hasChildren ? (
+            <View className="w-6 items-center">
               <Icon
                 as={isExpanded ? ChevronDown : ChevronRight}
                 size={18}
                 className="text-muted-foreground"
               />
-            ) : (
-              <View className="w-[18px]" />
-            )}
-            <View
-              className="w-8 h-8 rounded-full items-center justify-center"
-              style={{ backgroundColor: item.color || "#9ca3af" }}
-            >
-              <Icon as={itemIcon} size={16} className="text-white" />
             </View>
-            <Text className="font-semibold text-foreground flex-1">
-              {item.name}
-            </Text>
-            <Text className="text-[10px] uppercase text-muted-foreground mr-2">
-              {item.type ?? "expense"}
-            </Text>
-            {hasChildren && (
-              <Text className="text-xs text-muted-foreground mr-2">
-                {children.length}
-              </Text>
-            )}
-          </View>
+          ) : (
+            <View className="w-6" />
+          )}
+        </TouchableOpacity>
 
-          <View className="flex-row items-center gap-2">
-            <Pressable
-              onPress={() => handleEdit(item)}
-              hitSlop={8}
-              className="p-2 rounded-lg bg-secondary/50"
-            >
-              <Icon as={Pencil} size={14} className="text-muted-foreground" />
-            </Pressable>
-            <Pressable
-              onPress={() => handleDelete(item)}
-              hitSlop={8}
-              className="p-2 rounded-lg bg-destructive/10"
-            >
-              <Icon as={Trash2} size={14} className="text-destructive" />
-            </Pressable>
-          </View>
-        </Pressable>
-
-        {/* Subcategories */}
+        {/* Subcategories: indented, hairline starts at the indent */}
         {hasChildren && isExpanded && (
-          <View className="ml-6 mt-1 pl-4 border-l-2 border-border/30">
-            {children.map((child) => (
-              <Pressable
-                key={child.id}
-                onLongPress={() => handleLongPress(child)}
-                className="flex-row items-center justify-between py-2.5 px-3 bg-secondary/30 rounded-lg mb-1"
-              >
-                <View className="flex-row items-center gap-2 flex-1">
-                  <View
-                    className="w-6 h-6 rounded-full items-center justify-center"
-                    style={{ backgroundColor: child.color || "#9ca3af" }}
-                  >
-                    <Icon
-                      as={child.icon ?? resolveCategoryIcon(child.name)}
-                      size={12}
-                      className="text-white"
-                    />
-                  </View>
-                  <Text className="text-foreground">{child.name}</Text>
-                </View>
-                <View className="flex-row items-center gap-1">
-                  <Pressable
-                    onPress={() => handleEdit(child)}
-                    hitSlop={8}
-                    className="p-1.5 md:p-3"
-                  >
-                    <Icon
-                      as={Pencil}
-                      size={12}
-                      className="text-muted-foreground"
-                    />
-                  </Pressable>
-                  <Pressable
-                    onPress={() => handleDelete(child)}
-                    hitSlop={8}
-                    className="p-1.5 md:p-3"
-                  >
-                    <Icon as={Trash2} size={12} className="text-destructive" />
-                  </Pressable>
-                </View>
-              </Pressable>
-            ))}
+          <View className="pl-[68px]">
+            {children.map((child) => {
+              const ChildIcon = child.icon ?? resolveCategoryIcon(child.name);
+              return (
+                <TouchableOpacity
+                  key={child.id}
+                  onLongPress={() => handleLongPress(child)}
+                  activeOpacity={0.6}
+                  className="w-full pr-2 py-2.5 flex-row items-center gap-3 border-t border-border"
+                >
+                  <ChildIcon size={16} color={child.color || colors["muted-foreground"]} />
+                  <Text className="flex-1 text-[15px] text-foreground" numberOfLines={1}>
+                    {child.name}
+                  </Text>
+                  {renderActions(child, true)}
+                  <View className="w-6" />
+                </TouchableOpacity>
+              );
+            })}
 
-            {/* Add subcategory button */}
-            <Pressable
+            {/* Add subcategory */}
+            <TouchableOpacity
               onPress={() => openNew(item.id)}
-              className="flex-row items-center gap-2 py-2 px-3 md:py-3"
+              activeOpacity={0.6}
+              className="w-full h-11 flex-row items-center gap-3 border-t border-border"
             >
-              <Icon as={Plus} size={14} className="text-primary" />
-              <Text className="text-primary text-sm">Add subcategory</Text>
-            </Pressable>
+              <Icon as={Plus} size={16} className="text-primary" />
+              <Text className="text-[15px] text-primary">Add subcategory</Text>
+            </TouchableOpacity>
           </View>
         )}
       </View>
@@ -338,64 +361,86 @@ export default function CategoriesSettingsScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false }} />
-      <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
-        <View className="flex-1 bg-background">
-          <SettingsHeader title="Categories" className={CONTENT_COLUMN_CLASS} />
-
-          <View className={cn("flex-1 px-4 pt-4", CONTENT_COLUMN_CLASS)}>
-            {categories.length === 0 ? (
-              <View className="flex-1 items-center justify-center py-20">
-                <View className="bg-secondary/50 p-4 rounded-full mb-4">
-                  <Icon as={Tag} size={32} className="text-muted-foreground" />
-                </View>
-                <Text className="text-lg font-semibold text-foreground mb-1">
-                  No categories yet
-                </Text>
-                <Text className="text-sm text-muted-foreground text-center mb-4">
-                  Create categories to organize your transactions
-                </Text>
-                <Pressable
-                  onPress={() => openNew()}
-                  className="flex-row items-center gap-2 px-4 py-2 bg-primary rounded-full md:py-3"
-                >
-                  <Icon
-                    as={Plus}
-                    size={18}
-                    className="text-primary-foreground"
-                  />
-                  <Text className="text-primary-foreground font-semibold">
-                    Create Category
-                  </Text>
-                </Pressable>
-              </View>
-            ) : (
-              <FlatList
-                data={parents}
-                keyExtractor={(item) => item.id}
-                renderItem={renderParent}
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 100 }}
-                ListFooterComponent={
-                  <>
-                    {/* Add new parent category button */}
-                    <Pressable
-                      onPress={() => openNew()}
-                      className="flex-row items-center justify-center gap-2 mt-4 py-3 bg-primary/10 rounded-xl border border-primary/20 md:min-h-11"
-                    >
-                      <Icon as={Plus} size={18} className="text-primary" />
-                      <Text className="text-primary font-semibold">
-                        Add Category
-                      </Text>
-                    </Pressable>
-                    <Text className="text-xs text-muted-foreground text-center mt-4">
-                      Long-press a category for more options
-                    </Text>
-                  </>
-                }
-              />
-            )}
-          </View>
+      <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+        <View className={cn("px-3 h-14 flex-row items-center gap-1 bg-background", CONTENT_COLUMN_CLASS)}>
+          <TouchableOpacity
+            onPress={() => router.back()}
+            activeOpacity={0.6}
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+          >
+            <Icon as={ChevronLeft} size={22} className="text-foreground" />
+          </TouchableOpacity>
+          <Text className="flex-1 text-[17px] font-semibold text-foreground" numberOfLines={1}>
+            Categories
+          </Text>
+          <TouchableOpacity
+            onPress={() => openNew()}
+            activeOpacity={0.6}
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+            accessibilityRole="button"
+            accessibilityLabel="Add category"
+          >
+            <Icon as={Plus} size={22} className="text-foreground" />
+          </TouchableOpacity>
         </View>
+
+        {categories.length === 0 ? (
+          <View className={cn("flex-1 items-center justify-center px-5 py-20", CONTENT_COLUMN_CLASS)}>
+            <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
+              <Icon as={Tag} size={28} className="text-muted-foreground" />
+            </View>
+            <Text className="text-[15px] font-medium text-foreground mb-1">
+              No categories yet
+            </Text>
+            <Text className="text-[13px] text-muted-foreground text-center mb-4">
+              Create categories to organize your transactions
+            </Text>
+            <TouchableOpacity
+              onPress={() => openNew()}
+              activeOpacity={0.8}
+              className="flex-row items-center gap-2 px-5 h-11 bg-primary rounded-full"
+            >
+              <Icon as={Plus} size={18} className="text-primary-foreground" />
+              <Text className="text-[15px] text-primary-foreground font-semibold">
+                Create category
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <ScrollView
+            className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+            contentContainerClassName="px-5 pt-2 gap-6"
+            contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+            showsVerticalScrollIndicator={false}
+          >
+            {parentGroups.map((group) => (
+              <View key={group.type} className="gap-2">
+                <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  {group.label}
+                </Text>
+                <View className="bg-card rounded-2xl border border-border overflow-hidden">
+                  {group.items.map((item, index) => renderParent(item, index === 0))}
+                </View>
+              </View>
+            ))}
+
+            <View className="gap-3">
+              <TouchableOpacity
+                onPress={() => openNew()}
+                activeOpacity={0.8}
+                className="bg-secondary rounded-full h-12 flex-row items-center justify-center gap-2"
+              >
+                <Icon as={Plus} size={18} className="text-foreground" />
+                <Text className="text-[15px] font-semibold text-foreground">Add category</Text>
+              </TouchableOpacity>
+              <Text className="text-[13px] text-muted-foreground text-center">
+                Long-press a category for more options
+              </Text>
+            </View>
+          </ScrollView>
+        )}
 
         <CategoryEditorModal
           visible={modalVisible}

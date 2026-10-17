@@ -197,28 +197,29 @@ describe("measured touch targets in the settings screens", () => {
 
   /**
    * These are the icon-only or small-pill targets measured during the audit.
-   * `icon` is the glyph size, `hitSlop` the padding the parent already
-   * contributes, and the expectation is the floor at each width.
+   * Since the design-system restyle they carry a fixed height (`h-*`, with an
+   * optional `md:` step) instead of padding around the glyph; `hitSlop` is the
+   * padding the element adds on each side. The expectation is the floor on a
+   * tablet.
    */
   const cases: Array<{
     file: string;
     match: string;
-    icon: number;
     hitSlop: number;
     label: string;
   }> = [
-    { file: "app/setting/accounts.tsx", match: "md:px-4 md:py-3.5", icon: 16, hitSlop: 0, label: "Edit/Delete pill" },
-    { file: "app/setting/feedback.tsx", match: "md:p-3", icon: 32, hitSlop: 0, label: "rating star" },
-    { file: "app/setting/categories/index.tsx", match: "p-1.5 md:p-3", icon: 12, hitSlop: 8, label: "subcategory pencil/trash" },
-    { file: "app/setting/categories/index.tsx", match: "py-2 px-3 md:py-3", icon: 20, hitSlop: 0, label: "Add subcategory" },
-    { file: "app/setting/categories/index.tsx", match: "py-2 bg-primary rounded-full md:py-3", icon: 20, hitSlop: 0, label: "Create Category" },
+    { file: "app/setting/accounts.tsx", match: "h-11 px-3 items-center justify-center", hitSlop: 0, label: "Edit/Delete action" },
+    { file: "app/setting/feedback.tsx", match: "w-11 h-11 items-center justify-center", hitSlop: 0, label: "rating star" },
+    { file: "app/setting/categories/index.tsx", match: "w-9 h-9 rounded-full items-center justify-center", hitSlop: 4, label: "category pencil/trash" },
+    { file: "app/setting/categories/index.tsx", match: "w-full h-11 flex-row items-center gap-3", hitSlop: 0, label: "Add subcategory" },
+    { file: "app/setting/categories/index.tsx", match: "px-5 h-11 bg-primary rounded-full", hitSlop: 0, label: "Create Category" },
+    { file: "app/setting/categories/index.tsx", match: "w-10 h-10 md:w-11 md:h-11 rounded-full", hitSlop: 0, label: "header back/add" },
   ];
 
-  it.each(cases)("$label clears 44pt on a tablet", ({ file, match, icon, hitSlop }) => {
+  it.each(cases)("$label clears 44pt on a tablet", ({ file, match, hitSlop }) => {
     const src = read(file);
     expect(src).toContain(match);
 
-    const padding = resolvePadding(match, TABLET_WIDTH);
-    expect(icon + padding * 2 + hitSlop * 2).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
+    expect(renderedHeight(match, TABLET_WIDTH) + hitSlop * 2).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
   });
 });
