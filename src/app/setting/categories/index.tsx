@@ -17,12 +17,11 @@ import {
   Alert,
   Platform,
 } from "react-native";
-import { Stack, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import {
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Plus,
   Tag,
@@ -30,6 +29,7 @@ import {
   Trash2,
 } from "lucide-react-native";
 
+import { SettingsHeader } from "@/shared/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
@@ -68,7 +68,6 @@ function tintOf(color: string | undefined, fallback: string): string {
 }
 
 export default function CategoriesSettingsScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
@@ -362,29 +361,21 @@ export default function CategoriesSettingsScreen() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-        <View className={cn("px-3 h-14 flex-row items-center gap-1 bg-background", CONTENT_COLUMN_CLASS)}>
-          <TouchableOpacity
-            onPress={() => router.back()}
-            activeOpacity={0.6}
-            className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-          >
-            <Icon as={ChevronLeft} size={22} className="text-foreground" />
-          </TouchableOpacity>
-          <Text className="flex-1 text-[17px] font-semibold text-foreground" numberOfLines={1}>
-            Categories
-          </Text>
-          <TouchableOpacity
-            onPress={() => openNew()}
-            activeOpacity={0.6}
-            className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
-            accessibilityRole="button"
-            accessibilityLabel="Add category"
-          >
-            <Icon as={Plus} size={22} className="text-foreground" />
-          </TouchableOpacity>
-        </View>
+        <SettingsHeader
+          title="Categories"
+          className={CONTENT_COLUMN_CLASS}
+          rightElement={
+            <TouchableOpacity
+              onPress={() => openNew()}
+              activeOpacity={0.6}
+              className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+              accessibilityRole="button"
+              accessibilityLabel="Add category"
+            >
+              <Icon as={Plus} size={22} className="text-foreground" />
+            </TouchableOpacity>
+          }
+        />
 
         {categories.length === 0 ? (
           <View className={cn("flex-1 items-center justify-center px-5 py-20", CONTENT_COLUMN_CLASS)}>

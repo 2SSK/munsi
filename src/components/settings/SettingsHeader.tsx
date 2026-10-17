@@ -1,13 +1,33 @@
-import { View, Text, Pressable } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
+import { ChevronLeft } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/lib/utils";
 
+/**
+ * SettingsHeader Component
+ *
+ * Sub-screen header per docs/design-system.md: a 40pt round back button
+ * (44pt on tablet), a 17px semibold title, on the screen background with no
+ * bottom border.
+ *
+ * @example
+ * ```tsx
+ * <SettingsHeader
+ *   title="Account Settings"
+ *   rightElement={<SaveButton />}
+ * />
+ * ```
+ */
+
 interface SettingsHeaderProps {
+  /** Header title text */
   title: string;
+  /** Show back navigation button */
   showBack?: boolean;
+  /** Optional element to show on the right side */
   rightElement?: React.ReactNode;
+  /** Additional Tailwind classes */
   className?: string;
 }
 
@@ -22,25 +42,29 @@ export function SettingsHeader({
   return (
     <View
       className={cn(
-        "px-4 py-3 flex-row items-center gap-3 border-b border-border/50 bg-card",
+        "px-3 h-14 flex-row items-center gap-1 bg-background",
         className
       )}
     >
-      {showBack && (
-        <Pressable
+      {showBack ? (
+        <TouchableOpacity
           onPress={() => router.back()}
-          className="p-2 -ml-2 rounded-full active:bg-muted"
-          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+          activeOpacity={0.6}
+          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel="Back"
         >
-          <Icon as={ArrowLeft} size={22} className="text-foreground" />
-        </Pressable>
+          <Icon as={ChevronLeft} size={22} className="text-foreground" />
+        </TouchableOpacity>
+      ) : (
+        <View className="w-2" />
       )}
 
-      <Text className="flex-1 text-lg font-semibold text-foreground" numberOfLines={1}>
+      <Text className="flex-1 text-[17px] font-semibold text-foreground" numberOfLines={1}>
         {title}
       </Text>
 
-      {rightElement && <View>{rightElement}</View>}
+      {rightElement ? <View>{rightElement}</View> : null}
     </View>
   );
 }

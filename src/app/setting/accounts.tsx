@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { View, ScrollView, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
 import {
   Plus,
   Building2,
@@ -10,9 +9,9 @@ import {
   TrendingUp,
   CircleEllipsis,
   Banknote,
-  ChevronLeft,
 } from "lucide-react-native";
 import { Switch } from "@/components/ui/switch";
+import { SettingsHeader } from "@/shared/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
@@ -121,7 +120,6 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
 }
 
 export default function AccountsScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
@@ -193,29 +191,21 @@ export default function AccountsScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-      <View className={cn("px-3 h-14 flex-row items-center gap-1 bg-background", CONTENT_COLUMN_CLASS)}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          activeOpacity={0.6}
-          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-        >
-          <Icon as={ChevronLeft} size={22} className="text-foreground" />
-        </TouchableOpacity>
-        <Text className="flex-1 text-[17px] font-semibold text-foreground" numberOfLines={1}>
-          Accounts
-        </Text>
-        <TouchableOpacity
-          onPress={openAdd}
-          activeOpacity={0.6}
-          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
-          accessibilityRole="button"
-          accessibilityLabel="Add account"
-        >
-          <Icon as={Plus} size={22} className="text-foreground" />
-        </TouchableOpacity>
-      </View>
+      <SettingsHeader
+        title="Accounts"
+        className={CONTENT_COLUMN_CLASS}
+        rightElement={
+          <TouchableOpacity
+            onPress={openAdd}
+            activeOpacity={0.6}
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+            accessibilityRole="button"
+            accessibilityLabel="Add account"
+          >
+            <Icon as={Plus} size={22} className="text-foreground" />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         className={cn("flex-1", CONTENT_COLUMN_CLASS)}

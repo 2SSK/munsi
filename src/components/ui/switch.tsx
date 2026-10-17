@@ -9,23 +9,24 @@ function Switch({
   return (
     <SwitchPrimitives.Root
       className={cn(
-        'flex h-[1.15rem] w-8 shrink-0 flex-row items-center rounded-full border border-transparent shadow-sm shadow-black/5',
+        // 28x48pt track: comfortable inside a 44pt settings row.
+        'flex h-7 w-12 shrink-0 flex-row items-center rounded-full border border-transparent px-0.5',
         Platform.select({
           web: 'focus-visible:border-ring focus-visible:ring-ring/50 peer inline-flex outline-none transition-all focus-visible:ring-[3px] disabled:cursor-not-allowed',
         }),
-        props.checked ? 'bg-primary' : 'bg-input dark:bg-input/80',
+        props.checked ? 'bg-primary' : 'bg-muted-foreground/30',
         props.disabled && 'opacity-50',
         className
       )}
       {...props}>
       <SwitchPrimitives.Thumb
         className={cn(
-          'bg-background size-4 rounded-full',
+          'bg-card size-6 rounded-full shadow-sm shadow-black/10',
           Platform.select({
             web: 'pointer-events-none block ring-0 transition-transform',
           }),
           props.checked
-            ? 'dark:bg-primary-foreground translate-x-3.5'
+            ? 'dark:bg-primary-foreground translate-x-[18px]'
             : 'dark:bg-foreground translate-x-0'
         )}
       />

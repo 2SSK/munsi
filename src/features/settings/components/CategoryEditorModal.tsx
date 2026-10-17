@@ -5,12 +5,19 @@ import {
   Text,
   TextInput,
   Pressable,
+  TouchableOpacity,
   ScrollView,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePersonalStore } from '@/features/personal/stores/personalStore';
-import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/shared/utils/cn';
+import { getColors } from '@/shared/theme';
+import { DURATION, EASE_OUT_WORKLET } from '@/shared/theme/motion';
+import { useTheme } from '@/providers';
 import {
   CATEGORY_ICON_OPTIONS,
   DEFAULT_CATEGORY_ICON,
@@ -19,6 +26,40 @@ import {
   CATEGORY_COLORS,
   DEFAULT_CATEGORY_COLOR,
 } from '@/features/personal/constants/categoryColors';
+
+const LABEL_CLASS =
+  'px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+
+interface ChipProps {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}
+
+/** Selectable pill: secondary at rest, primary only when selected. */
+function Chip({ label, selected, onPress }: ChipProps) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.6}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      className={cn(
+        'h-9 md:h-11 px-4 rounded-full items-center justify-center',
+        selected ? 'bg-primary' : 'bg-secondary',
+      )}
+    >
+      <Text
+        className={cn(
+          'text-[14px] font-medium',
+          selected ? 'text-primary-foreground' : 'text-foreground',
+        )}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
 
 interface EditingCategory {
   id: string;
@@ -44,6 +85,9 @@ export default function CategoryEditorModal({
   editing,
   initialParentId,
 }: Props) {
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
   const categories = usePersonalStore((s) => s.categories);
   const createCategory = usePersonalStore((s) => s.createCategory);
   const updateCategory = usePersonalStore((s) => s.updateCategory);
@@ -105,155 +149,155 @@ export default function CategoryEditorModal({
   }, [color, createCategory, editing, iconName, name, onClose, parentId, type, updateCategory]);
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View className="flex-1 justify-end">
-        <View className="p-4 bg-card rounded-t-2xl border-t border-muted-foreground/10 max-h-[85%]">
-          <Text className="text-lg font-semibold mb-2">
-            {editing ? 'Edit Category' : 'New Category'}
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        className="flex-1 justify-end"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Pressable
+          className="absolute inset-0"
+          style={{ backgroundColor: colors.overlay }}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+        <Animated.View
+          entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
+          className="bg-card rounded-t-3xl border-t border-border max-h-[90%]"
+          style={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}
+        >
+          <View className="items-center pt-2.5 pb-1">
+            <View className="w-9 h-1 rounded-full bg-border" />
+          </View>
+          <Text className="px-5 pt-1 pb-3 text-[17px] font-semibold text-foreground">
+            {editing ? 'Edit category' : 'New category'}
           </Text>
 
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView
+            className="shrink"
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerClassName="px-5 gap-5 pb-2"
+          >
             {/* Name */}
-            <Text className="text-xs text-muted-foreground mb-1">Name</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              className="bg-card/90 rounded-md px-3 py-2 mb-3"
-              placeholder="e.g. Groceries"
-            />
-
-            {/* Type toggle */}
-            <Text className="text-xs text-muted-foreground mb-1">Type</Text>
-            <View className="flex-row gap-2 mb-3">
-              {(['expense', 'income'] as const).map((t) => (
-                <Pressable
-                  key={t}
-                  onPress={() => setType(t)}
-                  className={cn(
-                    'flex-1 px-3 py-2 rounded-md',
-                    type === t ? 'bg-primary' : 'bg-secondary'
-                  )}
-                >
-                  <Text
-                    className={cn(
-                      'text-center capitalize',
-                      type === t
-                        ? 'text-primary-foreground font-semibold'
-                        : 'text-foreground'
-                    )}
-                  >
-                    {t}
-                  </Text>
-                </Pressable>
-              ))}
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>Name</Text>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+                placeholder="e.g. Groceries"
+                placeholderClassName="text-muted-foreground"
+              />
             </View>
 
-            {/* Icon palette */}
-            <Text className="text-xs text-muted-foreground mb-1">Icon</Text>
-            <View className="flex-row flex-wrap gap-1.5 mb-3">
-              {CATEGORY_ICON_OPTIONS.map(({ name: iconId, icon: IconComponent }) => {
-                const selected = iconName === iconId;
-                return (
-                  <Pressable
-                    key={iconId}
-                    onPress={() => setIconName(iconId)}
-                    className={cn(
-                      'p-2 rounded-lg border',
-                      selected
-                        ? 'bg-primary/15 border-primary'
-                        : 'bg-secondary/40 border-transparent'
-                    )}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${iconId} icon`}
-                  >
-                    <Icon
-                      as={IconComponent}
-                      size={18}
-                      className={selected ? 'text-primary' : 'text-muted-foreground'}
-                    />
-                  </Pressable>
-                );
-              })}
+            {/* Type */}
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>Type</Text>
+              <View className="flex-row gap-2">
+                {(['expense', 'income'] as const).map((t) => (
+                  <Chip key={t} label={t === 'income' ? 'Income' : 'Expense'} selected={type === t} onPress={() => setType(t)} />
+                ))}
+              </View>
             </View>
 
-            {/* Color palette */}
-            <Text className="text-xs text-muted-foreground mb-1">Color</Text>
-            <View className="flex-row flex-wrap gap-2 mb-3">
-              {CATEGORY_COLORS.map((c) => {
-                const selected = color.toUpperCase() === c.toUpperCase();
-                return (
-                  <Pressable
-                    key={c}
-                    onPress={() => setColor(c)}
-                    className={cn(
-                      'w-8 h-8 rounded-full items-center justify-center border border-border/40',
-                      selected && 'border-primary border-2'
-                    )}
-                    style={{ backgroundColor: c }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`color ${c}`}
-                  />
-                );
-              })}
+            {/* Icon palette: calm grid of tiles, selected = primary border */}
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>Icon</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {CATEGORY_ICON_OPTIONS.map(({ name: iconId, icon: IconComponent }) => {
+                  const selected = iconName === iconId;
+                  return (
+                    <TouchableOpacity
+                      key={iconId}
+                      onPress={() => setIconName(iconId)}
+                      activeOpacity={0.6}
+                      className={cn(
+                        'w-11 h-11 rounded-xl bg-secondary items-center justify-center border',
+                        selected ? 'border-primary' : 'border-transparent'
+                      )}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${iconId} icon`}
+                      accessibilityState={{ selected }}
+                    >
+                      <Icon
+                        as={IconComponent}
+                        size={18}
+                        className={selected ? 'text-primary' : 'text-secondary-foreground'}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Colour palette: category colours are data, applied via style */}
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>Color</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {CATEGORY_COLORS.map((c) => {
+                  const selected = color.toUpperCase() === c.toUpperCase();
+                  return (
+                    <TouchableOpacity
+                      key={c}
+                      onPress={() => setColor(c)}
+                      activeOpacity={0.6}
+                      className={cn(
+                        'w-11 h-11 rounded-full items-center justify-center border-2',
+                        selected ? 'border-primary' : 'border-transparent'
+                      )}
+                      accessibilityRole="button"
+                      accessibilityLabel={`color ${c}`}
+                      accessibilityState={{ selected }}
+                    >
+                      <View className="w-8 h-8 rounded-full" style={{ backgroundColor: c }} />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
 
             {/* Parent selector (only when options exist) */}
             {parentOptions.length > 0 && (
-              <>
-                <Text className="text-xs text-muted-foreground mb-1">Parent</Text>
-                <View className="flex-row flex-wrap gap-2 mb-4">
-                  <Pressable
-                    onPress={() => setParentId(null)}
-                    className={cn(
-                      'px-3 py-2 rounded-md',
-                      parentId == null ? 'bg-primary' : 'bg-secondary'
-                    )}
-                  >
-                    <Text
-                      className={cn(
-                        parentId == null
-                          ? 'text-primary-foreground'
-                          : 'text-foreground'
-                      )}
-                    >
-                      None
-                    </Text>
-                  </Pressable>
+              <View className="gap-2">
+                <Text className={LABEL_CLASS}>Parent</Text>
+                <View className="flex-row flex-wrap gap-2">
+                  <Chip label="None" selected={parentId == null} onPress={() => setParentId(null)} />
                   {parentOptions.map((p) => (
-                    <Pressable
+                    <Chip
                       key={p.id}
+                      label={p.name}
+                      selected={parentId === p.id}
                       onPress={() => setParentId(p.id)}
-                      className={cn(
-                        'px-3 py-2 rounded-md',
-                        parentId === p.id ? 'bg-primary' : 'bg-secondary'
-                      )}
-                    >
-                      <Text
-                        className={cn(
-                          parentId === p.id
-                            ? 'text-primary-foreground'
-                            : 'text-foreground'
-                        )}
-                      >
-                        {p.name}
-                      </Text>
-                    </Pressable>
+                    />
                   ))}
                 </View>
-              </>
+              </View>
             )}
           </ScrollView>
 
-          <View className="flex-row justify-end gap-2 pt-2">
-            <Button variant="ghost" onPress={onClose}>
-              Cancel
-            </Button>
-            <Button onPress={handleSave}>
-              {editing ? 'Save' : 'Create'}
-            </Button>
+          <View className="flex-row gap-3 px-5 pt-4">
+            <TouchableOpacity
+              onPress={onClose}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              className="flex-1 bg-secondary rounded-full h-12 items-center justify-center"
+            >
+              <Text className="text-[15px] font-semibold text-foreground">Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSave}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              className="flex-1 bg-primary rounded-full h-12 items-center justify-center"
+            >
+              <Text className="text-[15px] font-semibold text-primary-foreground">
+                {editing ? 'Save' : 'Create'}
+              </Text>
+            </TouchableOpacity>
           </View>
-        </View>
-      </View>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

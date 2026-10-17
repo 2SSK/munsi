@@ -1,8 +1,22 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Modal, View, Text, TextInput, Pressable } from 'react-native';
+import {
+  Modal,
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  TouchableOpacity,
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePersonalStore } from '@/features/personal/stores/personalStore';
-import { Button } from '@/components/ui/button';
 import { cn } from '@/shared/utils/cn';
+import { getColors } from '@/shared/theme';
+import { DURATION, EASE_OUT_WORKLET } from '@/shared/theme/motion';
+import { useTheme } from '@/providers';
 import { CURRENCIES } from '@/features/settings/constants';
 import type { Account } from '@/types';
 import type { CreateAccountInput, UpdateAccountInput } from '@/features/personal/types';
@@ -25,6 +39,43 @@ export const ACCOUNT_TYPE_LABELS: Record<Account['type'], string> = {
   other: 'Other',
 };
 
+const LABEL_CLASS =
+  'px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+const INPUT_CLASS = 'bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground';
+
+interface ChipProps {
+  label: string;
+  selected: boolean;
+  mono?: boolean;
+  onPress: () => void;
+}
+
+/** Selectable pill: secondary at rest, primary only when selected. */
+function Chip({ label, selected, mono, onPress }: ChipProps) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.6}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      className={cn(
+        'h-9 md:h-11 px-4 rounded-full items-center justify-center',
+        selected ? 'bg-primary' : 'bg-secondary',
+      )}
+    >
+      <Text
+        className={cn(
+          'text-[14px] font-medium',
+          mono && 'font-mono',
+          selected ? 'text-primary-foreground' : 'text-foreground',
+        )}
+      >
+        {label}
+      </Text>
+    </TouchableOpacity>
+  );
+}
+
 interface Props {
   visible: boolean;
   onClose: () => void;
@@ -32,6 +83,9 @@ interface Props {
 }
 
 export default function AccountEditorModal({ visible, onClose, editing }: Props) {
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
   const createAccount = usePersonalStore((s) => s.createAccount);
   const updateAccount = usePersonalStore((s) => s.updateAccount);
 
@@ -91,86 +145,135 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
     onClose();
   }, [balance, createAccount, creditLimit, currency, editing, name, onClose, type, updateAccount]);
 
+  const canSave = !!name.trim();
+
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View className="flex-1 justify-end">
-        <View className="p-4 bg-card rounded-t-2xl border-t border-muted-foreground/10">
-          <Text className="text-lg font-semibold mb-2">
-            {editing ? 'Edit Account' : 'New Account'}
+    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
+      <KeyboardAvoidingView
+        className="flex-1 justify-end"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Pressable
+          className="absolute inset-0"
+          style={{ backgroundColor: colors.overlay }}
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+        <Animated.View
+          entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
+          className="bg-card rounded-t-3xl border-t border-border max-h-[90%]"
+          style={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}
+        >
+          <View className="items-center pt-2.5 pb-1">
+            <View className="w-9 h-1 rounded-full bg-border" />
+          </View>
+          <Text className="px-5 pt-1 pb-3 text-[17px] font-semibold text-foreground">
+            {editing ? 'Edit account' : 'New account'}
           </Text>
 
-          <Text className="text-xs text-muted-foreground mb-1">Name</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            className="bg-card/90 rounded-md px-3 py-2 mb-3"
-            placeholder="e.g. HDFC Savings"
-          />
-
-          <Text className="text-xs text-muted-foreground mb-1">Type</Text>
-          <View className="flex-row flex-wrap gap-2 mb-3">
-            {ACCOUNT_TYPES.map((t) => (
-              <Pressable
-                key={t}
-                onPress={() => setType(t)}
-                className={cn('px-3 py-2 rounded-md', type === t ? 'bg-primary' : 'bg-secondary')}
-              >
-                <Text className={type === t ? 'text-primary-foreground' : 'text-foreground'}>
-                  {ACCOUNT_TYPE_LABELS[t]}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text className="text-xs text-muted-foreground mb-1">Currency</Text>
-          <View className="flex-row flex-wrap gap-2 mb-3">
-            {CURRENCIES.map((c) => (
-              <Pressable
-                key={c.code}
-                onPress={() => setCurrency(c.code)}
-                className={cn('px-3 py-2 rounded-md', currency === c.code ? 'bg-primary' : 'bg-secondary')}
-              >
-                <Text className={currency === c.code ? 'text-primary-foreground' : 'text-foreground'}>
-                  {c.code}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text className="text-xs text-muted-foreground mb-1">
-            Opening Balance {editing ? '(optional)' : ''}
-          </Text>
-          <TextInput
-            value={balance}
-            onChangeText={setBalance}
-            keyboardType="decimal-pad"
-            className="bg-card/90 rounded-md px-3 py-2 mb-3"
-            placeholder="0.00"
-          />
-
-          {type === 'credit' && (
-            <>
-              <Text className="text-xs text-muted-foreground mb-1">Credit Limit (optional)</Text>
+          <ScrollView
+            className="shrink"
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerClassName="px-5 gap-5 pb-2"
+          >
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>Name</Text>
               <TextInput
-                value={creditLimit}
-                onChangeText={setCreditLimit}
-                keyboardType="decimal-pad"
-                className="bg-card/90 rounded-md px-3 py-2 mb-3"
-                placeholder="e.g. 50000"
+                value={name}
+                onChangeText={setName}
+                className={INPUT_CLASS}
+                placeholder="e.g. HDFC Savings"
+                placeholderClassName="text-muted-foreground"
               />
-            </>
-          )}
+            </View>
 
-          <View className="flex-row justify-end gap-2">
-            <Button variant="ghost" onPress={onClose}>
-              Cancel
-            </Button>
-            <Button onPress={handleSave} disabled={!name.trim()}>
-              {editing ? 'Save' : 'Create'}
-            </Button>
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>Type</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {ACCOUNT_TYPES.map((t) => (
+                  <Chip
+                    key={t}
+                    label={ACCOUNT_TYPE_LABELS[t]}
+                    selected={type === t}
+                    onPress={() => setType(t)}
+                  />
+                ))}
+              </View>
+            </View>
+
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>Currency</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {CURRENCIES.map((c) => (
+                  <Chip
+                    key={c.code}
+                    label={c.code}
+                    mono
+                    selected={currency === c.code}
+                    onPress={() => setCurrency(c.code)}
+                  />
+                ))}
+              </View>
+            </View>
+
+            <View className="gap-2">
+              <Text className={LABEL_CLASS}>
+                Opening balance{editing ? ' (optional)' : ''}
+              </Text>
+              <TextInput
+                value={balance}
+                onChangeText={setBalance}
+                keyboardType="decimal-pad"
+                className={cn(INPUT_CLASS, 'font-mono')}
+                placeholder="0.00"
+                placeholderClassName="text-muted-foreground"
+              />
+            </View>
+
+            {type === 'credit' && (
+              <View className="gap-2">
+                <Text className={LABEL_CLASS}>Credit limit (optional)</Text>
+                <TextInput
+                  value={creditLimit}
+                  onChangeText={setCreditLimit}
+                  keyboardType="decimal-pad"
+                  className={cn(INPUT_CLASS, 'font-mono')}
+                  placeholder="e.g. 50000"
+                  placeholderClassName="text-muted-foreground"
+                />
+              </View>
+            )}
+          </ScrollView>
+
+          <View className="flex-row gap-3 px-5 pt-4">
+            <TouchableOpacity
+              onPress={onClose}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              className="flex-1 bg-secondary rounded-full h-12 items-center justify-center"
+            >
+              <Text className="text-[15px] font-semibold text-foreground">Cancel</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSave}
+              disabled={!canSave}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSave }}
+              className={cn(
+                'flex-1 bg-primary rounded-full h-12 items-center justify-center',
+                !canSave && 'opacity-50',
+              )}
+            >
+              <Text className="text-[15px] font-semibold text-primary-foreground">
+                {editing ? 'Save' : 'Create'}
+              </Text>
+            </TouchableOpacity>
           </View>
-        </View>
-      </View>
+        </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
