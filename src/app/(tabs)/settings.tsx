@@ -1,6 +1,8 @@
 import { View, Text, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { useTheme } from "@/providers";
+import { getColors } from "@/shared/theme";
 import {
   Settings,
   Wallet,
@@ -124,6 +126,9 @@ const menuItems = [
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  // Raw lucide icon: className is ignored on native, so pass the colour.
+  const heartColor = getColors(isDark).expense;
 
   const handleNavigate = (screen: (typeof menuItems)[number]["id"]) => {
     console.log(`Navigating to: /setting/${screen}`);
@@ -163,11 +168,7 @@ export default function SettingsScreen() {
           <Text className="text-sm text-muted-foreground">Munsi v1.0.0</Text>
           <View className="flex-row items-center mt-1">
             <Text className="text-xs text-muted-foreground">Made with </Text>
-            <Heart
-              className="text-destructive mx-1"
-              size={12}
-              fill="currentColor"
-            />
+            <Heart color={heartColor} fill={heartColor} size={12} style={{ marginHorizontal: 4 }} />
             <Text className="text-xs text-muted-foreground">
               {" "}
               for finance tracking
