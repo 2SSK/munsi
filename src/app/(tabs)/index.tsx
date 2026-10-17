@@ -102,21 +102,21 @@ export default function ExpensesScreen() {
         
         {/* Stats — one card, hairline-divided columns */}
         <View className="flex-row bg-card rounded-2xl border border-border">
-          <View className="flex-1 px-4 py-3">
+          <View className="flex-1 px-3 py-3">
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Income</Text>
-            <Text className="font-mono text-[15px] tabular-nums text-success" numberOfLines={1} adjustsFontSizeToFit>
+            <Text className="font-mono text-[14px] tabular-nums text-success" numberOfLines={1} adjustsFontSizeToFit>
               +{format(stats.income)}
             </Text>
           </View>
-          <View className="flex-1 px-4 py-3 border-l border-border">
+          <View className="flex-1 px-3 py-3 border-l border-border">
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Spent</Text>
-            <Text className="font-mono text-[15px] tabular-nums text-foreground" numberOfLines={1} adjustsFontSizeToFit>
+            <Text className="font-mono text-[14px] tabular-nums text-foreground" numberOfLines={1} adjustsFontSizeToFit>
               -{format(stats.expenses)}
             </Text>
           </View>
-          <View className="flex-1 px-4 py-3 border-l border-border">
+          <View className="flex-1 px-3 py-3 border-l border-border">
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Balance</Text>
-            <Text className={`font-mono text-[15px] tabular-nums ${stats.balance >= 0 ? 'text-foreground' : 'text-expense'}`} numberOfLines={1} adjustsFontSizeToFit>
+            <Text className={`font-mono text-[14px] tabular-nums ${stats.balance >= 0 ? 'text-foreground' : 'text-expense'}`} numberOfLines={1} adjustsFontSizeToFit>
               {format(stats.balance)}
             </Text>
           </View>

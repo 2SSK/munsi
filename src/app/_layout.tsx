@@ -5,6 +5,7 @@ import { cssInterop } from "nativewind";
 import { Text, View, ActivityIndicator, Platform } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import * as WebBrowser from "expo-web-browser";
+import { useFonts } from "expo-font";
 import { cn } from "@/shared/utils";
 import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from "@react-navigation/native";
 import { tokens } from "@/shared/theme";
@@ -121,6 +122,13 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  // Native builds embed this via the expo-font config plugin; web has no such
+  // step, so register it at runtime too (font-mono would fall back to serif).
+  // Non-blocking: text renders in the fallback until the face arrives.
+  useFonts({
+    "JetBrainsMono-Medium": require("../assets/fonts/JetBrainsMono-Medium.ttf"),
+  });
+
   useEffect(() => {
     // Web only: closes the auth popup once it navigates back with the OAuth
     // callback. Must run on the page that opened it (same origin), and

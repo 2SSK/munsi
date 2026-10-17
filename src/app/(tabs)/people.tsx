@@ -92,27 +92,30 @@ export default function PeopleScreen() {
       {/* Header with Search */}
       <View
         className={cn(
-          "px-5 py-4 bg-background border-b border-border/50 sticky top-0 z-10",
+          "px-5 pt-3 pb-4 bg-background sticky top-0 z-10",
           CONTENT_COLUMN_CLASS
         )}
       >
+        <Text className="text-[28px] font-semibold tracking-tight text-foreground mb-3">
+          People
+        </Text>
         <View className="relative">
           <View className="absolute left-3 top-3 z-10">
-            <Icon as={Search} size={18} className="text-muted-foreground" />
+            <Icon as={Search} size={16} className="text-muted-foreground" />
           </View>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search people..."
             placeholderClassName="text-muted-foreground"
-            className="w-full bg-secondary text-foreground rounded-xl pl-10 pr-4 py-3 border-0 font-medium"
+            className="w-full bg-secondary text-foreground rounded-xl pl-9 pr-4 h-10 text-sm border-0"
           />
         </View>
       </View>
 
       <ScrollView
         className={cn("flex-1 px-5", CONTENT_COLUMN_CLASS)}
-        contentContainerClassName="py-4 pb-24"
+        contentContainerClassName="pb-28"
       >
         {isLoadingPeople && filteredPeople.length === 0 ? (
           <View className="items-center justify-center py-20">
@@ -140,28 +143,33 @@ export default function PeopleScreen() {
             </TouchableOpacity>
           </View>
         ) : filteredPeople.length > 0 ? (
-          <View className="gap-3">
-            {filteredPeople.map((person) => (
+          <View className="bg-card rounded-2xl border border-border overflow-hidden">
+            {filteredPeople.map((person, index) => (
               <TouchableOpacity
                 key={person.id}
                 onPress={() => router.push(`/people/${person.id}`)}
-                activeOpacity={0.7}
-                className="w-full bg-card rounded-xl p-4 border border-border/50 flex-row items-center gap-4"
+                activeOpacity={0.6}
+                className={cn(
+                  "w-full px-4 py-3.5 flex-row items-center gap-3",
+                  index > 0 && "border-t border-border",
+                )}
               >
-                {/* Avatar */}
-                <View className="w-12 h-12 rounded-full bg-secondary flex items-center justify-center">
-                  <Icon as={User} size={20} className="text-muted-foreground" />
+                {/* Avatar: initial, not a stock glyph */}
+                <View className="w-10 h-10 rounded-full bg-secondary items-center justify-center">
+                  <Text className="text-[15px] font-semibold text-secondary-foreground">
+                    {person.name.trim().charAt(0).toUpperCase()}
+                  </Text>
                 </View>
 
                 {/* Info */}
                 <View className="flex-1">
                   <Text
-                    className="font-semibold text-foreground text-base"
+                    className="text-[15px] font-medium text-foreground"
                     numberOfLines={1}
                   >
                     {person.name}
                   </Text>
-                  <Text className="text-sm text-muted-foreground mt-0.5">
+                  <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
                     {person.transactionCount} transactions
                     {person.interestRate
                       ? ` · ${person.interestRate}%/mo`
@@ -169,40 +177,31 @@ export default function PeopleScreen() {
                   </Text>
                 </View>
 
-                {/* Balance */}
+                {/* Balance: amount carries the colour, the label stays quiet */}
                 <View className="items-end">
-                  <Text
-                    className={cn(
-                      "font-semibold text-sm",
-                      person.balance > 0
-                        ? "text-green-500"
-                        : person.balance < 0
-                          ? "text-red-500"
-                          : "text-muted-foreground",
-                    )}
-                  >
-                    {person.balance > 0
-                      ? "They owe"
-                      : person.balance < 0
-                        ? "You owe"
-                        : "Settled"}
-                  </Text>
-                  {person.balance !== 0 && (
+                  {person.balance !== 0 ? (
                     <Text
                       className={cn(
-                        "text-sm font-medium mt-0.5 tabular-nums",
-                        person.balance > 0 ? "text-green-500" : "text-red-500",
+                        "font-mono text-[14px] tabular-nums",
+                        person.balance > 0 ? "text-success" : "text-expense",
                       )}
                     >
                       {formatCurrency(person.balance)}
                     </Text>
-                  )}
+                  ) : null}
+                  <Text className="text-[12px] text-muted-foreground mt-0.5">
+                    {person.balance > 0
+                      ? "owes you"
+                      : person.balance < 0
+                        ? "you owe"
+                        : "settled"}
+                  </Text>
                 </View>
 
                 <Icon
                   as={ChevronRight}
-                  size={18}
-                  className="text-muted-foreground ml-1"
+                  size={16}
+                  className="text-muted-foreground"
                 />
               </TouchableOpacity>
             ))}

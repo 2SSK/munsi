@@ -74,43 +74,43 @@ export default function BusinessScreen() {
       >
         {/* Total Monthly Income Card */}
         <View className="px-5 pb-4 mt-4">
-          <View className="bg-card rounded-2xl p-5 border border-border/50">
+          <View className="bg-card rounded-2xl p-5 border border-border">
             <View className="flex-row items-center gap-2 mb-2">
-              <Icon as={TrendingUp} size={16} className="text-green-500" />
-              <Text className="text-sm font-medium text-green-500">
-                Monthly Income
+              <Icon as={TrendingUp} size={14} className="text-success" />
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                Monthly income
               </Text>
             </View>
-            <Text className="text-3xl font-bold tabular-nums text-green-500">
+            <Text className="font-mono text-[30px] tabular-nums text-foreground">
               {formatCurrency(
                 businesses.reduce((sum, s) => sum + s.monthlyIncome, 0),
               )}
             </Text>
-            <Text className="text-sm text-muted-foreground mt-1">
-              From {businesses.length} sources
+            <Text className="text-[13px] text-muted-foreground mt-1">
+              from {businesses.length} sources
             </Text>
           </View>
         </View>
 
         {/* Income Sources List */}
         <View className="px-5">
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="font-semibold text-foreground text-base">
-              Income Sources
+          <View className="flex-row items-center justify-between mb-2 px-1">
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Income sources
             </Text>
             <TouchableOpacity
               onPress={() => setShowAddSheet(true)}
               activeOpacity={0.7}
             >
               <Text className="text-sm text-primary font-medium">
-                Add Source
+                Add
               </Text>
             </TouchableOpacity>
           </View>
 
           {isLoading ? (
             <View className="py-20 items-center">
-              <ActivityIndicator size="small" />
+              <ActivityIndicator size="small" className="text-muted-foreground" />
               <Text className="text-sm text-muted-foreground mt-3">
                 Loading sources...
               </Text>
@@ -141,28 +141,31 @@ export default function BusinessScreen() {
               </TouchableOpacity>
             </View>
           ) : businesses.length > 0 ? (
-            <View className="gap-3">
-              {businesses.map((source) => (
+            <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {businesses.map((source, index) => (
                 <TouchableOpacity
                   key={source.id}
                   onPress={() => router.push(`/business/${source.id}`)}
-                  activeOpacity={0.7}
-                  className="w-full bg-card rounded-xl p-4 border border-border/50 flex-row items-center gap-4"
+                  activeOpacity={0.6}
+                  className={cn(
+                    "w-full px-4 py-3.5 flex-row items-center gap-3",
+                    index > 0 && "border-t border-border",
+                  )}
                 >
                   {/* Icon */}
-                  <View className="w-12 h-12 rounded-full bg-green-500/15 flex items-center justify-center">
-                    <Icon as={Briefcase} size={20} className="text-green-500" />
+                  <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center">
+                    <Icon as={Briefcase} size={18} className="text-secondary-foreground" />
                   </View>
 
                   {/* Info */}
                   <View className="flex-1">
                     <Text
-                      className="font-semibold text-foreground text-base"
+                      className="text-[15px] font-medium text-foreground"
                       numberOfLines={1}
                     >
                       {source.name}
                     </Text>
-                    <Text className="text-sm text-muted-foreground mt-0.5">
+                    <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
                       {getTypeLabel(source.type)} •{" "}
                       {formatLastActivity(source.lastActivity)}
                     </Text>
@@ -170,18 +173,18 @@ export default function BusinessScreen() {
 
                   {/* Amount */}
                   <View className="items-end">
-                    <Text className="font-semibold text-green-500 text-sm tabular-nums">
+                    <Text className="font-mono text-[14px] tabular-nums text-success">
                       +{formatCurrency(source.monthlyIncome)}
                     </Text>
-                    <Text className="text-xs text-muted-foreground mt-0.5">
+                    <Text className="text-[12px] text-muted-foreground mt-0.5">
                       this month
                     </Text>
                   </View>
 
                   <Icon
                     as={ChevronRight}
-                    size={18}
-                    className="text-muted-foreground ml-1"
+                    size={16}
+                    className="text-muted-foreground"
                   />
                 </TouchableOpacity>
               ))}
