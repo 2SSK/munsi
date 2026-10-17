@@ -13,6 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { Button } from "@/components/ui/button";
+import { FloatingButton } from "@/shared/ui/floating-button";
 import { Icon } from "@/components/ui/icon";
 import {
   useBusinessStore,
@@ -206,20 +207,12 @@ export default function BusinessScreen() {
       </ScrollView>
 
       {/* FAB */}
-      <TouchableOpacity
+      <FloatingButton
+        icon={Plus}
         onPress={() => setShowAddSheet(true)}
-        activeOpacity={0.8}
-        className="absolute bottom-24 right-5 w-14 h-14 bg-primary rounded-full items-center justify-center z-50"
-        style={{
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 4.65,
-          elevation: 8,
-        }}
-      >
-        <Icon as={Plus} size={24} className="text-primary-foreground" />
-      </TouchableOpacity>
+        accessibilityLabel="Add income source"
+        className="z-50"
+      />
 
       {/* Add Source Sheet */}
       <AddTransactionSheet
@@ -236,7 +229,7 @@ export default function BusinessScreen() {
               value={newSourceName}
               onChangeText={setNewSourceName}
               placeholder="e.g., Primary Salary"
-              placeholderTextColor="#94a3b8"
+              placeholderClassName="text-muted-foreground"
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
             />
           </View>

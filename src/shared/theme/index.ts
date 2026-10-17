@@ -2,41 +2,43 @@
  * Shared Theme System
  * 
  * Centralized theme configuration with design tokens for light and dark modes.
- * Based on Tokyo Night color scheme for consistent, accessible UI.
+ * Tokyo Night, value-for-value with global.css (keep the two in sync) and the
+ * sskbtw.xyz / desktop palette.
  * 
  * Usage:
  * import { tokens, colors, getColors } from '@/shared/theme';
  */
 
 const lightTokens = {
-  background: "#f6f7f9",
-  "background-secondary": "#edeff2",
-  foreground: "#0f1729",
+  background: "#f7f7f9",
+  "background-secondary": "#eeeff3",
+  foreground: "#1a1b26",
   card: "#ffffff",
-  "card-foreground": "#0f1729",
+  "card-foreground": "#1a1b26",
   popover: "#ffffff",
-  "popover-foreground": "#0f1729",
-  primary: "#3173dd",
+  "popover-foreground": "#1a1b26",
+  primary: "#2a6fdb",
   "primary-foreground": "#ffffff",
-  secondary: "#e2e4e9",
-  "secondary-foreground": "#1b294b",
-  muted: "#e8eaed",
-  "muted-foreground": "#6b7280",
-  accent: "#3173dd",
+  secondary: "#eeeff3",
+  "secondary-foreground": "#565a6e",
+  muted: "#ebecf0",
+  "muted-foreground": "#858aa0",
+  accent: "#2a6fdb",
   "accent-foreground": "#ffffff",
-  success: "#25a777",
+  success: "#3d7a2f",
   "success-foreground": "#ffffff",
-  expense: "#d74242",
+  expense: "#d6335a",
   "expense-foreground": "#ffffff",
-  destructive: "#d74242",
+  warning: "#b15c00",
+  destructive: "#d6335a",
   "destructive-foreground": "#ffffff",
-  border: "#dcdfe4",
-  input: "#dcdfe4",
-  ring: "#3173dd",
+  border: "#e5e6ec",
+  input: "#e5e6ec",
+  ring: "#2a6fdb",
   "tab-bar": "#ffffff",
-  "tab-inactive": "#858b99",
-  "tab-active": "#3173dd",
-  overlay: "rgba(30, 41, 59, 0.4)",
+  "tab-inactive": "#858aa0",
+  "tab-active": "#2a6fdb",
+  overlay: "rgba(26, 27, 38, 0.4)",
 } as const;
 
 /**
@@ -52,33 +54,34 @@ export type ColorScheme = ThemeTokens;
 export const tokens: Record<'light' | 'dark', ColorScheme> = {
   light: lightTokens,
   dark: {
-    background: "#161927",
-    "background-secondary": "#1c1f31",
-    foreground: "#f0f1f5",
-    card: "#1e2134",
-    "card-foreground": "#f0f1f5",
-    popover: "#1a1d2d",
-    "popover-foreground": "#f0f1f5",
-    primary: "#65c8f6",
-    "primary-foreground": "#161927",
-    secondary: "#2d3043",
-    "secondary-foreground": "#dadee7",
-    muted: "#292c3d",
-    "muted-foreground": "#7c879c",
-    accent: "#65c8f6",
-    "accent-foreground": "#161927",
-    success: "#36d399",
-    "success-foreground": "#161927",
-    expense: "#e55d5d",
-    "expense-foreground": "#ffffff",
-    destructive: "#e55d5d",
-    "destructive-foreground": "#ffffff",
-    border: "#2d3043",
-    input: "#313449",
-    ring: "#65c8f6",
-    "tab-bar": "#1a1d2d",
-    "tab-inactive": "#6e7a91",
-    "tab-active": "#65c8f6",
+    background: "#1a1b26",
+    "background-secondary": "#16161e",
+    foreground: "#c0caf5",
+    card: "#1f2335",
+    "card-foreground": "#c0caf5",
+    popover: "#1f2335",
+    "popover-foreground": "#c0caf5",
+    primary: "#7aa2f7",
+    "primary-foreground": "#1a1b26",
+    secondary: "#292e42",
+    "secondary-foreground": "#a9b1d6",
+    muted: "#24283b",
+    "muted-foreground": "#737aa2",
+    accent: "#7aa2f7",
+    "accent-foreground": "#1a1b26",
+    success: "#9ece6a",
+    "success-foreground": "#1a1b26",
+    expense: "#f7768e",
+    "expense-foreground": "#1a1b26",
+    warning: "#e0af68",
+    destructive: "#f7768e",
+    "destructive-foreground": "#1a1b26",
+    border: "#2c3047",
+    input: "#2c3047",
+    ring: "#7aa2f7",
+    "tab-bar": "#1f2335",
+    "tab-inactive": "#737aa2",
+    "tab-active": "#7aa2f7",
     overlay: "rgba(0, 0, 0, 0.6)",
   },
 };
@@ -98,3 +101,5 @@ export const colors = tokens;
  */
 export const getColors = (isDark: boolean): ColorScheme => 
   isDark ? tokens.dark : tokens.light;
+
+export * from './motion';

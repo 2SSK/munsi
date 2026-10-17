@@ -477,7 +477,7 @@ export default function BusinessDetailScreen() {
               </Text>
               <TextInput
                 placeholder="What's this for?"
-                placeholderTextColor="#94a3b8"
+                placeholderClassName="text-muted-foreground"
                 value={description}
                 onChangeText={setDescription}
                 className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"

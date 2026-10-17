@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TransactionRow } from '@/components/TransactionRow';
 import { CONTENT_COLUMN_CLASS, contentColumnStyle } from '@/components/layout/ContentColumn';
+import { FloatingButton } from '@/shared/ui/floating-button';
 import { Icon } from '@/components/ui/icon';
 import {
   usePersonalStore,
@@ -66,7 +67,7 @@ export default function ExpensesScreen() {
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       
       {/* Header & Stats */}
-      <View className={`px-5 py-4 bg-background/95 border-b border-border/50 z-10 ${CONTENT_COLUMN_CLASS}`}>
+      <View className={`px-5 pt-3 pb-4 bg-background z-10 ${CONTENT_COLUMN_CLASS}`}>
         {/* Month Navigation */}
         <View className="flex-row items-center justify-between mb-4">
           <View className="flex-row items-center gap-1">
@@ -99,23 +100,23 @@ export default function ExpensesScreen() {
           </Pressable>
         </View>
         
-        {/* Stats Grid */}
-        <View className="flex-row gap-2">
-          <View className="flex-1 bg-card rounded-xl p-3 border border-border/50">
-            <Text className="text-[10px] text-muted-foreground mb-0.5">Income</Text>
-            <Text className="text-sm font-semibold text-success">
+        {/* Stats — one card, hairline-divided columns */}
+        <View className="flex-row bg-card rounded-2xl border border-border">
+          <View className="flex-1 px-4 py-3">
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Income</Text>
+            <Text className="font-mono text-[15px] tabular-nums text-success" numberOfLines={1} adjustsFontSizeToFit>
               +{format(stats.income)}
             </Text>
           </View>
-          <View className="flex-1 bg-card rounded-xl p-3 border border-border/50">
-            <Text className="text-[10px] text-muted-foreground mb-0.5">Expenses</Text>
-            <Text className="text-sm font-semibold text-expense">
+          <View className="flex-1 px-4 py-3 border-l border-border">
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Spent</Text>
+            <Text className="font-mono text-[15px] tabular-nums text-foreground" numberOfLines={1} adjustsFontSizeToFit>
               -{format(stats.expenses)}
             </Text>
           </View>
-          <View className="flex-1 bg-card rounded-xl p-3 border border-border/50">
-            <Text className="text-[10px] text-muted-foreground mb-0.5">Balance</Text>
-            <Text className={`text-sm font-semibold ${stats.balance >= 0 ? 'text-success' : 'text-expense'}`}>
+          <View className="flex-1 px-4 py-3 border-l border-border">
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Balance</Text>
+            <Text className={`font-mono text-[15px] tabular-nums ${stats.balance >= 0 ? 'text-foreground' : 'text-expense'}`} numberOfLines={1} adjustsFontSizeToFit>
               {format(stats.balance)}
             </Text>
           </View>
@@ -129,7 +130,7 @@ export default function ExpensesScreen() {
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="Search transactions..."
-              placeholderTextColor="#94a3b8"
+              placeholderClassName="text-muted-foreground"
               className="flex-1 text-sm text-foreground"
               returnKeyType="search"
               autoCorrect={false}
@@ -160,8 +161,8 @@ export default function ExpensesScreen() {
           />
         )}
         renderSectionHeader={({ section: { label } }) => (
-          <View className="bg-background px-5 py-2 border-b border-border/30">
-            <Text className="text-xs font-semibold text-muted-foreground uppercase">{label}</Text>
+          <View className="bg-background px-5 pt-5 pb-1.5">
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</Text>
           </View>
         )}
         contentContainerStyle={{ paddingBottom: 100 }}
@@ -170,7 +171,7 @@ export default function ExpensesScreen() {
         ListEmptyComponent={
           isLoading && visibleTransactions.length === 0 ? (
             <View className="items-center justify-center py-20 px-5">
-              <ActivityIndicator color="#94a3b8" />
+              <ActivityIndicator className="text-muted-foreground" />
             </View>
           ) : error && visibleTransactions.length === 0 ? (
             <View className="items-center justify-center py-20 px-5">
@@ -218,19 +219,12 @@ export default function ExpensesScreen() {
       />
 
       {/* FAB - Navigate to full create transaction screen */}
-      <Pressable
+      <FloatingButton
+        icon={Plus}
         onPress={() => router.push('/create-transaction' as any)}
-        className="absolute bottom-24 right-5 w-14 h-14 bg-primary rounded-full items-center justify-center z-50 active:bg-primary/90"
-        style={{
-          shadowColor: "#000",
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 4.65,
-          elevation: 8,
-        }}
-      >
-        <Icon as={Plus} size={24} className="text-primary-foreground" />
-      </Pressable>
+        accessibilityLabel="Add transaction"
+        className="z-50"
+      />
     </SafeAreaView>
   );
 }

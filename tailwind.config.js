@@ -40,7 +40,9 @@ module.exports = {
         overlay: "hsl(var(--overlay))",
       },
       fontFamily: {
-        mono: ['JetBrainsMono'],
+        // Bundled via the expo-font config plugin (app.json); the registered
+        // family is the file's PostScript name on both platforms.
+        mono: ['JetBrainsMono-Medium'],
         heading: ['SpaceMono'],
       },
     },

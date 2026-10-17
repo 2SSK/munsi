@@ -2,8 +2,9 @@ import { Tabs } from "expo-router";
 import { useTheme } from "@/providers";
 import { colors as themeColors } from "@/shared/theme";
 import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
-import { View, Text } from "react-native";
+import { View, Text, StyleSheet } from "react-native";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { TabIcon } from "@/components/layout/TabIcon";
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
@@ -17,14 +18,11 @@ export default function TabsLayout() {
         tabBarInactiveTintColor: colors["tab-inactive"],
         tabBarActiveTintColor: colors["tab-active"],
         headerShown: true,
-        tabBarShowLabel: true,
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: "500",
-        },
+        // Icons over words: the active tab is carried by the indicator pill.
+        tabBarShowLabel: false,
+        headerShadowVisible: false,
         headerStyle: {
-          backgroundColor: colors["tab-bar"],
-          borderBottomWidth: 0,
+          backgroundColor: colors.background,
         },
         headerTitleStyle: {
           fontSize: 18,
@@ -33,12 +31,13 @@ export default function TabsLayout() {
         },
         tabBarStyle: {
           backgroundColor: colors["tab-bar"],
-          borderTopWidth: 0,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: colors.border,
           position: "absolute",
           elevation: 0,
-          height: 80,
-          paddingBottom: 10,
-          paddingTop: 8,
+          height: 76,
+          paddingBottom: 12,
+          paddingTop: 12,
         },
       }}
     >
@@ -47,7 +46,9 @@ export default function TabsLayout() {
         options={{
           title: "Personal",
           headerShown: false,
-          tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon icon={Wallet} color={color} focused={focused} />
+          ),
         }}
       />
 
@@ -56,7 +57,9 @@ export default function TabsLayout() {
         options={{
           title: "People",
           headerShown: false,
-          tabBarIcon: ({ color, size }) => <Users color={color} size={size} />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon icon={Users} color={color} focused={focused} />
+          ),
         }}
       />
 
@@ -66,7 +69,7 @@ export default function TabsLayout() {
           title: "Business",
           headerTitle: () => (
             <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
-              <Text className="text-2xl font-bold text-foreground">
+              <Text className="text-[28px] font-semibold tracking-tight text-foreground">
                 Business
               </Text>
               <Text className="text-sm text-muted-foreground">
@@ -74,8 +77,8 @@ export default function TabsLayout() {
               </Text>
             </View>
           ),
-          tabBarIcon: ({ color, size }) => (
-            <Briefcase color={color} size={size} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon icon={Briefcase} color={color} focused={focused} />
           ),
         }}
       />
@@ -86,13 +89,13 @@ export default function TabsLayout() {
           title: "Settings",
           headerTitle: () => (
             <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
-              <Text className="text-2xl font-bold text-foreground">
+              <Text className="text-[28px] font-semibold tracking-tight text-foreground">
                 Settings
               </Text>
             </View>
           ),
-          tabBarIcon: ({ color, size }) => (
-            <Settings color={color} size={size} />
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon icon={Settings} color={color} focused={focused} />
           ),
         }}
       />

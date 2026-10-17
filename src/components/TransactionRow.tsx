@@ -61,7 +61,7 @@ export function TransactionRow({ transaction, onPress }: TransactionRowProps) {
   return (
     <Pressable
       onPress={onPress}
-      className="flex-row items-center gap-3 w-full px-5 py-3 active:bg-muted/50"
+      className="flex-row items-center gap-3 w-full px-5 py-3.5 active:bg-foreground/[0.03]"
     >
       {/* Category Icon */}
       <View className={`w-10 h-10 rounded-xl items-center justify-center ${styles.bg}`}>
@@ -70,18 +70,19 @@ export function TransactionRow({ transaction, onPress }: TransactionRowProps) {
       
       {/* Details */}
       <View className="flex-1">
-        <Text className="font-medium text-foreground" numberOfLines={1}>
+        <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
           {transaction.description}
         </Text>
-        <Text className="text-sm text-muted-foreground" numberOfLines={1}>
+        <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
           {transaction.account}
         </Text>
       </View>
       
       {/* Amount */}
       <View>
-        <Text className={`font-semibold tabular-nums ${
-          transaction.type === 'income' ? 'text-success' : 'text-expense'
+        {/* Only income carries colour; expenses read as plain text. */}
+        <Text className={`font-mono text-[15px] tabular-nums ${
+          transaction.type === 'income' ? 'text-success' : 'text-foreground'
         }`}>
           {transaction.type === 'income' ? '+' : '-'}{formattedAmount}
         </Text>

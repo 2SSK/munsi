@@ -310,7 +310,7 @@ export default function PersonDetailScreen() {
               value={asOfDate}
               onChangeText={setAsOfDate}
               placeholder="YYYY-MM-DD"
-              placeholderTextColor="#94a3b8"
+              placeholderClassName="text-muted-foreground"
               keyboardType="numbers-and-punctuation"
               className="flex-1 bg-secondary text-foreground rounded-lg px-3 py-2 border-0 text-sm font-medium"
             />
@@ -576,7 +576,7 @@ export default function PersonDetailScreen() {
               <View className="bg-secondary rounded-xl p-2 border border-border">
                 <TextInput
                   placeholder="Add context or details..."
-                  placeholderTextColor="#94a3b8"
+                  placeholderClassName="text-muted-foreground"
                   value={description}
                   onChangeText={setDescription}
                   className="min-h-[80px] text-foreground p-2"
