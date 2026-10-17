@@ -24,9 +24,9 @@ git commit           # small, focused commits per task
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
 | 2 — Auth (Google OAuth) | ✅ Complete (2026-10-17, device-verified) |
-| 3 — Supabase integration | 🔄 3.0–3.3 done; 3.4 (cutover) unblocked — needs Supabase access for RLS + live verification |
+| 3 — Supabase integration | 🔄 Cutover done (3.4); signed-in device pass + second-user RLS check open |
 | 3.5 — Deferred Phase 1 gaps | ✅ Complete (2026-10-17) |
-| UI — Design system (Tokyo Night) | 🔄 foundation + 4 tabs done; detail/settings screens open |
+| UI — Design system (Tokyo Night) | ✅ All screens (2026-10-17); Inter + `components/ui` dedupe open |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
 
@@ -335,16 +335,18 @@ readable by anonymous clients by design (`categories_owner_or_system_read` is
 
 ### 3.4 — Cutover & cleanup (only after all features verified)
 
-⛔ **Blocked on 3.5a.** With categories still bypassing the seam, deleting the
-mocks leaves `useCategories` as the only feature talking to the real DB, and
-`EXPO_PUBLIC_USE_API=false` would silently stop meaning "no network". Cut over
-before 3.5a lands and category management breaks in mock mode.
+**Cut over 2026-10-17** (`063d91f`). The flags are gone: the app always runs
+on Supabase with Google sign-in. The cutover surfaced three bugs that only
+existed in real mode — `useUserId` lived in MockDataProvider (so
+`useCategories` threw without it), and `peopleApi` dropped both
+`interestRate` and the ledger `category` — all fixed in the same commit.
 
-- [ ] Flip `EXPO_PUBLIC_USE_API=true`; run the full manual pass of every screen.
-- [ ] Delete mock services + mock-mode code paths + the flag (AGENTS.md: no compatibility layers). `src/services/mock/*`, mock branches in feature apis, `mock-api/` json-server file if unused.
+- [x] Remove the flag (always real). Login → tabs boot verified on Waydroid (dev-client build).
+- [ ] Signed-in manual pass of every screen on device (needs the owner's Google sign-in).
+- [x] Delete mock services + mock-mode code paths + the flag (AGENTS.md: no compatibility layers). `src/services/mock/*`, mock branches in feature apis, `mock-api/` json-server file if unused.
   - Also delete `src/services/api/client.ts` (dead — zero consumers, only re-exported by the barrels at `src/services/api/index.ts:37` and `src/services/index.ts:149`) and the now-unused `mock-api` npm script in `package.json`.
   - **Before cutover**, close the categories seam gap listed under 3.2 — otherwise deleting the mocks leaves `useCategories` as the only feature still talking to the real DB, and `EXPO_PUBLIC_USE_API=false` would stop meaning "no network".
-- [ ] `grep -rn "mockTransactions\|mockPeople\|mockAccounts\|mockIncomeSources" src` → zero.
+- [x] `grep -rn "mockTransactions\|mockPeople\|mockAccounts\|mockIncomeSources" src` → zero. (`mock-api` script + json-server dependency removed too.)
 - [ ] Confirm RLS: a second (different) Supabase user can't read the first user's rows.
 
 ### Phase 3 — Acceptance
@@ -457,8 +459,9 @@ motion = one OutCubic curve at 120/220/400 ms (`src/shared/theme/motion.ts`).
 - [x] Tab bar: icons only, workspace-style indicator pill.
 - [x] Mono amounts (font loaded at runtime for web too).
 - [x] Tabs restyled: Personal, People, Business (Settings already conformed). Verified on Expo web, light + dark.
-- [ ] Detail screens: `create-transaction`, `people/[id]`, `business/[id]`, `stats`.
-- [ ] `setting/*` screens + `login.tsx`.
+- [x] Detail screens: `create-transaction` (Money Manager-style category sheet, grouped form), `people/[id]`, `business/[id]`, `stats`.
+- [x] `setting/*` screens, shared settings components, account/category editors, switch, `login.tsx`.
+- [ ] Theme can resolve to light while the device is in dark mode (seen on Waydroid after a fast refresh) — investigate ThemeProvider's `system` resolution.
 - [ ] Inter for UI text (per-weight font families; `font-semibold` must resolve to a face on Android).
 - [ ] Delete `src/components/ui` (deprecated duplicate of `src/shared/ui`) after migrating imports.
 - [x] On-device pass on Waydroid (debug dev-client build, x86_64): mono font resolves natively; fixed three native-only bugs web hid — Reanimated rejected the RN `Easing` curve (now `EASE_OUT_WORKLET`), the tab bar sat under Android's edge-to-edge nav bar (explicit height disabled React Navigation's inset handling), and person-detail history bubbles collapsed to zero width. Open: Settings footer heart renders black on native.
