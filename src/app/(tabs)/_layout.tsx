@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { useTheme } from "@/providers";
+import { useAuth, useTheme } from "@/providers";
 import { colors as themeColors } from "@/shared/theme";
 import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
 import { View, Text, StyleSheet } from "react-native";
@@ -12,9 +12,14 @@ export default function TabsLayout() {
   // Android is edge-to-edge (SDK 54): an explicit tabBarStyle.height disables
   // React Navigation's own inset handling, so add the system nav bar back in.
   const insets = useSafeAreaInsets();
+  const { isAuthenticated } = useAuth();
 
   // Get colors based on current theme from our single source of truth
   const colors = isDark ? themeColors.dark : themeColors.light;
+
+  // AuthGate redirects in an effect, after the first render; without this
+  // the tab screens mount signed-out and fire unauthenticated fetches.
+  if (!isAuthenticated) return null;
 
   return (
     <Tabs

@@ -82,7 +82,7 @@ export default function LoginScreen() {
       ) : null}
 
       <Text className="text-[12px] text-muted-foreground mt-8 text-center">
-        Your data stays private and is only stored on your device.
+        Private to your Google account. Synced securely to the cloud.
       </Text>
     </View>
   );
