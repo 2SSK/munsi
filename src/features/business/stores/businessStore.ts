@@ -17,6 +17,7 @@
  * ```
  */
 
+import { useMemo } from 'react';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
@@ -38,6 +39,7 @@ import {
   calculateBusinessStats,
   calculateMonthlyPnL,
   calculateSingleBusinessStats,
+  withLiveStats,
 } from '../utils';
 
 // ==========================================
@@ -650,6 +652,22 @@ export function useBusinessTransactions(businessId?: string): BusinessTransactio
       if (!targetId) return [];
       return state.transactions.filter((t) => t.businessId === targetId);
     })
+  );
+}
+
+/**
+ * Businesses with stats derived from the loaded transactions (see
+ * `withLiveStats`). Use this for anything displayed — the stored columns go
+ * stale after transaction writes and "this month" must roll over.
+ */
+export function useBusinessesWithStats(): Business[] {
+  const businesses = useBusinessStore((state) => state.businesses);
+  const transactions = useBusinessStore((state) => state.transactions);
+  const now = new Date();
+  const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  return useMemo(
+    () => withLiveStats(businesses, transactions, month),
+    [businesses, transactions, month]
   );
 }
 

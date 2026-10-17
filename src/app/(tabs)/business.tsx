@@ -17,6 +17,7 @@ import { FloatingButton } from "@/shared/ui/floating-button";
 import { Icon } from "@/components/ui/icon";
 import {
   useBusinessStore,
+  useBusinessesWithStats,
   getTypeLabel,
   formatLastActivity,
   IncomeSourceType,
@@ -32,7 +33,7 @@ export default function BusinessScreen() {
     useState<IncomeSourceType>("salary");
   const [isSaving, setIsSaving] = useState(false);
 
-  const businesses = useBusinessStore((state) => state.businesses);
+  const businesses = useBusinessesWithStats();
   const isLoading = useBusinessStore((state) => state.isLoading);
   const error = useBusinessStore((state) => state.error);
   const fetchAll = useBusinessStore((state) => state.fetchAll);

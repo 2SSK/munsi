@@ -336,6 +336,49 @@ export function calculateSingleBusinessStats(
   };
 }
 
+/**
+ * Businesses with their derived stats recomputed from the transaction list.
+ *
+ * The `businesses` columns are denormalized (the `sync_business_stats` trigger
+ * keeps total/count/last-activity current server-side), but the store's copy
+ * goes stale after transaction writes, and "this month" income cannot be a
+ * stored column at all — it must roll over without a write. Deriving here
+ * keeps mock and API mode identical. Semantics mirror the trigger.
+ *
+ * @param month - 'YYYY-MM' for monthlyIncome
+ */
+export function withLiveStats(
+  businesses: Business[],
+  transactions: BusinessTransaction[],
+  month: string
+): Business[] {
+  const stats = new Map<string, { monthly: number; total: number; count: number; last: string | null }>();
+
+  for (const txn of transactions) {
+    const s = stats.get(txn.businessId) ?? { monthly: 0, total: 0, count: 0, last: null };
+    s.count += 1;
+    if (txn.type === 'income') {
+      s.total += txn.amount;
+      if (txn.date.startsWith(month)) s.monthly += txn.amount;
+    }
+    if (!s.last || txn.date > s.last) s.last = txn.date;
+    stats.set(txn.businessId, s);
+  }
+
+  const round = (n: number) => Math.round(n * 100) / 100;
+
+  return businesses.map((b) => {
+    const s = stats.get(b.id);
+    return {
+      ...b,
+      monthlyIncome: round(s?.monthly ?? 0),
+      totalIncome: round(s?.total ?? 0),
+      transactionCount: s?.count ?? 0,
+      lastActivity: s?.last?.slice(0, 10) ?? b.lastActivity,
+    };
+  });
+}
+
 // ==========================================
 // Profit & Loss
 // ==========================================
