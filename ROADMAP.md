@@ -25,7 +25,8 @@ git commit           # small, focused commits per task
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
 | 2 — Auth (Google OAuth) | ✅ Complete (2026-10-17, device-verified) |
 | 3 — Supabase integration | 🔄 3.0–3.3 done; 3.4 blocked on 3.5c/3.5d leftovers + cross-user RLS check |
-| 3.5 — Deferred Phase 1 gaps | 🔄 in progress |
+| 3.5 — Deferred Phase 1 gaps | 🔄 3 items left (3.5c FK, 3.5d denorm sync, acceptance) |
+| UI — Design system (Tokyo Night) | 🔄 foundation + 4 tabs done; detail/settings screens open |
 | 4 — Backup + export/import | ⬜ |
 | 5 — v2 backlog | ⬜ |
 
@@ -141,7 +142,7 @@ Schema anchors: `people`, `people_transactions` (has `interest`? verify columns 
 - [x] **Settle-up flow:** "Settle" button → creates a balancing `people_transaction` (payment), ledger shows net balance → 0.
 - [x] **"Balance as of date":** ledger date filter showing net balance at any past date.
 - [x] `src/app/(tabs)/people.tsx` + `src/app/people/[id].tsx`: full CRUD via store. Add person persists to the store (in-memory in mock mode).
-- [ ] **Deferred (Supabase phase):** `interest_rate` column on `people` + `interest` on `people_transactions` migration; `category` (`'principal'|'interest'`) column; phone field on person (UI placeholder `Phone` icon removed — schema has no phone column).
+- [x] **→ Moved to 3.5b (done).** ~~Deferred (Supabase phase):~~ `interest_rate` column on `people` + `interest` on `people_transactions` migration; `category` (`'principal'|'interest'`) column; phone field on person (UI placeholder `Phone` icon removed — schema has no phone column).
 
 ### 1.3 — Business: income sources + brick kiln P&L
 
@@ -151,7 +152,7 @@ Schema anchors: `businesses`, `business_transactions`. Model BUSINESS as an inco
 - [x] **Brick kiln as a first-class business** ("Shah's Brick Kiln" seed): income (brick sales) + expense categories specific to kiln ops — raw materials (coal, clay), labour, transport/trucking, utilities. (Categories constants defined in `business/utils` as `BUSINESS_CATEGORIES`; formal tree with `parent_id` landed for the personal categories pool in 1.5.)
 - [x] Monthly P&L view per business: `income − expenses` grouped by expense category — the money metric you actually care about. `calculateMonthlyPnL` util + memoized `useBusinessMonthlyPnL` selector + month navigation on the detail screen.
 - [x] `src/app/(tabs)/business.tsx` + `src/app/business/[id].tsx`: CRUD via store; add-source screen replaced by the same create-transaction form scoped to business mode (with category chips). Business tab (list + add via store, no raw mock imports).
-- [ ] **Deferred (Supabase/categories phase):** wire the business form/P&L to the shared categories tree instead of the kiln-specific `BUSINESS_CATEGORIES` keys (business transactions store category **keys** today, personal ones store category **ids**); `businesses.description`/`transaction_count` denormalized column sync in real API mode.
+- [x] **→ Moved to 3.5d** (tracked there). ~~Deferred (Supabase/categories phase):~~ wire the business form/P&L to the shared categories tree instead of the kiln-specific `BUSINESS_CATEGORIES` keys (business transactions store category **keys** today, personal ones store category **ids**); `businesses.description`/`transaction_count` denormalized column sync in real API mode.
 
 ### 1.4 — Accounts: real CRUD + recomputed balances
 
@@ -160,7 +161,7 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 - [x] `accounts` store: `list/add/update/remove`; balances recomputed from the transaction store (sum by account **name** matching) instead of a stored stale number. `Account.balance` is now the **opening balance** (set at creation); the displayed balance is `computeAccountBalance(account, transactions)` = opening + Σ(income) − Σ(expense), recomputed live via the `useComputedBalance(accountId)` selector. Optimistic create/update/delete with position-preserving rollback.
 - [x] `src/app/setting/accounts.tsx`: store-backed list with add/edit/delete + active toggle (Switch); AccountEditorModal form (name, type chips across 6 types, currency chips, opening balance, credit limit when `type='credit'`); `AccountType` widened to `cash | bank | credit | wallet | investment | other` (DB CHECK parity).
 - [x] Card type: show available credit (`creditLimit + min(0, computedBalance)`) when `type='credit'`.
-- [ ] **Deferred (Supabase phase):** `currency`/`credit_limit`/`is_active` are mock-only fields — add the real `accounts` schema columns + `credit_limit`/`currency`/`is_active` in the DB; migrate balance matching from account **name** to `account_id` FK (mock transactions keep names today).
+- [x] **→ Moved to 3.5c** (tracked there). ~~Deferred (Supabase phase):~~ `currency`/`credit_limit`/`is_active` are mock-only fields — add the real `accounts` schema columns + `credit_limit`/`currency`/`is_active` in the DB; migrate balance matching from account **name** to `account_id` FK (mock transactions keep names today).
 
 ### 1.5 — Categories: consolidated tree with subcategories
 
@@ -168,14 +169,14 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 - [x] Mock API `categoryApi` (`list/getById/create/update/remove`) mutating the module-level mock array; store actions `createCategory`/`updateCategory`/`deleteCategory` with optimistic updates + rollback (delete reparents orphans to top-level, mirroring the API). `buildCategoryTree` util (cycle-guarded) + tests.
 - [x] Category editor: consolidated screen with parent rows (chevron expand/collapse), nested subcategory list, type badge, and per-row edit/delete; `CategoryEditorModal` upgraded with ~60-icon palette, 17-color swatches, expense/income toggle, and same-type parent selector. Delete keeps subcategories (moves them to top level).
 - [x] Create-transaction form: `CategorySelector` filters by transaction type (expense vs income) and keeps parent/child grouping; transfers show account selectors (no category). Recent + suggested categories are type-aware.
-- [ ] **Deferred (Supabase phase):** match `categories` table columns exactly (`position`, `deleted_at`, `updated_at`; `icon` stored as string name, not lucide component) — store type carries `parentId`/`type`/`color`/`icon-component` today.
+- [x] **→ Moved to 3.5a (done).** ~~Deferred (Supabase phase):~~ match `categories` table columns exactly (`position`, `deleted_at`, `updated_at`; `icon` stored as string name, not lucide component) — store type carries `parentId`/`type`/`color`/`icon-component` today.
 
 ### 1.6 — Stats from stores
 
 - [x] `src/app/stats.tsx`: no mock imports — all figures come from store selectors; month picker (prev/next, future blocked, shared `selectedMonth`), SVG donut of expense-by-category (colors from category palette, palette fallback), real month-over-month deltas (`useMonthlyStatsFor`), top payees (`useTopPayees`, expense descriptions as merchant labels), account balances recomputed live (`useAccountsWithBalances`).
 - [x] Net worth line on Stats: accounts (recomputed balances) + lend/borrow net (`useTotalBalance` from people store); people store hydrated alongside personal on mount.
 - [x] New pure util `getTopPayees` + tests; new store selectors `useMonthlyStatsFor`, `useTopPayees`, `useAccountsWithBalances` (+ `useCategorySpending` rebuilt on stable slices + `useMemo` to fix a latent `useShallow` re-render loop) — all with tests.
-- [ ] **Deferred (v2/5.x):** net-worth trend line over months; real `payee` column threaded into app `Transaction` type (top payees currently key off `description`).
+- [x] **→ Moved to Phase 5** (5.4 net-worth view; payee column with it). ~~Deferred (v2/5.x):~~ net-worth trend line over months; real `payee` column threaded into app `Transaction` type (top payees currently key off `description`).
 
 ### 1.7 — README refresh
 
@@ -200,7 +201,7 @@ Schema anchor: `accounts` (has `type`, `balance`, `currency`, `is_active`).
 **Supabase console setup (manual, one-time):**
 - [x] Enable Google provider in Supabase Dashboard → Authentication → Providers; add your Google OAuth client ID/secret (from Google Cloud Console). **Done 2026-09-19:** provider enabled with web client ID/secret, nonce checks OFF, allow-without-email OFF.
 - [x] Add redirect URLs. **Verified in the console: `munsi://**` and `exp://**`** (site URL `https://llkyvmrsadrwiawbfcyt.supabase.co`). The old text suggested a stale `mscom.sk.munsi://` — the actual scheme in `app.json` is `munsi`, and Supabase needs the wildcard `munsi://**` (deep-link return from the auth browser via `makeRedirectUri()`) plus `exp://**` (classic Expo Go dev-client return).
-- [ ] Note: phone OTP is deferred — do NOT enable it (SMS costs).
+- Note: phone OTP is deferred — do NOT enable it (SMS costs).
 
 ### 2.1 — Dependencies
 
@@ -279,7 +280,7 @@ Files: `src/services/api/accountService.ts`, `transactionService.ts`, `client.ts
 - [x] `apiUserService`: `me()`, `updateProfile()` → `profiles` table. → `updateProfile()` added; the `me()` read is `getCurrentUser()`, the existing `IUserService` member — no second alias added, per the no-duplicates rule. `toUser()` is now a tested mapper (it previously hard-coded `createdAt: ''` and ignored OAuth metadata, so a Google user with no synced profile row got a blank name).
 - [x] `apiAccountService`: CRUD → `accounts` (RLS scopes to `user_id`).
 - [x] `apiTransactionService`: CRUD + `getByMonth` → `transactions` (+ joins: category, account). → **bug fixed**: `getByMonth` used `new Date(y, m+1, 0)` as its upper bound, which resolves to the last day at **00:00**, so every transaction later on the 28th–31st dropped out of month totals. Now derived from the next month's first instant via an exported pure `getMonthRange()` with 5 boundary tests.
-- [ ] `people` + `people_transactions` services (incl. interest + settle-up writes). → **partial**: interest is outstanding. It needs a migration *and* changes to `src/services/types.ts` (currently frozen) + the people stores, so it was flagged rather than half-implemented.
+- [x] `people` + `people_transactions` services (incl. interest + settle-up writes). → **done in 3.5b** (migration 009). ~~partial: interest is outstanding.~~ It needs a migration *and* changes to `src/services/types.ts` (currently frozen) + the people stores, so it was flagged rather than half-implemented.
 - [x] `business` + `business_transactions` services.
 - [x] `categories` service (tree query).
 - [x] Every service maps DB Row ⇄ feature types; errors wrapped (existing `ServiceError` pattern).
@@ -441,6 +442,28 @@ ones store category **ids**. The two cannot share a tree until that is unified.
 
 ---
 
+
+## Cross-cutting — UI design system (Tokyo Night)
+
+Source of truth: sskbtw.xyz (`app/globals.css`) and the sway/quickshell desktop
+(`~/dot-files/.config/quickshell/desktop/Theme.qml`). Principles: one accent
+(primary) reserved for active/focus and the single primary action; colour on
+amounts only for income / negatives; hairline borders; grouped lists inside one
+`rounded-2xl` card; uppercase 11px micro-labels; JetBrains Mono for numbers;
+motion = one OutCubic curve at 120/220/400 ms (`src/shared/theme/motion.ts`).
+
+- [x] Exact Tokyo Night tokens in `global.css` + `src/shared/theme` (kept in sync by hand).
+- [x] Motion tokens; FAB on the shared curve with haptics; shared FAB on all tabs.
+- [x] Tab bar: icons only, workspace-style indicator pill.
+- [x] Mono amounts (font loaded at runtime for web too).
+- [x] Tabs restyled: Personal, People, Business (Settings already conformed). Verified on Expo web, light + dark.
+- [ ] Detail screens: `create-transaction`, `people/[id]`, `business/[id]`, `stats`.
+- [ ] `setting/*` screens + `login.tsx`.
+- [ ] Inter for UI text (per-weight font families; `font-semibold` must resolve to a face on Android).
+- [ ] Delete `src/components/ui` (deprecated duplicate of `src/shared/ui`) after migrating imports.
+- [ ] On-device pass (haptics, native driver, font registration) — Waydroid via `wdstart`.
+
+---
 
 ## Cross-cutting — Tablet / adaptive layout
 
