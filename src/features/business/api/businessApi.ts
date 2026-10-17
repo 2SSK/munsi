@@ -57,7 +57,8 @@ function toBusinessFromEntity(business: BusinessEntity): Business {
 
 /**
  * Map a DB-backed BusinessTransactionEntity onto the app BusinessTransaction
- * shape (category / notes are mock-only; category is dropped).
+ * shape (categoryId is a reference into the shared categories tree; notes are
+ * preserved).
  */
 function toBusinessTransactionFromEntity(
   transaction: BusinessTransactionEntity
@@ -69,6 +70,7 @@ function toBusinessTransactionFromEntity(
     amount: transaction.amount,
     type: transaction.type,
     date: transaction.date,
+    categoryId: transaction.categoryId ?? undefined,
     notes: transaction.notes ?? undefined,
     createdAt: transaction.createdAt,
   };
@@ -156,7 +158,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 2500,
     type: 'income',
     date: '2024-01-15',
-    category: 'project',
+    categoryId: '00000000-0000-4000-8000-000000000312',
     createdAt: '2024-01-15T10:00:00Z',
   },
   {
@@ -166,7 +168,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 50,
     type: 'expense',
     date: '2024-01-10',
-    category: 'software',
+    categoryId: '00000000-0000-4000-8000-0000000002a7',
     createdAt: '2024-01-10T10:00:00Z',
   },
   {
@@ -176,7 +178,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 1200,
     type: 'income',
     date: '2024-01-05',
-    category: 'project',
+    categoryId: '00000000-0000-4000-8000-000000000312',
     createdAt: '2024-01-05T10:00:00Z',
   },
   // Rental Property transactions
@@ -187,7 +189,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 1800,
     type: 'income',
     date: '2024-01-01',
-    category: 'rent',
+    categoryId: '00000000-0000-4000-8000-000000000316',
     createdAt: '2024-01-01T10:00:00Z',
   },
   {
@@ -197,7 +199,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 150,
     type: 'expense',
     date: '2024-01-05',
-    category: 'maintenance',
+    categoryId: '00000000-0000-4000-8000-0000000002a6',
     createdAt: '2024-01-05T10:00:00Z',
   },
   // Stock Portfolio transactions
@@ -208,7 +210,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 120,
     type: 'income',
     date: '2024-01-10',
-    category: 'dividend',
+    categoryId: '00000000-0000-4000-8000-000000000313',
     createdAt: '2024-01-10T10:00:00Z',
   },
   {
@@ -218,7 +220,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 85,
     type: 'income',
     date: '2024-01-10',
-    category: 'dividend',
+    categoryId: '00000000-0000-4000-8000-000000000313',
     createdAt: '2024-01-10T10:00:00Z',
   },
   // Side Business transactions
@@ -229,7 +231,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 45000,
     type: 'income',
     date: '2024-01-20',
-    category: 'sales',
+    categoryId: '00000000-0000-4000-8000-000000000315',
     createdAt: '2024-01-20T10:00:00Z',
   },
   {
@@ -239,7 +241,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 8500,
     type: 'expense',
     date: '2024-01-05',
-    category: 'coal',
+    categoryId: '00000000-0000-4000-8000-0000000002a1',
     createdAt: '2024-01-05T10:00:00Z',
   },
   {
@@ -249,7 +251,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 3200,
     type: 'expense',
     date: '2024-01-06',
-    category: 'clay',
+    categoryId: '00000000-0000-4000-8000-0000000002a2',
     createdAt: '2024-01-06T10:00:00Z',
   },
   {
@@ -259,7 +261,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 12000,
     type: 'expense',
     date: '2024-01-28',
-    category: 'labour',
+    categoryId: '00000000-0000-4000-8000-0000000002a3',
     createdAt: '2024-01-28T10:00:00Z',
   },
   {
@@ -269,7 +271,7 @@ const mockBusinessTransactions: BusinessTransaction[] = [
     amount: 2800,
     type: 'expense',
     date: '2024-01-21',
-    category: 'transport',
+    categoryId: '00000000-0000-4000-8000-0000000002a4',
     createdAt: '2024-01-21T10:00:00Z',
   },
 ];
@@ -594,7 +596,7 @@ const transactionApiEndpoints = {
         amount: data.amount,
         type: data.type,
         date: data.date,
-        category: data.category,
+        categoryId: data.categoryId,
         notes: data.notes,
         createdAt: new Date().toISOString(),
       };
@@ -618,13 +620,15 @@ const transactionApiEndpoints = {
     }
 
     // Real API: the DB trigger maintains totalIncome / transactionCount /
-    // lastActivity from the inserted row; category is mock-only and dropped.
+    // lastActivity from the inserted row; categoryId references the shared
+    // categories tree.
     const created = await apiBusinessService.createTransaction({
       businessId: data.businessId,
       description: data.description,
       amount: data.amount,
       type: data.type,
       date: data.date,
+      categoryId: data.categoryId ?? null,
       notes: data.notes ?? null,
     });
     return toBusinessTransactionFromEntity(created);
@@ -660,6 +664,7 @@ const transactionApiEndpoints = {
       amount: data.amount,
       type: data.type,
       date: data.date,
+      categoryId: data.categoryId,
       notes: data.notes,
     });
     return toBusinessTransactionFromEntity(updated);

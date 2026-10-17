@@ -78,8 +78,8 @@ export interface BusinessTransaction {
   type: 'income' | 'expense';
   /** Transaction date (ISO format) */
   date: string;
-  /** Optional category */
-  category?: string;
+  /** Shared categories tree reference (id from the category feature) */
+  categoryId?: string;
   /** Optional notes */
   notes?: string;
   /** Creation timestamp */
@@ -145,8 +145,8 @@ export interface CreateBusinessTransactionInput {
   type: 'income' | 'expense';
   /** Transaction date (ISO format) */
   date: string;
-  /** Optional category */
-  category?: string;
+  /** Shared categories tree reference (id from the category feature) */
+  categoryId?: string;
   /** Optional notes */
   notes?: string;
 }
@@ -163,8 +163,8 @@ export interface UpdateBusinessTransactionInput {
   type?: 'income' | 'expense';
   /** Transaction date (ISO format) */
   date?: string;
-  /** Optional category */
-  category?: string;
+  /** Shared categories tree reference (id from the category feature) */
+  categoryId?: string;
   /** Optional notes */
   notes?: string;
 }

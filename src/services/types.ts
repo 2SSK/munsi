@@ -569,8 +569,8 @@ export interface BusinessTransactionEntity {
   amount: number;
   type: 'income' | 'expense';
   date: string; // YYYY-MM-DD (occurred_at)
-  /** Not present in the DB schema; kept for seam compatibility (mock-only) */
-  category?: string | null;
+  /** Shared categories tree reference (user_id NULL rows are system defaults). */
+  categoryId?: string | null;
   notes?: string | null;
   createdAt: string; // YYYY-MM-DD
 }
@@ -626,6 +626,7 @@ export interface CreateBusinessTransactionData {
   amount: number;
   type: 'income' | 'expense';
   date: string; // YYYY-MM-DD
+  categoryId?: string | null;
   notes?: string | null;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
@@ -639,6 +640,7 @@ export interface UpdateBusinessTransactionData {
   amount?: number;
   type?: 'income' | 'expense';
   date?: string; // YYYY-MM-DD
+  categoryId?: string | null;
   notes?: string | null;
 }
 

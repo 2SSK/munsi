@@ -49,6 +49,7 @@ type BusinessTransactionRow = {
   description: string;
   amount: number;
   type: string;
+  category_id: string | null;
   occurred_at: string;
   created_at: string;
 };
@@ -81,6 +82,7 @@ export function toBusinessTransaction(row: BusinessTransactionRow): BusinessTran
     amount: Number(row.amount),
     type: row.type === 'expense' ? 'expense' : 'income',
     date: row.occurred_at.slice(0, 10),
+    categoryId: row.category_id ?? undefined,
     createdAt: row.created_at.slice(0, 10),
   };
 }
@@ -274,6 +276,7 @@ export class ApiBusinessService implements IBusinessService {
         description: data.description,
         amount: data.amount,
         type: data.type,
+        category_id: data.categoryId ?? null,
         occurred_at: data.date,
         notes: data.notes ?? null,
       })
@@ -304,6 +307,7 @@ export class ApiBusinessService implements IBusinessService {
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;
     if (data.date !== undefined) patch.occurred_at = data.date;
+    if (data.categoryId !== undefined) patch.category_id = data.categoryId;
     if (data.notes !== undefined) patch.notes = data.notes;
 
     const { data: row, error } = await supabase

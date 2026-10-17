@@ -383,7 +383,7 @@ export const useBusinessStore = create<BusinessState>()(
           amount: data.amount,
           type: data.type,
           date: data.date,
-          category: data.category,
+          categoryId: data.categoryId,
           notes: data.notes,
           createdAt: new Date().toISOString(),
         };

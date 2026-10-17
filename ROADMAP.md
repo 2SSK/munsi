@@ -427,7 +427,7 @@ so the "currency / credit_limit / is_active are mock-only" claim was stale.
 Deferred from 1.3. Business transactions store category **keys** today; personal
 ones store category **ids**. The two cannot share a tree until that is unified.
 
-- [ ] Route the business form/P&L to the shared categories tree.
+- [x] Route the business form/P&L to the shared categories tree. Migration `012_business_shared_categories.sql` seeds a `Business & Kiln` expense parent + kiln leaves and Sales/Rental Income/Consulting income leaves as system rows, adds `business_transactions.category_id` (FK, indexed), backfills from the legacy keys and drops the TEXT `category` column. App side: `BusinessTransaction.categoryId` replaces `category`; `BUSINESS_CATEGORIES`/`getCategoryLabel` deleted; form chips come from `useCategories()` children of the two parents; P&L buckets by `categoryId` (`uncategorized` fallback).
 - [ ] `businesses.description` / `transaction_count` denormalized column sync in real API mode.
 
 ### Phase 3.5 — Acceptance

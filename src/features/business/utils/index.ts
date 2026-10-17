@@ -73,46 +73,18 @@ export const INCOME_TYPE_COLORS: Record<IncomeSourceType, string> = {
 };
 
 // ==========================================
-// Expense Category Utilities (kiln ops)
+// Category Utilities (shared categories tree)
 // ==========================================
 
 /**
- * Canonical brick-kiln expense categories.
- * Mirrors values stored in `business_transactions.category` and used by the
- * monthly P&L breakdown. Reused by the transaction form and P&L view.
+ * Parent rows in the shared categories tree whose children the business form
+ * offers (seeded as system rows by migration 012 / mock categories dataset).
  */
-export const BUSINESS_CATEGORIES = [
-  'sales',
-  'coal',
-  'clay',
-  'labour',
-  'transport',
-  'utilities',
-  'other',
-] as const;
+export const BUSINESS_EXPENSE_PARENT_ID = '00000000-0000-4000-8000-00000000010a';
+export const BUSINESS_INCOME_PARENT_ID = '00000000-0000-4000-8000-000000000301';
 
-export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
-
-/**
- * Display labels for business categories
- */
-export const CATEGORY_LABELS: Record<BusinessCategory, string> = {
-  sales: 'Sales',
-  coal: 'Coal',
-  clay: 'Clay',
-  labour: 'Labour',
-  transport: 'Transport',
-  utilities: 'Utilities',
-  other: 'Other',
-};
-
-/**
- * Get display label for a business expense/income category
- */
-export function getCategoryLabel(category: string | null | undefined): string {
-  if (!category) return 'Other';
-  return CATEGORY_LABELS[category as BusinessCategory] || category;
-}
+/** P&L bucket for expenses that carry no categoryId. */
+export const UNCATEGORIZED_KEY = 'uncategorized';
 
 /**
  * Get display label for income source type
@@ -407,7 +379,7 @@ export function calculateMonthlyPnL(
       income += txn.amount;
     } else {
       expenses += txn.amount;
-      const cat = txn.category || 'other';
+      const cat = txn.categoryId ?? UNCATEGORIZED_KEY;
       byCategory[cat] = (byCategory[cat] || 0) + txn.amount;
     }
   }

@@ -32,7 +32,7 @@ const mockTransactions: BusinessTransaction[] = [
     amount: 45000,
     type: 'income',
     date: '2024-01-20',
-    category: 'sales',
+    categoryId: 'sales',
     createdAt: '2024-01-20T10:00:00Z',
   },
   {
@@ -42,7 +42,7 @@ const mockTransactions: BusinessTransaction[] = [
     amount: 8500,
     type: 'expense',
     date: '2024-01-05',
-    category: 'coal',
+    categoryId: 'coal',
     createdAt: '2024-01-05T10:00:00Z',
   },
   {
@@ -52,7 +52,7 @@ const mockTransactions: BusinessTransaction[] = [
     amount: 3200,
     type: 'expense',
     date: '2024-01-06',
-    category: 'clay',
+    categoryId: 'clay',
     createdAt: '2024-01-06T10:00:00Z',
   },
   {
@@ -62,7 +62,7 @@ const mockTransactions: BusinessTransaction[] = [
     amount: 12000,
     type: 'expense',
     date: '2024-01-28',
-    category: 'labour',
+    categoryId: 'labour',
     createdAt: '2024-01-28T10:00:00Z',
   },
 ];

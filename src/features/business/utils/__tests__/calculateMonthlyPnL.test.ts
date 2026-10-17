@@ -5,7 +5,7 @@ const makeTxn = (overrides: Partial<BusinessTransaction> & { date: string; type:
   id: 'txn_1',
   businessId: 'biz_1',
   description: 'test',
-  category: undefined,
+  categoryId: undefined,
   createdAt: '2024-01-01T00:00:00Z',
   notes: undefined,
   ...overrides,
@@ -37,12 +37,12 @@ describe('calculateMonthlyPnL', () => {
     expect(result.month).toBe('2024-06');
   });
 
-  it('groups expenses by category and omits "other" when absent', () => {
+  it('groups expenses by category and omits the uncategorized bucket when absent', () => {
     const txns = [
       makeTxn({ id: 'i1', businessId: 'biz_1', date: '2024-02-01', type: 'income', amount: 1000 }),
-      makeTxn({ id: 'e1', businessId: 'biz_1', date: '2024-02-03', type: 'expense', amount: 100, category: 'coal' }),
-      makeTxn({ id: 'e2', businessId: 'biz_1', date: '2024-02-05', type: 'expense', amount: 200, category: 'labour' }),
-      makeTxn({ id: 'e3', businessId: 'biz_1', date: '2024-02-07', type: 'expense', amount: 50, category: 'coal' }),
+      makeTxn({ id: 'e1', businessId: 'biz_1', date: '2024-02-03', type: 'expense', amount: 100, categoryId: 'coal' }),
+      makeTxn({ id: 'e2', businessId: 'biz_1', date: '2024-02-05', type: 'expense', amount: 200, categoryId: 'labour' }),
+      makeTxn({ id: 'e3', businessId: 'biz_1', date: '2024-02-07', type: 'expense', amount: 50, categoryId: 'coal' }),
     ];
     const result = calculateMonthlyPnL('biz_1', txns, '2024-02');
     expect(result.income).toBe(1000);
@@ -54,7 +54,7 @@ describe('calculateMonthlyPnL', () => {
   it('rounds fractional amounts to 2 decimal places', () => {
     const txns = [
       makeTxn({ id: 'i', businessId: 'biz_1', date: '2024-05-01', type: 'income', amount: 100 }),
-      makeTxn({ id: 'e', businessId: 'biz_1', date: '2024-05-02', type: 'expense', amount: 33.33, category: 'misc' }),
+      makeTxn({ id: 'e', businessId: 'biz_1', date: '2024-05-02', type: 'expense', amount: 33.33, categoryId: 'misc' }),
     ];
     const result = calculateMonthlyPnL('biz_1', txns, '2024-05');
     expect(result.income).toBe(100);
@@ -64,8 +64,8 @@ describe('calculateMonthlyPnL', () => {
 
   it('excludes transactions on the first day of the next month', () => {
     const txns = [
-      makeTxn({ id: 'e1', businessId: 'biz_1', date: '2024-04-30T23:59:59.999', type: 'expense', amount: 50, category: 'rent' }),
-      makeTxn({ id: 'e2', businessId: 'biz_1', date: '2024-05-01', type: 'expense', amount: 999, category: 'rent' }),
+      makeTxn({ id: 'e1', businessId: 'biz_1', date: '2024-04-30T23:59:59.999', type: 'expense', amount: 50, categoryId: 'rent' }),
+      makeTxn({ id: 'e2', businessId: 'biz_1', date: '2024-05-01', type: 'expense', amount: 999, categoryId: 'rent' }),
     ];
     const result = calculateMonthlyPnL('biz_1', txns, '2024-04');
     expect(result.expenses).toBe(50);
@@ -79,11 +79,11 @@ describe('calculateMonthlyPnL', () => {
     expect(result.businessId).toBe('biz_1');
   });
 
-  it('expenses without category fall back to "other"', () => {
+  it('expenses without categoryId fall back to the uncategorized bucket', () => {
     const txns = [
-      makeTxn({ id: 'e', businessId: 'biz_1', date: '2024-07-05', type: 'expense', amount: 80, category: undefined }),
+      makeTxn({ id: 'e', businessId: 'biz_1', date: '2024-07-05', type: 'expense', amount: 80, categoryId: undefined }),
     ];
     const result = calculateMonthlyPnL('biz_1', txns, '2024-07');
-    expect(result.byCategory).toEqual({ other: 80 });
+    expect(result.byCategory).toEqual({ uncategorized: 80 });
   });
 });

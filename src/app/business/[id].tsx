@@ -33,9 +33,10 @@ import {
   useBusinessTransactions,
   useBusinessMonthlyPnL,
   getTypeLabel,
-  getCategoryLabel,
-  BUSINESS_CATEGORIES,
+  BUSINESS_EXPENSE_PARENT_ID,
+  BUSINESS_INCOME_PARENT_ID,
 } from '@/features/business';
+import { useCategories } from '@/features/categories';
 import { useCurrency } from '@/features/settings';
 
 const MONTH_LABELS = [
@@ -66,7 +67,7 @@ export default function BusinessDetailScreen() {
   const [transactionType, setTransactionType] = useState<'income' | 'expense'>('income');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState<string>('other');
+  const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
   const [pnlMonth, setPnlMonth] = useState(() => monthKey(new Date()));
   const [isSaving, setIsSaving] = useState(false);
 
@@ -80,6 +81,23 @@ export default function BusinessDetailScreen() {
   const business = useSelectedBusiness();
   const transactions = useBusinessTransactions(id);
   const pnl = useBusinessMonthlyPnL(id, pnlMonth);
+  const { categories } = useCategories();
+
+  const categoryNames = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
+  const categoryLabel = (catId: string | undefined): string =>
+    (catId && categoryNames.get(catId)) || 'Uncategorized';
+
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.parent_id === BUSINESS_EXPENSE_PARENT_ID),
+    [categories],
+  );
+  const incomeCategories = useMemo(
+    () => categories.filter((c) => c.parent_id === BUSINESS_INCOME_PARENT_ID),
+    [categories],
+  );
 
   const { format } = useCurrency();
   const formatCurrency = (value: number) => format(Math.abs(value));
@@ -144,14 +162,6 @@ export default function BusinessDetailScreen() {
 
   const netProfit = totalIncome - totalExpense;
 
-  const expenseCategories = useMemo(
-    () => BUSINESS_CATEGORIES.filter((c) => c !== 'sales'),
-    [],
-  );
-  const incomeCategories = useMemo(
-    () => BUSINESS_CATEGORIES.filter((c) => c === 'sales'),
-    [],
-  );
   const availableCategories =
     transactionType === 'income' ? incomeCategories : expenseCategories;
 
@@ -159,7 +169,7 @@ export default function BusinessDetailScreen() {
     setTransactionType(type);
     setAmount('');
     setDescription('');
-    setCategory('other');
+    setCategoryId(undefined);
     setShowTransactionForm(true);
   };
 
@@ -174,7 +184,7 @@ export default function BusinessDetailScreen() {
       amount: parsed,
       type: transactionType,
       date: new Date().toISOString().split('T')[0],
-      category,
+      categoryId,
     })
       .then(() => setShowTransactionForm(false))
       .catch((error) => {
@@ -281,7 +291,7 @@ export default function BusinessDetailScreen() {
                 {pnlByCategoryEntries.map(([cat, value]) => (
                   <View key={cat} className="flex-row items-center justify-between">
                     <Text className="text-sm text-muted-foreground">
-                      {getCategoryLabel(cat)}
+                      {categoryLabel(cat)}
                     </Text>
                     <Text className="text-sm font-medium text-red-500 tabular-nums">
                       -{formatCurrency(value)}
@@ -341,8 +351,8 @@ export default function BusinessDetailScreen() {
                           </Text>
                           <Text className="text-xs text-muted-foreground mt-0.5">
                             {transaction.date}
-                            {transaction.category
-                              ? ` • ${getCategoryLabel(transaction.category)}`
+                            {transaction.categoryId
+                              ? ` • ${categoryLabel(transaction.categoryId)}`
                               : ''}
                           </Text>
                         </View>
@@ -482,12 +492,12 @@ export default function BusinessDetailScreen() {
               <View className="flex-row flex-wrap gap-2">
                 {availableCategories.map((cat) => (
                   <TouchableOpacity
-                    key={cat}
-                    onPress={() => setCategory(cat)}
+                    key={cat.id}
+                    onPress={() => setCategoryId((prev) => (prev === cat.id ? undefined : cat.id))}
                     activeOpacity={0.7}
                     className={cn(
                       'px-3 py-2 rounded-xl border',
-                      category === cat
+                      categoryId === cat.id
                         ? 'bg-primary border-primary'
                         : 'bg-secondary border-transparent',
                     )}
@@ -495,10 +505,10 @@ export default function BusinessDetailScreen() {
                     <Text
                       className={cn(
                         'text-sm font-medium',
-                        category === cat ? 'text-primary-foreground' : 'text-foreground',
+                        categoryId === cat.id ? 'text-primary-foreground' : 'text-foreground',
                       )}
                     >
-                      {getCategoryLabel(cat)}
+                      {cat.name}
                     </Text>
                   </TouchableOpacity>
                 ))}

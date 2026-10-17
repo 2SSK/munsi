@@ -214,7 +214,7 @@ export type Database = {
         Row: {
           amount: number
           business_id: string
-          category: string | null
+          category_id: string | null
           created_at: string
           description: string
           id: string
@@ -227,7 +227,7 @@ export type Database = {
         Insert: {
           amount: number
           business_id: string
-          category?: string | null
+          category_id?: string | null
           created_at?: string
           description: string
           id?: string
@@ -240,7 +240,7 @@ export type Database = {
         Update: {
           amount?: number
           business_id?: string
-          category?: string | null
+          category_id?: string | null
           created_at?: string
           description?: string
           id?: string
@@ -256,6 +256,13 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "business_transactions_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
             referencedColumns: ["id"]
           },
           {
