@@ -70,6 +70,10 @@ describe('peopleStore', () => {
     // Reset store to initial state
     usePeopleStore.getState().reset();
     jest.clearAllMocks();
+    // Every write re-fetches; model a server that echoes what was written
+    // (refetch semantics are covered by peopleStore.apiRouting).
+    (peopleApi.list as jest.Mock).mockImplementation(async () => usePeopleStore.getState().people);
+    (peopleApi.getTransactions as jest.Mock).mockImplementation(async (personId: string) => usePeopleStore.getState().personTransactions[personId] ?? []);
   });
 
   // ==========================================

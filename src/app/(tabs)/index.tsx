@@ -33,7 +33,7 @@ export default function ExpensesScreen() {
   const visibleTransactions = useFilteredTransactions();
   const stats = useMonthlyStats();
 
-  // Hydrate from the service layer (mock mode) on mount
+  // Hydrate from the service layer on mount
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);

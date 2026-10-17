@@ -246,4 +246,9 @@ export function useAuth(): AuthContextType {
   return ctx;
 }
 
+/** Signed-in user's id (`auth.uid()`), or null while signed out. */
+export function useUserId(): string | null {
+  return useAuth().session?.user?.id ?? null;
+}
+
 export default AuthProvider;

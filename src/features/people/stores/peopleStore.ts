@@ -20,7 +20,6 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
-import { useApi } from '@/config';
 import type { Person, PersonTransaction } from '@/types';
 import type {
   CreatePersonInput,
@@ -43,21 +42,6 @@ import {
 // ==========================================
 // Types
 // ==========================================
-
-/**
- * Per-feature lever for the people feature (Phase 3.2).
- *
- * A pure re-export of the global `useApi` flag (`EXPO_PUBLIC_USE_API`). It
- * drives the store-side refetch-after-mutate semantics and server-side filter
- * pass-through; the api layer derives its mock↔real data-source switch from
- * the same flag, so both layers flip together as ONE seam.
- *
- * Staged per-feature rollout ahead of the global cutover (Phase 3.4) is done
- * by temporarily hardcoding the api layer's `USE_MOCK_MODE` const in
- * `features/{feature}/api/*.ts` — do NOT flip this lever alone, or store
- * semantics would disagree with the data source.
- */
-export const usePeopleApi = useApi;
 
 /**
  * People store state interface
@@ -155,9 +139,8 @@ export const usePeopleStore = create<PeopleState>()(
         set({ isLoadingPeople: true, error: null }, false, 'fetchPeople/start');
 
         try {
-          // Filters pass through to the api layer in BOTH modes; when useApi
-          // is true the real API applies them server-side (type/search as
-          // params to list()) instead of filtering in-memory.
+          // Filters pass through to the api layer, applied server-side
+          // (type/search as params to list()).
           const people = await peopleApi.list(filters);
           set({ people, isLoadingPeople: false }, false, 'fetchPeople/success');
         } catch (error) {
@@ -270,10 +253,8 @@ export const usePeopleStore = create<PeopleState>()(
             'createPerson/success'
           );
 
-          // API mode: server is the source of truth — re-fetch the people list.
-          if (usePeopleApi) {
-            await get().fetchPeople();
-          }
+          // server is the source of truth — re-fetch the people list.
+          await get().fetchPeople();
 
           return newPerson;
         } catch (error) {
@@ -328,10 +309,8 @@ export const usePeopleStore = create<PeopleState>()(
             'updatePerson/success'
           );
 
-          // API mode: re-fetch the people list to converge with server truth.
-          if (usePeopleApi) {
-            await get().fetchPeople();
-          }
+          // Re-fetch the people list to converge with server truth.
+          await get().fetchPeople();
 
           return result;
         } catch (error) {
@@ -378,11 +357,10 @@ export const usePeopleStore = create<PeopleState>()(
 
         try {
           await peopleApi.delete(id);
-          // Success - person already removed. In API mode re-fetch the people
+          // Success - person already removed. Re-fetch the people
           // list (server may have cascaded dependent rows / recomputed stats).
-          if (usePeopleApi) {
-            await get().fetchPeople();
-          }
+          await get().fetchPeople();
+
         } catch (error) {
           console.error('[People] Delete person failed:', error);
 
@@ -469,11 +447,9 @@ export const usePeopleStore = create<PeopleState>()(
           'recomputeInterest/success'
         );
 
-        // API mode: server recomputed balances/ledger — re-fetch to converge.
-        if (usePeopleApi) {
-          await get().fetchPeople();
-          await get().fetchTransactions(personId);
-        }
+        // server recomputed balances/ledger — re-fetch to converge.
+        await get().fetchPeople();
+        await get().fetchTransactions(personId);
 
         return transaction;
       },
@@ -527,11 +503,9 @@ export const usePeopleStore = create<PeopleState>()(
           'settleUp/success'
         );
 
-        // API mode: server recomputed the ledger — re-fetch to converge.
-        if (usePeopleApi) {
-          await get().fetchPeople();
-          await get().fetchTransactions(personId);
-        }
+        // server recomputed the ledger — re-fetch to converge.
+        await get().fetchPeople();
+        await get().fetchTransactions(personId);
 
         return transaction;
       },
@@ -600,12 +574,10 @@ export const usePeopleStore = create<PeopleState>()(
             'createPersonTransaction/success'
           );
 
-          // API mode: server is the source of truth — re-fetch the person's
+          // server is the source of truth — re-fetch the person's
           // ledger and the people list (balance/transactionCount recomputed).
-          if (usePeopleApi) {
-            await get().fetchTransactions(data.personId);
-            await get().fetchPeople();
-          }
+          await get().fetchTransactions(data.personId);
+          await get().fetchPeople();
 
           return txn;
         } catch (error) {

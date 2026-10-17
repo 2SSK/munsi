@@ -1,24 +1,14 @@
 /**
  * People Store — API Routing Tests (Phase 3.2)
  *
- * Proves the people store routes through the api layer (refetch-after-mutate
- * semantics, server-side filter pass-through) when the global `useApi` flag is
- * enabled. The config module is mocked so `usePeopleApi` evaluates to true.
- *
- * The mock-mode suite (peopleStore.test.ts) keeps running against the real
- * config (useApi = false) and asserts the byte-identical mock behavior.
+ * Proves the people store's server-truth semantics: every write is
+ * followed by a refetch, and filters pass through to the api layer.
  */
 
 import { act } from '@testing-library/react-native';
 import { usePeopleStore } from '../peopleStore';
 import { peopleApi } from '../../api/peopleApi';
 import type { Person } from '@/types';
-
-// Force the store's per-feature lever (defaults to `useApi`) to true.
-jest.mock('@/config', () => ({
-  ...jest.requireActual('@/config'),
-  useApi: true,
-}));
 
 // Mock the feature api layer like the mock-mode suite does.
 jest.mock('../../api/peopleApi', () => ({
@@ -44,7 +34,7 @@ const newPerson: Person = {
   transactionCount: 0,
 };
 
-describe('peopleStore api routing (useApi = true)', () => {
+describe('peopleStore api routing', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     usePeopleStore.getState().reset();

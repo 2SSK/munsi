@@ -1,24 +1,14 @@
 /**
  * Business Store — API Routing Tests (Phase 3.2)
  *
- * Proves the business store routes through the api layer (refetch-after-mutate
- * semantics, server-side filter pass-through) when the global `useApi` flag is
- * enabled. The config module is mocked so `useBusinessApi` evaluates to true.
- *
- * The mock-mode suite (businessStore.test.ts) keeps running against the real
- * config (useApi = false) and asserts the byte-identical mock behavior.
+ * Proves the business store's server-truth semantics: every write is
+ * followed by a refetch, and filters pass through to the api layer.
  */
 
 import { act } from '@testing-library/react-native';
 import { useBusinessStore } from '../businessStore';
 import { businessApi } from '../../api';
 import type { Business, BusinessTransaction } from '@/types';
-
-// Force the store's per-feature lever (defaults to `useApi`) to true.
-jest.mock('@/config', () => ({
-  ...jest.requireActual('@/config'),
-  useApi: true,
-}));
 
 // Mock the feature api layer like the mock-mode suite does.
 jest.mock('../../api', () => ({
@@ -65,7 +55,7 @@ const mockTransactions: BusinessTransaction[] = [
   },
 ];
 
-describe('businessStore api routing (useApi = true)', () => {
+describe('businessStore api routing', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useBusinessStore.getState().reset();

@@ -1,14 +1,10 @@
 /**
  * Services Layer
- * 
- * Central export point for all services.
- * Implements the adapter pattern to switch between mock and API implementations.
- * 
- * Configuration:
- * - Set EXPO_USE_MOCKS=true to use mock services
- * - In development (__DEV__=true), mocks are used by default
- * - In production, API services are used
- * 
+ *
+ * Central export point for all services. Every service is the Supabase-backed
+ * implementation from ./api (the mock layer was removed at the Phase 3.4
+ * cutover).
+ *
  * Usage:
  * import { transactionService, accountService, userService } from '@/services';
  * const transactions = await transactionService.list({ userId: '123' });
@@ -19,84 +15,16 @@ import type {
   IAccountService,
   IUserService,
 } from './types';
-
-// Import implementations
-import { mockTransactionService, mockAccountService, mockUserService } from './mock/services';
 import { apiTransactionService, apiAccountService, apiUserService } from './api';
 
-// ==========================================
-// Service Selection Logic
-// ==========================================
+/** Transaction service instance */
+export const transactionService: ITransactionService = apiTransactionService;
 
-/**
- * Determine if mocks should be used
- * Priority: EXPO_USE_MOCKS env var > __DEV__ global
- */
-const USE_MOCKS = 
-  process.env.EXPO_PUBLIC_USE_MOCKS === 'true' || 
-  (typeof __DEV__ !== 'undefined' && __DEV__);
+/** Account service instance */
+export const accountService: IAccountService = apiAccountService;
 
-/**
- * Create user service instance (mock for development, apiUserService in
- * real mode — backed by Supabase Auth + the profiles table).
- */
-const createUserService = (): IUserService => {
-  if (USE_MOCKS) {
-    return mockUserService;
-  }
-  return apiUserService;
-};
-
-// ==========================================
-// Service Exports
-// ==========================================
-
-/**
- * Transaction service instance
- * Use this for all transaction operations
- */
-export const transactionService: ITransactionService = USE_MOCKS 
-  ? mockTransactionService 
-  : apiTransactionService;
-
-/**
- * Account service instance
- * Use this for all account operations
- */
-export const accountService: IAccountService = USE_MOCKS 
-  ? mockAccountService 
-  : apiAccountService;
-
-/**
- * User service instance
- * Use this for authentication and user operations
- */
-export const userService: IUserService = createUserService();
-
-// ==========================================
-// Mock Data Management
-// ==========================================
-
-/**
- * Reset all mock data to initial seed state
- * Only available when using mock services
- */
-export function resetAllMockData(): void {
-  if (USE_MOCKS) {
-    mockTransactionService.resetMockData?.();
-    mockAccountService.resetMockData?.();
-    console.log('[Services] All mock data reset to seed state');
-  } else {
-    console.warn('[Services] resetAllMockData is only available in mock mode');
-  }
-}
-
-/**
- * Check if mock services are being used
- */
-export function isUsingMocks(): boolean {
-  return USE_MOCKS;
-}
+/** User service instance (Supabase Auth + the profiles table) */
+export const userService: IUserService = apiUserService;
 
 // ==========================================
 // Re-exports

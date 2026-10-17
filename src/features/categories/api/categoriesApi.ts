@@ -1,23 +1,15 @@
 /**
  * Categories Feature API Layer
  *
- * The single data-access seam for the categories feature (ROADMAP Phase 3.5a).
- * Mirrors peopleApi/personalApi:
- *
- *   USE_MOCK_MODE = !useApi   →  mockCategoryService (in-memory seed tree)
- *   API mode       =  useApi  →  apiCategoryService (Supabase-backed)
- *
- * Both implementations satisfy ICategoryService from @/services/types, so the
- * two modes return id-identical rows for system defaults. This file maps the
+ * The single data-access seam for the categories feature (ROADMAP Phase 3.5a),
+ * backed by apiCategoryService (Supabase). This file maps the
  * ICategoryService's camelCase entities onto the feature's snake_case Category
  * shape that the stores, hooks and components already consume.
  *
  * @module features/categories/api
  */
 
-import { useApi } from '@/config';
 import { apiCategoryService } from '@/services/api';
-import { mockCategoryService } from '@/services/mock';
 import type {
   CategoryEntity,
   CategoryReorderUpdate,
@@ -25,8 +17,6 @@ import type {
   UpdateCategoryData,
 } from '@/services/types';
 import type { Category, CategoryType } from '../types';
-
-const USE_MOCK_MODE = !useApi;
 
 /**
  * Map an ICategoryService entity onto the feature Category shape.
@@ -86,40 +76,26 @@ export interface CategoryApi {
 
 export const categoriesApi: CategoryApi = {
   async list(userId) {
-    const rows = USE_MOCK_MODE
-      ? await mockCategoryService.list(userId)
-      : await apiCategoryService.list(userId);
+    const rows = await apiCategoryService.list(userId);
     return rows.map(toCategoryFromEntity);
   },
 
   async create(userId, input) {
-    const created = USE_MOCK_MODE
-      ? await mockCategoryService.create(toCreateData(userId, input))
-      : await apiCategoryService.create(toCreateData(userId, input));
+    const created = await apiCategoryService.create(toCreateData(userId, input));
     return toCategoryFromEntity(created);
   },
 
   async update(id, patch) {
-    const updated = USE_MOCK_MODE
-      ? await mockCategoryService.update(id, toUpdateData(patch))
-      : await apiCategoryService.update(id, toUpdateData(patch));
+    const updated = await apiCategoryService.update(id, toUpdateData(patch));
     return toCategoryFromEntity(updated);
   },
 
   async remove(id) {
-    if (USE_MOCK_MODE) {
-      await mockCategoryService.delete(id);
-    } else {
-      await apiCategoryService.delete(id);
-    }
+    await apiCategoryService.delete(id);
   },
 
   async reorder(updates) {
-    if (USE_MOCK_MODE) {
-      await mockCategoryService.reorder(updates);
-    } else {
-      await apiCategoryService.reorder(updates);
-    }
+    await apiCategoryService.reorder(updates);
   },
 };
 

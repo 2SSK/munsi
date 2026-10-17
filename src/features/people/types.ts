@@ -77,7 +77,7 @@ export interface CreatePersonTransactionInput {
   type: 'credit' | 'debit';
   /** Transaction date (ISO format) */
   date: string;
-  /** Transaction category — mock-only; interest entries are highlighted in the ledger */
+  /** Ledger kind (people_transactions.category); interest entries are highlighted */
   category?: 'principal' | 'interest';
 }
 
@@ -93,7 +93,7 @@ export interface UpdatePersonTransactionInput {
   type?: 'credit' | 'debit';
   /** Transaction date (ISO format) */
   date?: string;
-  /** Transaction category — mock-only */
+  /** Ledger kind (people_transactions.category) */
   category?: 'principal' | 'interest';
 }
 

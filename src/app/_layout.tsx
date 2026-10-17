@@ -23,13 +23,8 @@ cssInterop(ActivityIndicator, { className: "style" });
 // causing screens that use it as root (e.g. Personal, People tabs) to stay in light theme.
 cssInterop(SafeAreaView, { className: "style" });
 
-// Real-auth mode is only active when EXPO_PUBLIC_USE_MOCKS is explicitly
-// 'false' (see providers/index.tsx). In mock mode, MockDataProvider
-// auto-signs-in the demo user and no guard runs.
-const REAL_AUTH_MODE = process.env.EXPO_PUBLIC_USE_MOCKS === 'false';
-
 /**
- * Route guard used only in real-auth mode. It holds a loader until auth has
+ * Route guard. It holds a loader until auth has
  * *resolved* — the stored session has been read and any OAuth callback deep
  * link has been consumed — and never redirects while a sign-in is in flight.
  * Redirecting before that point is what used to unmount the screen owning the
@@ -107,13 +102,9 @@ function RootLayoutNav() {
         testID="root-theme-wrapper"
       >
         <View className="flex-1 bg-background">
-        {REAL_AUTH_MODE ? (
-          <AuthGate>
-            <Stack screenOptions={{ headerShown: false }} />
-          </AuthGate>
-        ) : (
+        <AuthGate>
           <Stack screenOptions={{ headerShown: false }} />
-        )}
+        </AuthGate>
       </View>
       </View>
       <StatusBar style={isDark ? "light" : "dark"} />

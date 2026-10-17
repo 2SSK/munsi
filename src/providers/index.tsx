@@ -18,7 +18,6 @@ import { ErrorBoundary, FallbackProps } from 'react-error-boundary';
 import { View, Text } from 'react-native';
 import { PortalHost } from '@rn-primitives/portal';
 import { ThemeProvider } from './ThemeProvider';
-import { MockDataProvider } from './MockDataProvider';
 import { AuthProvider } from './AuthProvider';
 
 interface ProvidersProps {
@@ -57,7 +56,7 @@ function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
  * Provider order (inside-out):
  * 1. SafeAreaProvider - Safe area insets
  * 2. ErrorBoundary - Error handling
- * 3. MockDataProvider - Mock user context (dev mode)
+ * 3. AuthProvider - Supabase session (Google OAuth)
  * 4. ThemeProvider - Theme context
  * 5. PortalHost - Modal/sheet portal
  */
@@ -65,23 +64,12 @@ export function Providers({ children }: ProvidersProps) {
   return (
     <SafeAreaProvider>
       <ErrorBoundary FallbackComponent={ErrorFallback}>
-        {/* Use mock provider in dev by default; switch to real AuthProvider when
-            EXPO_PUBLIC_USE_MOCKS is explicitly set to 'false' in env for staging/prod */}
-        {process.env.EXPO_PUBLIC_USE_MOCKS === 'false' ? (
-          <AuthProvider>
-            <ThemeProvider>
-              {children}
-              <PortalHost />
-            </ThemeProvider>
-          </AuthProvider>
-        ) : (
-          <MockDataProvider>
-            <ThemeProvider>
-              {children}
-              <PortalHost />
-            </ThemeProvider>
-          </MockDataProvider>
-        )}
+        <AuthProvider>
+          <ThemeProvider>
+            {children}
+            <PortalHost />
+          </ThemeProvider>
+        </AuthProvider>
       </ErrorBoundary>
     </SafeAreaProvider>
   );
@@ -95,14 +83,5 @@ export function Providers({ children }: ProvidersProps) {
 export { ThemeProvider, useTheme, useToggleTheme } from './ThemeProvider';
 export type { ThemeMode } from './ThemeProvider';
 
-// Mock Data Provider
-export { 
-  MockDataProvider, 
-  useMockUser, 
-  useUserId, 
-  useIsAuthenticated,
-  useIsAuthLoading,
-} from './MockDataProvider';
-
-// Real Auth Provider
-export { AuthProvider, useAuth } from './AuthProvider';
+// Auth Provider
+export { AuthProvider, useAuth, useUserId } from './AuthProvider';

@@ -2,7 +2,7 @@
  * Personal Finance API Layer
  * 
  * Centralized data access for personal finance features including transactions,
- * accounts, and categories. Supports both mock mode (development) and real API mode.
+ * accounts, and categories, backed by the Supabase services in @/services/api.
  * 
  * @module features/personal/api
  * 
@@ -34,8 +34,6 @@ import type {
   CreateCategoryInput,
   UpdateCategoryInput,
 } from '../types';
-import { mockTransactions, mockAccounts, mockCategories } from '@/services/mock';
-import type { Category as MockCategory } from '@/services/mock';
 import { resolveCategoryIcon, DEFAULT_CATEGORY_ICON } from '../constants/categoryIcons';
 import { normalizeCategoryColor } from '../constants/categoryColors';
 import {
@@ -48,11 +46,9 @@ import type {
   UpdateTransactionData,
   UpdateCategoryData,
 } from '@/services/types';
-import { useApi } from '@/config';
 
 /**
- * Category with icon component (from mock data)
- * Mock categories use LucideIcon type instead of string.
+ * Store-facing category: icon resolved to a lucide component.
  * `type` field matches the DB schema: 'expense' | 'income' | 'transfer'.
  */
 interface CategoryWithIcon {
@@ -63,45 +59,6 @@ interface CategoryWithIcon {
   type: 'expense' | 'income' | 'transfer';
   parentId?: string | null;
 }
-
-/**
- * Map a stored icon name (or mock component) to a lucide component.
- * Mock seed categories already carry a component; user-created categories
- * store string names.
- */
-function iconForCategory(category: any): any {
-  if (category.icon && typeof category.icon === 'function') return category.icon;
-  return resolveCategoryIcon(category.iconName ?? category.icon ?? DEFAULT_CATEGORY_ICON);
-}
-
-/**
- * Convert a mock category row to the store-facing CategoryWithIcon shape.
- */
-function toCategoryWithIcon(category: MockCategory): CategoryWithIcon {
-  return {
-    id: category.id,
-    name: category.name,
-    icon: iconForCategory(category),
-    color: normalizeCategoryColor(category.color),
-    type: category.type ?? 'expense',
-    parentId: category.parentId ?? null,
-  };
-}
-
-/**
- * Feature flag to enable mock mode.
- *
- * Derived from the global `EXPO_PUBLIC_USE_API` env flag (Phase 3.2): when
- * `useApi` is true the api layer serves real Supabase data; otherwise it
- * serves the in-memory mock dataset. The store layer reads the same flag for
- * its refetch-after-mutate / filter pass-through semantics, so both layers
- * switch together — a single env var controls the whole seam.
- *
- * For a staged per-feature rollout ahead of the global cutover (Phase 3.4),
- * temporarily hardcode `false` here for that one feature while the others
- * stay on mocks.
- */
-const USE_MOCK_MODE = !useApi;
 
 /**
  * Map a DB-backed CategoryEntity onto the store-facing CategoryWithIcon shape.
@@ -116,12 +73,6 @@ function toCategoryWithIconFromEntity(category: CategoryEntity): CategoryWithIco
     parentId: category.parentId ?? null,
   };
 }
-
-/**
- * Simulates network delay for realistic testing
- */
-const simulateDelay = (ms: number = 300) => 
-  new Promise(resolve => setTimeout(resolve, ms));
 
 /**
  * Resolve the calendar-month bounds used for server-side range queries.
@@ -168,41 +119,8 @@ const transactionApi = {
    * ```
    */
   async list(filters?: TransactionFilters): Promise<Transaction[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-      
-      let filtered = [...mockTransactions];
-      
-      // Apply filters
-      if (filters?.accountId) {
-        filtered = filtered.filter(t => t.accountId === filters.accountId);
-      }
-      
-      if (filters?.categoryId) {
-        filtered = filtered.filter(t => t.category === filters.categoryId);
-      }
-      
-      if (filters?.type) {
-        filtered = filtered.filter(t => t.type === filters.type);
-      }
-      
-      if (filters?.startDate) {
-        const start = new Date(filters.startDate);
-        filtered = filtered.filter(t => new Date(t.date) >= start);
-      }
-      
-      if (filters?.endDate) {
-        const end = new Date(filters.endDate);
-        filtered = filtered.filter(t => new Date(t.date) <= end);
-      }
-      
-      // Sort by date (newest first)
-      filtered.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-      
-      return filtered;
-    }
-    
-    // Real API: filter server-side by account/category ID + date range.
+
+    // Filter server-side by account/category ID + date range.
     return apiTransactionService.list({
       accountId: filters?.accountId,
       category: filters?.categoryId,
@@ -235,15 +153,7 @@ const transactionApi = {
    * @returns Promise resolving to transaction
    */
   async getById(id: string): Promise<Transaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const transaction = mockTransactions.find(t => t.id === id);
-      if (!transaction) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-      return transaction;
-    }
-    
+
     const transaction = await apiTransactionService.getById(id);
     if (!transaction) {
       throw new Error(`Transaction ${id} not found`);
@@ -269,27 +179,8 @@ const transactionApi = {
    * ```
    */
   async create(data: CreateTransactionInput): Promise<Transaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-      
-      const newTransaction: Transaction = {
-        id: `txn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        type: data.type,
-        amount: data.amount,
-        category: data.category,
-        description: data.description || '',
-        date: data.date,
-        accountId: data.accountId,
-        account: mockAccounts.find(a => a.id === data.accountId)?.name ?? '',
-      };
-      
-      // In real implementation, this would be persisted
-      mockTransactions.unshift(newTransaction);
-      
-      return newTransaction;
-    }
-    
-    // Real API: data.category is a category ID; data.accountId is the
+
+    // data.category is a category ID; data.accountId is the
     // account FK (the service verifies ownership).
     return apiTransactionService.create({
       description: data.description ?? '',
@@ -309,27 +200,8 @@ const transactionApi = {
    * @returns Promise resolving to updated transaction
    */
   async update(id: string, data: UpdateTransactionInput): Promise<Transaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-      
-      const index = mockTransactions.findIndex(t => t.id === id);
-      if (index === -1) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-      
-      const updated: Transaction = {
-        ...mockTransactions[index],
-        ...data,
-        ...(data.accountId !== undefined && {
-          account: mockAccounts.find(a => a.id === data.accountId)?.name ?? '',
-        }),
-      };
-      
-      mockTransactions[index] = updated;
-      return updated;
-    }
-    
-    // Real API: map UpdateTransactionInput onto the service DTO.
+
+    // Map UpdateTransactionInput onto the service DTO.
     const patch: UpdateTransactionData = {};
     if (data.description !== undefined) patch.description = data.description;
     if (data.amount !== undefined) patch.amount = data.amount;
@@ -347,18 +219,7 @@ const transactionApi = {
    * @returns Promise resolving to void
    */
   async delete(id: string): Promise<void> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-      
-      const index = mockTransactions.findIndex(t => t.id === id);
-      if (index === -1) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-      
-      mockTransactions.splice(index, 1);
-      return;
-    }
-    
+
     return apiTransactionService.delete(id);
   },
 };
@@ -371,10 +232,6 @@ const accountApi = {
    * Fetch all accounts
    */
   async list(): Promise<Account[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-      return [...mockAccounts];
-    }
     return apiAccountService.list();
   },
 
@@ -382,14 +239,6 @@ const accountApi = {
    * Get a single account by ID
    */
   async getById(id: string): Promise<Account> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const account = mockAccounts.find(a => a.id === id);
-      if (!account) {
-        throw new Error(`Account ${id} not found`);
-      }
-      return account;
-    }
     const account = await apiAccountService.getById(id);
     if (!account) {
       throw new Error(`Account ${id} not found`);
@@ -404,24 +253,7 @@ const accountApi = {
    *       recomputed live from transactions (see computeAccountBalance).
    */
   async create(data: CreateAccountInput): Promise<Account> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const newAccount: Account = {
-        id: `acc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        name: data.name,
-        type: data.type,
-        balance: data.balance ?? 0,
-        color: data.color,
-        currency: data.currency,
-        creditLimit: data.creditLimit,
-        isActive: true,
-      };
-
-      mockAccounts.unshift(newAccount);
-      return newAccount;
-    }
-    // Real API: creditLimit is persisted via accounts.credit_limit (Phase 3.5c).
+    // creditLimit is persisted via accounts.credit_limit (Phase 3.5c).
     return apiAccountService.create({
       name: data.name,
       type: data.type,
@@ -436,22 +268,7 @@ const accountApi = {
    * Update an existing account
    */
   async update(id: string, data: UpdateAccountInput): Promise<Account> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(150);
-
-      const index = mockAccounts.findIndex(a => a.id === id);
-      if (index === -1) {
-        throw new Error(`Account ${id} not found`);
-      }
-
-      const updated: Account = {
-        ...mockAccounts[index],
-        ...data,
-      };
-      mockAccounts[index] = updated;
-      return updated;
-    }
-    // Real API: pending is mock-only; creditLimit persisted via credit_limit (Phase 3.5c).
+    // creditLimit is persisted via credit_limit (Phase 3.5c).
     return apiAccountService.update(id, {
       name: data.name,
       type: data.type,
@@ -465,17 +282,6 @@ const accountApi = {
    * Delete an account
    */
   async remove(id: string): Promise<void> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(150);
-
-      const index = mockAccounts.findIndex(a => a.id === id);
-      if (index === -1) {
-        throw new Error(`Account ${id} not found`);
-      }
-
-      mockAccounts.splice(index, 1);
-      return;
-    }
     return apiAccountService.delete(id);
   },
 };
@@ -490,12 +296,8 @@ const categoryApi = {
    * @returns Promise resolving to array of categories with icon components
    */
   async list(): Promise<CategoryWithIcon[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-      return mockCategories.map((c) => toCategoryWithIcon(c));
-    }
-    
-    // Real API: user categories + readable system defaults (deleted excluded).
+
+    // User categories + readable system defaults (deleted excluded).
     const categories = await apiCategoryService.list();
     return categories.map((c) => toCategoryWithIconFromEntity(c));
   },
@@ -507,15 +309,7 @@ const categoryApi = {
    * @returns Promise resolving to category with icon component
    */
   async getById(id: string): Promise<CategoryWithIcon> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const category = mockCategories.find(c => c.id === id);
-      if (!category) {
-        throw new Error(`Category ${id} not found`);
-      }
-      return toCategoryWithIcon(category);
-    }
-    
+
     const category = await apiCategoryService.getById(id);
     if (!category) {
       throw new Error(`Category ${id} not found`);
@@ -530,21 +324,6 @@ const categoryApi = {
    * @returns Promise resolving to created category
    */
   async create(data: CreateCategoryInput): Promise<CategoryWithIcon> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const newCategory: MockCategory = {
-        id: `cat_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        name: data.name,
-        icon: resolveCategoryIcon(data.iconName ?? DEFAULT_CATEGORY_ICON),
-        color: normalizeCategoryColor(data.color),
-        type: data.type,
-        parentId: data.parentId ?? null,
-      };
-
-      mockCategories.unshift(newCategory);
-      return toCategoryWithIcon(newCategory);
-    }
     const created = await apiCategoryService.create({
       name: data.name,
       type: data.type,
@@ -559,30 +338,7 @@ const categoryApi = {
    * Update an existing category
    */
   async update(id: string, data: UpdateCategoryInput): Promise<CategoryWithIcon> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(150);
-
-      const index = mockCategories.findIndex(c => c.id === id);
-      if (index === -1) {
-        throw new Error(`Category ${id} not found`);
-      }
-
-      const current = mockCategories[index];
-      const updated: MockCategory = {
-        ...current,
-        name: data.name ?? current.name,
-        type: data.type ?? current.type,
-        color: data.color ? normalizeCategoryColor(data.color) : current.color,
-        parentId: data.parentId !== undefined ? data.parentId : current.parentId,
-      };
-      if (data.iconName) {
-        updated.icon = resolveCategoryIcon(data.iconName);
-      }
-
-      mockCategories[index] = updated;
-      return toCategoryWithIcon(updated);
-    }
-    // Real API: map UpdateCategoryInput onto the service DTO.
+    // Map UpdateCategoryInput onto the service DTO.
     const patch: UpdateCategoryData = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.type !== undefined) patch.type = data.type;
@@ -597,22 +353,7 @@ const categoryApi = {
    * Delete a category (children are reparented to null)
    */
   async remove(id: string): Promise<void> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(150);
-
-      const index = mockCategories.findIndex(c => c.id === id);
-      if (index === -1) {
-        throw new Error(`Category ${id} not found`);
-      }
-
-      mockCategories.splice(index, 1);
-      // Reparent orphans
-      mockCategories.forEach((c) => {
-        if (c.parentId === id) c.parentId = null;
-      });
-      return;
-    }
-    // Real API: reparents children to null, then soft-deletes the category.
+    // Reparents children to null, then soft-deletes the category.
     return apiCategoryService.delete(id);
   },
 };

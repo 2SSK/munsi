@@ -49,6 +49,9 @@ describe('usePeople', () => {
     // Reset store to initial state
     usePeopleStore.getState().reset();
     jest.clearAllMocks();
+    // Every write re-fetches; model a server that echoes what was written.
+    (peopleApi.list as jest.Mock).mockImplementation(async () => usePeopleStore.getState().people);
+    (peopleApi.getTransactions as jest.Mock).mockImplementation(async (personId: string) => usePeopleStore.getState().personTransactions[personId] ?? []);
   });
 
   describe('store integration', () => {

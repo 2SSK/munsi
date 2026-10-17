@@ -21,7 +21,6 @@ import { useMemo } from 'react';
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
-import { useApi } from '@/config';
 import type {
   Business,
   BusinessTransaction,
@@ -45,21 +44,6 @@ import {
 // ==========================================
 // Types
 // ==========================================
-
-/**
- * Per-feature lever for the business feature (Phase 3.2).
- *
- * A pure re-export of the global `useApi` flag (`EXPO_PUBLIC_USE_API`). It
- * drives the store-side refetch-after-mutate semantics and server-side filter
- * pass-through; the api layer derives its mock↔real data-source switch from
- * the same flag, so both layers flip together as ONE seam.
- *
- * Staged per-feature rollout ahead of the global cutover (Phase 3.4) is done
- * by temporarily hardcoding the api layer's `USE_MOCK_MODE` const in
- * `features/{feature}/api/*.ts` — do NOT flip this lever alone, or store
- * semantics would disagree with the data source.
- */
-export const useBusinessApi = useApi;
 
 /**
  * Business store state interface
@@ -146,9 +130,8 @@ export const useBusinessStore = create<BusinessState>()(
         set({ isLoadingBusinesses: true, error: null }, false, 'fetchBusinesses/start');
 
         try {
-          // Filters pass through to the api layer in BOTH modes; when useApi
-          // is true the real API applies them server-side (type/isActive/
-          // search as params to list()) instead of filtering in-memory.
+          // Filters pass through to the api layer, applied server-side
+          // (type/isActive/search as params to list()).
           const businesses = await businessApi.businesses.list(filters);
           set({ businesses, isLoadingBusinesses: false }, false, 'fetchBusinesses/success');
         } catch (error) {
@@ -237,10 +220,8 @@ export const useBusinessStore = create<BusinessState>()(
             'createBusiness/success'
           );
 
-          // API mode: server is the source of truth — re-fetch the businesses.
-          if (useBusinessApi) {
-            await get().fetchBusinesses();
-          }
+          // server is the source of truth — re-fetch the businesses.
+          await get().fetchBusinesses();
 
           return newBusiness;
         } catch (error) {
@@ -299,10 +280,8 @@ export const useBusinessStore = create<BusinessState>()(
             'updateBusiness/success'
           );
 
-          // API mode: re-fetch the businesses list to converge with server truth.
-          if (useBusinessApi) {
-            await get().fetchBusinesses();
-          }
+          // Re-fetch the businesses list to converge with server truth.
+          await get().fetchBusinesses();
 
           return result;
         } catch (error) {
@@ -343,12 +322,11 @@ export const useBusinessStore = create<BusinessState>()(
 
         try {
           await businessApi.businesses.delete(id);
-          // Success - business and transactions already removed. In API mode
-          // re-fetch both lists (server may have cascaded dependent rows).
-          if (useBusinessApi) {
-            await get().fetchBusinesses();
-            await get().fetchTransactions();
-          }
+          // Success - business and transactions already removed. Re-fetch
+          // both lists (server may have cascaded dependent rows).
+          await get().fetchBusinesses();
+          await get().fetchTransactions();
+
         } catch (error) {
           console.error('[Business] Delete business failed:', error);
 
@@ -411,11 +389,9 @@ export const useBusinessStore = create<BusinessState>()(
             'createTransaction/success'
           );
 
-          // API mode: re-fetch the full transaction list (selectors filter by
+          // Re-fetch the full transaction list (selectors filter by
           // businessId, so the full list keeps every view consistent).
-          if (useBusinessApi) {
-            await get().fetchTransactions();
-          }
+          await get().fetchTransactions();
 
           return newTransaction;
         } catch (error) {
@@ -474,11 +450,9 @@ export const useBusinessStore = create<BusinessState>()(
             'updateTransaction/success'
           );
 
-          // API mode: re-fetch the full transaction list to converge with
+          // Re-fetch the full transaction list to converge with
           // server truth.
-          if (useBusinessApi) {
-            await get().fetchTransactions();
-          }
+          await get().fetchTransactions();
 
           return result;
         } catch (error) {
@@ -517,11 +491,10 @@ export const useBusinessStore = create<BusinessState>()(
 
         try {
           await businessApi.transactions.delete(id);
-          // Success - transaction already removed. In API mode re-fetch the
+          // Success - transaction already removed. Re-fetch the
           // full transaction list from the server.
-          if (useBusinessApi) {
-            await get().fetchTransactions();
-          }
+          await get().fetchTransactions();
+
         } catch (error) {
           console.error('[Business] Delete transaction failed:', error);
 

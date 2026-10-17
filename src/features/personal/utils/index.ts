@@ -427,7 +427,7 @@ export function getTopCategories(
  * A single top-payee entry for the Stats screen.
  */
 export interface TopPayee {
-  /** Merchant/payee label (transaction description in mock mode). */
+  /** Merchant/payee label (the transaction description until a payee column exists). */
   payee: string;
   /** Total spent at this payee (expenses only). */
   amount: number;

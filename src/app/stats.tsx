@@ -130,7 +130,7 @@ export default function StatsScreen() {
   const accountsWithBalances = useAccountsWithBalances();
   const peopleNet = useTotalBalance();
 
-  // Hydrate personal + people stores if not yet loaded (mock mode)
+  // Hydrate personal + people stores if not yet loaded
   useEffect(() => {
     if (categories.length === 0) {
       fetchAll();

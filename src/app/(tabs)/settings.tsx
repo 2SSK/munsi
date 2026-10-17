@@ -16,16 +16,9 @@ import {
 import { SettingsRow } from "@/components/settings";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
-import { useMockUser, useAuth } from "@/providers";
+import { useAuth } from "@/providers";
+import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 
-// Real-auth mode matches providers/index.tsx. In mock mode the demo user is
-// auto signed-in and there is no Supabase session to end.
-const REAL_AUTH_MODE = process.env.EXPO_PUBLIC_USE_MOCKS === "false";
-
-// The tab bar is `position: absolute` with a fixed height (see (tabs)/_layout),
-// so it floats over the scroll content instead of pushing it. Without matching
-// bottom padding the last row is unreachable — it sits underneath the bar.
-const TAB_BAR_HEIGHT = 80;
 
 // Account section shown in the Settings screen after the menu.
 // Only one auth provider is mounted per mode (matching providers/index.tsx),
@@ -59,22 +52,6 @@ function AccountSection() {
         try {
           await signOut();
           // AuthGate in _layout.tsx redirects to /login on session change.
-        } catch (err) {
-          console.error("[Settings] Sign out failed:", err);
-        }
-      }}
-    />
-  );
-}
-
-function MockAccountSection() {
-  const { user, signOut } = useMockUser();
-  return (
-    <SignOutRow
-      email={user?.email}
-      onPress={async () => {
-        try {
-          await signOut();
         } catch (err) {
           console.error("[Settings] Sign out failed:", err);
         }
@@ -126,6 +103,9 @@ const menuItems = [
 export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // The tab bar floats over content (position: absolute); clear its real
+  // (inset-aware) height so the last row is reachable.
+  const tabBarHeight = useBottomTabBarHeight();
   const { isDark } = useTheme();
   // Raw lucide icon: className is ignored on native, so pass the colour.
   const heartColor = getColors(isDark).expense;
@@ -143,7 +123,7 @@ export default function SettingsScreen() {
         contentContainerStyle={{
           // Keep the watermark clear of the floating tab bar so it can actually
           // be scrolled into view.
-          paddingBottom: TAB_BAR_HEIGHT + insets.bottom,
+          paddingBottom: tabBarHeight + 24,
         }}
       >
         {/* Settings Menu */}
@@ -161,7 +141,7 @@ export default function SettingsScreen() {
         </View>
 
         {/* Signed-in account + sign out */}
-        {REAL_AUTH_MODE ? <AccountSection /> : <MockAccountSection />}
+        <AccountSection />
 
         {/* App Info */}
         <View className="items-center py-4">

@@ -1,20 +1,21 @@
 # Munsi
 
-Personal finance, business income, and people-lending tracker — one place for your money. React Native / Expo app with NativeWind (Tailwind), Zustand state, and a mock-first service layer on the way to Supabase.
+Personal finance, business income, and people-lending tracker — one place for your money. React Native / Expo app with NativeWind (Tailwind), Zustand state, Supabase (Postgres + RLS) and Google sign-in.
 
 ## Status
 
-**Phase 1 (complete):** full demo-data frontend — all four tabs render live data from stores, zero UI-only screens, 386 tests green.
+Phases 0–3.5 are complete and the app runs on Supabase only (mock layer removed at the 3.4 cutover). Next: Phase 4 (backup + export/import).
 
-Current roadmap:
 | Phase | Status |
 |-------|--------|
-| 0 — Stabilize (tests, data layer, currency) | ✅ Complete |
-| 1 — Complete demo-data frontend | ✅ Complete |
-| 2 — Auth (Google OAuth) | ⬜ Next |
-| 3 — Supabase integration | ⬜ |
-| 4 — Backup + export/import | ⬜ |
+| 0 — Stabilize | ✅ |
+| 1 — Demo-data frontend | ✅ |
+| 2 — Auth (Google OAuth) | ✅ |
+| 3 — Supabase integration | ✅ cutover done; live verification in ROADMAP |
+| 4 — Backup + export/import | ⬜ Next |
 | 5 — v2 backlog | ⬜ |
+
+UI follows `docs/design-system.md` (Tokyo Night, shared with sskbtw.xyz).
 
 See `ROADMAP.md` for the detailed, live tracking document.
 
@@ -90,26 +91,13 @@ Features never import from each other. Cross-feature data flows through:
 
 Screens never touch mock/API layers directly. They call store actions (e.g. `usePersonalStore(s => s.fetchTransactions)`); stores call services. Optimistic CRUD lives in the store, not the screen.
 
-## Mock/API seam
+## Data layer
 
-The only seam between mock and real data is the service interfaces in `src/services/types.ts`:
-
-- **Mock implementations**: `src/services/mock/*` (with seed data in `mock/data/*`)
-- **Real implementations**: `src/services/api/*` (currently stubs for Phase 3)
-
-Selection logic in `src/services/index.ts`:
-
-```ts
-const USE_MOCKS =
-  process.env.EXPO_PUBLIC_USE_MOCKS === "true" ||
-  (typeof __DEV__ !== "undefined" && __DEV__);
-```
-
-- **Development** → mocks by default (`__DEV__` is true)
-- **Production (release builds)** → API services
-- `EXPO_PUBLIC_USE_MOCKS=true` forces mock mode even in release builds; note `false` does **not** override `__DEV__` — you can't force API mode in a dev build with this flag (`__DEV__` wins via `||`)
-
-Reset all mock data to seed state at runtime with `resetAllMockData()` (mock mode only). `isUsingMocks()` tells you which mode you're in.
+Service interfaces live in `src/services/types.ts`; the Supabase-backed
+implementations are in `src/services/api/*`. Screens never call them directly:
+screens → feature stores (`src/features/*/stores`) → feature api
+(`src/features/*/api`) → services. Stores write optimistically, then re-fetch
+from the server (the source of truth) after every mutation.
 
 ## Path aliases
 
@@ -144,7 +132,7 @@ import { useTheme } from "@/providers";
 
 ## Environment variables
 
-Copy `.env.example` → `.env` when needed (Phase 3+):
+Required in `.env` (gitignored):
 
 ```
 EXPO_PUBLIC_SUPABASE_URL=

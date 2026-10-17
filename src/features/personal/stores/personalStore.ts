@@ -22,7 +22,6 @@ import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useApi } from '@/config';
 import type { Transaction, Account } from '@/types';
 import type {
   CreateTransactionInput,
@@ -42,21 +41,6 @@ import { CATEGORIES_STORAGE_KEY } from '@/types/category';
 // ==========================================
 // Types
 // ==========================================
-
-/**
- * Per-feature lever for the personal feature (Phase 3.2).
- *
- * A pure re-export of the global `useApi` flag (`EXPO_PUBLIC_USE_API`). It
- * drives the store-side refetch-after-mutate semantics and server-side filter
- * pass-through; the api layer derives its mock↔real data-source switch from
- * the same flag, so both layers flip together as ONE seam.
- *
- * Staged per-feature rollout ahead of the global cutover (Phase 3.4) is done
- * by temporarily hardcoding the api layer's `USE_MOCK_MODE` const in
- * `features/{feature}/api/*.ts` — do NOT flip this lever alone, or store
- * semantics would disagree with the data source.
- */
-export const usePersonalApi = useApi;
 
 /**
  * Category type with icon component (from API)
@@ -188,12 +172,10 @@ export const usePersonalStore = create<PersonalState>()(
 
       fetchTransactions: async (filters?: TransactionFilters) => {
         set({ isLoadingTransactions: true, error: null }, false, 'fetchTransactions/start');
-        
+
         try {
-          // Filters are forwarded to the api layer in BOTH modes; when
-          // useApi is true the real API applies them server-side (month/date
-          // filtering as params to list()) instead of the mock filtering
-          // in-memory. The primary fetch deliberately requests the FULL list
+          // Filters are forwarded to the api layer, which applies them
+          // server-side (month/date as params to list()). The primary fetch deliberately requests the FULL list
           // (no implicit month scoping): account balances and month-over-month
           // stats compute across all transactions.
           const transactions = await personalApi.transactions.list(filters);
@@ -207,7 +189,7 @@ export const usePersonalStore = create<PersonalState>()(
 
   fetchAccounts: async () => {
         set({ isLoadingAccounts: true, error: null }, false, 'fetchAccounts/start');
-        
+
         try {
           const accounts = await personalApi.accounts.list();
           set({ accounts, isLoadingAccounts: false }, false, 'fetchAccounts/success');
@@ -253,7 +235,7 @@ export const usePersonalStore = create<PersonalState>()(
         try {
           // Seed defaults on first launch
           await localCategoryService.seedDefaultsIfNeeded();
-          
+
           const local = await localCategoryService.fetchAll();
           const mapped = (local || []).map((p: any) => ({
             id: p.id,
@@ -336,10 +318,9 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'createCategory/success'
           );
-          // API mode: re-fetch the categories list from the server.
-          if (usePersonalApi) {
-            await get().fetchCategories();
-          }
+          // Re-fetch the categories list from the server.
+          await get().fetchCategories();
+
           return newCategory;
         } catch (error) {
           console.error('[Personal] Create category failed:', error);
@@ -387,10 +368,8 @@ export const usePersonalStore = create<PersonalState>()(
             'updateCategory/success'
           );
 
-          // API mode: re-fetch the categories list to converge with server truth.
-          if (usePersonalApi) {
-            await get().fetchCategories();
-          }
+          // Re-fetch the categories list to converge with server truth.
+          await get().fetchCategories();
 
           return result;
         } catch (error) {
@@ -433,10 +412,9 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           await personalApi.categories.remove(id);
-          // Success - category already removed. In API mode re-fetch the list.
-          if (usePersonalApi) {
-            await get().fetchCategories();
-          }
+          // Success - category already removed. Re-fetch the list.
+          await get().fetchCategories();
+
         } catch (error) {
           console.error('[Personal] Delete category failed:', error);
 
@@ -453,14 +431,14 @@ export const usePersonalStore = create<PersonalState>()(
 
       fetchAll: async () => {
         set({ isLoading: true, error: null }, false, 'fetchAll/start');
-        
+
         try {
           const [transactions, accounts, categories] = await Promise.all([
             personalApi.transactions.list(),
             personalApi.accounts.list(),
             personalApi.categories.list(),
           ]);
-          
+
           set(
             { transactions, accounts, categories, isLoading: false },
             false,
@@ -479,7 +457,7 @@ export const usePersonalStore = create<PersonalState>()(
 
       createTransaction: async (data: CreateTransactionInput) => {
         const { transactions, accounts } = get();
-        
+
         // Optimistic update - create temporary transaction
         const tempId = `temp_${Date.now()}`;
         const optimisticTransaction: Transaction = {
@@ -492,17 +470,17 @@ export const usePersonalStore = create<PersonalState>()(
           accountId: data.accountId,
           account: accounts.find((a) => a.id === data.accountId)?.name ?? '',
         };
-        
+
         // Add to beginning of array (newest first)
         set(
           { transactions: [optimisticTransaction, ...transactions] },
           false,
           'createTransaction/optimistic'
         );
-        
+
         try {
           const newTransaction = await personalApi.transactions.create(data);
-          
+
           // Replace temp with real transaction
           set(
             (state) => ({
@@ -514,16 +492,15 @@ export const usePersonalStore = create<PersonalState>()(
             'createTransaction/success'
           );
 
-          // API mode: the server is the single source of truth — re-fetch the
+          // The server is the single source of truth — re-fetch the
           // full list instead of assuming the returned row is the whole list.
-          if (usePersonalApi) {
-            await get().fetchTransactions();
-          }
+          await get().fetchTransactions();
+
           
           return newTransaction;
         } catch (error) {
           console.error('[Personal] Create transaction failed:', error);
-          
+
           // Rollback - remove optimistic transaction
           set(
             (state) => ({
@@ -533,26 +510,26 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'createTransaction/rollback'
           );
-          
+
           throw error;
         }
       },
 
       updateTransaction: async (id: string, data: UpdateTransactionInput) => {
         const { transactions } = get();
-        
+
         // Store previous state for rollback
         const previousTransaction = transactions.find((t) => t.id === id);
         if (!previousTransaction) {
           throw new Error(`Transaction ${id} not found`);
         }
-        
+
         // Optimistic update
         const updatedTransaction: Transaction = {
           ...previousTransaction,
           ...data,
         };
-        
+
         set(
           (state) => ({
             transactions: state.transactions.map((t) =>
@@ -562,10 +539,10 @@ export const usePersonalStore = create<PersonalState>()(
           false,
           'updateTransaction/optimistic'
         );
-        
+
         try {
           const result = await personalApi.transactions.update(id, data);
-          
+
           // Update with server response
           set(
             (state) => ({
@@ -577,15 +554,14 @@ export const usePersonalStore = create<PersonalState>()(
             'updateTransaction/success'
           );
 
-          // API mode: re-fetch the full list to converge with server truth.
-          if (usePersonalApi) {
-            await get().fetchTransactions();
-          }
+          // Re-fetch the full list to converge with server truth.
+          await get().fetchTransactions();
+
           
           return result;
         } catch (error) {
           console.error('[Personal] Update transaction failed:', error);
-          
+
           // Rollback to previous state
           set(
             (state) => ({
@@ -597,17 +573,17 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'updateTransaction/rollback'
           );
-          
+
           throw error;
         }
       },
 
       deleteTransaction: async (id: string) => {
         const { transactions } = get();
-        
+
         // Store previous state for rollback
         const previousTransaction = transactions.find((t) => t.id === id);
-        
+
         // Optimistic delete - remove immediately
         set(
           (state) => ({
@@ -616,17 +592,16 @@ export const usePersonalStore = create<PersonalState>()(
           false,
           'deleteTransaction/optimistic'
         );
-        
+
         try {
           await personalApi.transactions.delete(id);
-          // Success - transaction already removed optimistically. In API mode
-          // re-fetch the full list (server may have cascaded dependent rows).
-          if (usePersonalApi) {
-            await get().fetchTransactions();
-          }
+          // Success - transaction already removed optimistically. Re-fetch
+          // the full list (server may have cascaded dependent rows).
+          await get().fetchTransactions();
+
         } catch (error) {
           console.error('[Personal] Delete transaction failed:', error);
-          
+
           // Rollback - restore transaction
           if (previousTransaction) {
             set(
@@ -640,7 +615,7 @@ export const usePersonalStore = create<PersonalState>()(
               'deleteTransaction/rollback'
             );
           }
-          
+
           throw error;
         }
       },
@@ -657,10 +632,9 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'createAccount/success'
           );
-          // API mode: re-fetch the accounts list from the server.
-          if (usePersonalApi) {
-            await get().fetchAccounts();
-          }
+          // Re-fetch the accounts list from the server.
+          await get().fetchAccounts();
+
           return newAccount;
         } catch (error) {
           console.error('[Personal] Create account failed:', error);
@@ -704,10 +678,8 @@ export const usePersonalStore = create<PersonalState>()(
             'updateAccount/success'
           );
 
-          // API mode: re-fetch the accounts list to converge with server truth.
-          if (usePersonalApi) {
-            await get().fetchAccounts();
-          }
+          // Re-fetch the accounts list to converge with server truth.
+          await get().fetchAccounts();
 
           return result;
         } catch (error) {
@@ -746,10 +718,9 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           await personalApi.accounts.remove(id);
-          // Success - account already removed. In API mode re-fetch the list.
-          if (usePersonalApi) {
-            await get().fetchAccounts();
-          }
+          // Success - account already removed. Re-fetch the list.
+          await get().fetchAccounts();
+
         } catch (error) {
           console.error('[Personal] Delete account failed:', error);
 
@@ -834,10 +805,10 @@ export function useMonthlyTransactions(): Transaction[] {
     useShallow((state) => {
       const { transactions, selectedMonth } = state;
       const [year, month] = selectedMonth.split('-').map(Number);
-      
+
       const monthStart = new Date(year, month - 1, 1);
       const monthEnd = new Date(year, month, 0);
-      
+
       return transactions.filter((t) => {
         const date = new Date(t.date);
         return date >= monthStart && date <= monthEnd;
@@ -916,15 +887,15 @@ export function useCategoryBreakdown(): Record<string, number> {
     useShallow((state) => {
       const { transactions, selectedMonth } = state;
       const [year, month] = selectedMonth.split('-').map(Number);
-      
+
       const monthStart = new Date(year, month - 1, 1);
       const monthEnd = new Date(year, month, 0);
-      
+
       const monthTransactions = transactions.filter((t) => {
         const date = new Date(t.date);
         return date >= monthStart && date <= monthEnd;
       });
-      
+
       // Convert Map to plain object for better serialization
       const breakdown = calculateCategoryBreakdown(monthTransactions);
       return Object.fromEntries(breakdown);
@@ -943,24 +914,24 @@ export function useFilteredTransactions(): Transaction[] {
       let { transactions, selectedMonth, selectedAccountId, selectedCategoryId, searchQuery } = state;
       const categories = state.categories;
       const accounts = state.accounts;
-      
+
       // Filter by month
       if (selectedMonth) {
         const [year, month] = selectedMonth.split('-').map(Number);
         const monthStart = new Date(year, month - 1, 1);
         const monthEnd = new Date(year, month, 0);
-        
+
         transactions = transactions.filter((t) => {
           const date = new Date(t.date);
           return date >= monthStart && date <= monthEnd;
         });
       }
-      
+
       // Filter by account
       if (selectedAccountId) {
         transactions = transactions.filter((t) => t.accountId === selectedAccountId);
       }
-      
+
       // Filter by category
       if (selectedCategoryId) {
         transactions = transactions.filter((t) => t.category === selectedCategoryId);
@@ -989,7 +960,7 @@ export function useFilteredTransactions(): Transaction[] {
           );
         });
       }
-      
+
       return transactions;
     })
   );

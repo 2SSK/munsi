@@ -74,6 +74,12 @@ describe('personalStore', () => {
     // Reset store to initial state
     usePersonalStore.getState().reset();
     jest.clearAllMocks();
+    // Every write re-fetches (the server is the source of truth). Model a
+    // server that echoes what was written, so these tests keep exercising the
+    // optimistic logic; refetch semantics live in personalStore.apiRouting.
+    (personalApi.transactions.list as jest.Mock).mockImplementation(async () => usePersonalStore.getState().transactions);
+    (personalApi.accounts.list as jest.Mock).mockImplementation(async () => usePersonalStore.getState().accounts);
+    (personalApi.categories.list as jest.Mock).mockImplementation(async () => usePersonalStore.getState().categories);
   });
 
   afterEach(() => {

@@ -9,10 +9,6 @@
  */
 import { getMonthRange, personalApi } from '../personalApi';
 
-jest.mock('@/config', () => ({
-  useApi: true,
-}));
-
 jest.mock('@/services/api', () => ({
   apiTransactionService: { list: jest.fn() },
   apiAccountService: {},
