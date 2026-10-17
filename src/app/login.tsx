@@ -14,7 +14,9 @@ import { cn } from "@/shared/utils";
  *
  * Note there are deliberately no hooks here beyond `useCallback`: the flow
  * registers its `Linking` listener from module scope, before the browser is
- * opened, which is what makes a warm OAuth return impossible to miss.
+ * opened, which is what makes a warm OAuth return impossible to miss. (That is
+ * also why the spinner takes its colour from `className` rather than from
+ * `useTheme()`: NativeWind maps `text-*` to ActivityIndicator's `color`.)
  */
 export default function LoginScreen() {
   const { signInWithGoogle, isAuthenticating, authError } = useAuth();
@@ -38,14 +40,16 @@ export default function LoginScreen() {
     >
       {/* Branding */}
       <View className="items-center mb-12">
-        <View className="h-20 w-20 rounded-2xl bg-primary items-center justify-center mb-6 shadow-lg shadow-primary/30">
-          <Text className="text-4xl font-bold text-primary-foreground">
+        <View className="h-16 w-16 rounded-2xl bg-primary items-center justify-center mb-5">
+          <Text className="text-[28px] font-semibold text-primary-foreground">
             M
           </Text>
         </View>
-        <Text className="text-3xl font-bold text-foreground">Munsi</Text>
-        <Text className="text-sm text-muted-foreground mt-2 text-center">
-          Personal finance, business income and people-lending — in one place.
+        <Text className="text-[28px] font-semibold tracking-tight text-foreground">
+          Munsi
+        </Text>
+        <Text className="text-[15px] text-muted-foreground mt-1.5 text-center">
+          Money, business and people — in one place.
         </Text>
       </View>
 
@@ -55,31 +59,29 @@ export default function LoginScreen() {
         disabled={isAuthenticating}
         accessibilityRole="button"
         accessibilityState={{ disabled: isAuthenticating, busy: isAuthenticating }}
-        className="flex-row items-center justify-center gap-3 w-full h-12 rounded-xl border border-border bg-card active:bg-accent disabled:opacity-50"
+        className={cn(
+          "flex-row items-center justify-center gap-3 w-full h-12 rounded-full border border-border bg-card active:opacity-60",
+          isAuthenticating && "opacity-50"
+        )}
       >
         {isAuthenticating ? (
-          <ActivityIndicator size="small" color="#4285F4" />
+          <ActivityIndicator size="small" className="text-muted-foreground" />
         ) : (
-          <Text className="text-lg font-medium text-foreground">
-            G<Text className="text-[#4285F4]">o</Text>
-            <Text className="text-[#EA4335]">o</Text>
-            <Text className="text-[#FBBC05]">g</Text>
-            <Text className="text-[#4285F4]">l</Text>
-            <Text className="text-[#34A853]">e</Text>
-          </Text>
+          // Google's brand blue: the one sanctioned exception to tokens.
+          <Text className="text-[17px] font-bold text-[#4285F4]">G</Text>
         )}
-        <Text className="text-sm font-medium text-foreground">
+        <Text className="text-[15px] font-medium text-foreground">
           {isAuthenticating ? "Signing in…" : "Continue with Google"}
         </Text>
       </Pressable>
 
       {authError ? (
-        <Text className="text-sm text-destructive mt-4 text-center">
+        <Text className="text-[13px] text-expense mt-4 text-center">
           {authError}
         </Text>
       ) : null}
 
-      <Text className="text-xs text-muted-foreground mt-8 text-center">
+      <Text className="text-[12px] text-muted-foreground mt-8 text-center">
         Your data stays private and is only stored on your device.
       </Text>
     </View>

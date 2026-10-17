@@ -16,17 +16,17 @@ import {
   ArrowDownLeft,
   FileText,
   BarChart3,
-  TrendingUp,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
 import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
-import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
-import { cn } from '@/lib/utils';
+import { cn } from '@/shared/utils';
+import { useTheme } from '@/providers';
+import { getColors } from '@/shared/theme';
 import {
   useBusinessStore,
   useSelectedBusiness,
@@ -43,6 +43,12 @@ const MONTH_LABELS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+
+const MICRO_LABEL =
+  'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+
+/** Height of the pinned action bar above the bottom inset (net row + buttons). */
+const ACTION_BAR_HEIGHT = 128;
 
 function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -62,6 +68,9 @@ function monthLabel(key: string): string {
 export default function BusinessDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
 
   const [showTransactionForm, setShowTransactionForm] = useState(false);
   const [transactionType, setTransactionType] = useState<'income' | 'expense'>('income');
@@ -119,8 +128,8 @@ export default function BusinessDetailScreen() {
   if (isLoading && !source) {
     return (
       <View className="flex-1 items-center justify-center bg-background gap-3">
-        <ActivityIndicator size="small" />
-        <Text className="text-muted-foreground">Loading source...</Text>
+        <ActivityIndicator size="small" color={colors['muted-foreground']} />
+        <Text className="text-[13px] text-muted-foreground">Loading source...</Text>
       </View>
     );
   }
@@ -130,22 +139,32 @@ export default function BusinessDetailScreen() {
       <View className="flex-1 items-center justify-center bg-background px-6">
         {error ? (
           <>
-            <Text className="text-foreground font-medium">
+            <Text className="text-[15px] font-medium text-foreground">
               Couldn't load this source
             </Text>
-            <Text className="text-sm text-muted-foreground text-center mt-1 mb-4">
+            <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-4">
               {error}
             </Text>
-            <Button onPress={() => fetchAll()} className="mt-2">
-              <Text className="text-primary-foreground">Retry</Text>
-            </Button>
+            <TouchableOpacity
+              onPress={() => fetchAll()}
+              activeOpacity={0.8}
+              className="px-5 h-10 items-center justify-center bg-primary rounded-full"
+            >
+              <Text className="text-sm font-semibold text-primary-foreground">Retry</Text>
+            </TouchableOpacity>
           </>
         ) : (
           <>
-            <Text className="text-foreground">Source not found</Text>
-            <Button onPress={() => router.back()} className="mt-4">
-              <Text className="text-primary-foreground">Go Back</Text>
-            </Button>
+            <Text className="text-[15px] font-medium text-foreground mb-4">
+              Source not found
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              activeOpacity={0.8}
+              className="px-5 h-10 items-center justify-center bg-secondary rounded-full"
+            >
+              <Text className="text-sm font-semibold text-foreground">Go back</Text>
+            </TouchableOpacity>
           </>
         )}
       </View>
@@ -197,247 +216,254 @@ export default function BusinessDetailScreen() {
     (a, b) => b[1] - a[1],
   );
 
+  const isSubmitDisabled = !amount || parseFloat(amount) <= 0 || isSaving;
+
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="px-4 py-3 flex-row items-center gap-3 border-b border-border/50 sticky top-0 z-10 bg-background/95 backdrop-blur-md">
+      <View className={cn('px-3 h-14 flex-row items-center gap-1', CONTENT_COLUMN_CLASS)}>
         <TouchableOpacity
           onPress={() => router.back()}
-          className="p-2 -ml-2 rounded-full active:bg-muted"
+          activeOpacity={0.6}
+          accessibilityLabel="Go back"
+          className="w-10 h-10 rounded-full items-center justify-center"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
         </TouchableOpacity>
-        <View className="flex-1">
-          <Text className="text-lg font-semibold text-foreground" numberOfLines={1}>
+        <View className="flex-1 px-1">
+          <Text className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
             {source.name}
           </Text>
-          <Text className="text-xs text-muted-foreground">
+          <Text className="text-[12px] text-muted-foreground" numberOfLines={1}>
             {getTypeLabel(source.type)}
           </Text>
         </View>
-        <TouchableOpacity className="p-2 rounded-full active:bg-muted">
+        <TouchableOpacity
+          activeOpacity={0.6}
+          className="w-10 h-10 rounded-full items-center justify-center"
+        >
           <Icon as={FileText} size={20} className="text-muted-foreground" />
         </TouchableOpacity>
-        <TouchableOpacity className="p-2 -mr-2 rounded-full active:bg-muted">
+        <TouchableOpacity
+          activeOpacity={0.6}
+          className="w-10 h-10 rounded-full items-center justify-center"
+        >
           <Icon as={BarChart3} size={20} className="text-muted-foreground" />
         </TouchableOpacity>
       </View>
 
       <View className="flex-1 relative">
         <ScrollView
-          className={`flex-1 ${CONTENT_COLUMN_CLASS}`}
-          contentContainerClassName="pb-32 px-4"
+          className={cn('flex-1', CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="px-5"
+          contentContainerStyle={{ paddingBottom: ACTION_BAR_HEIGHT + insets.bottom + 24 }}
           showsVerticalScrollIndicator={false}
         >
-          {/* Monthly P&L Card */}
-          <View className="mt-4 bg-card rounded-2xl border border-border/50 p-4">
-            <View className="flex-row items-center justify-between mb-3">
-              <View className="flex-row items-center gap-2">
-                <Icon as={TrendingUp} size={16} className="text-primary" />
-                <Text className="text-sm font-semibold text-foreground">
-                  Monthly P&L
-                </Text>
-              </View>
-              <View className="flex-row items-center gap-1">
-                <TouchableOpacity
-                  onPress={() => setPnlMonth((m) => shiftMonth(m, -1))}
-                  className="w-7 h-7 rounded-full bg-secondary items-center justify-center active:bg-muted"
-                >
-                  <Icon as={ChevronLeft} size={16} className="text-muted-foreground" />
-                </TouchableOpacity>
-                <Text className="text-xs font-medium text-muted-foreground w-24 text-center">
-                  {monthLabel(pnlMonth)}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => setPnlMonth((m) => shiftMonth(m, 1))}
-                  className="w-7 h-7 rounded-full bg-secondary items-center justify-center active:bg-muted"
-                >
-                  <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
-                </TouchableOpacity>
-              </View>
+          {/* Monthly P&L */}
+          <View className="mt-2 flex-row items-center justify-between mb-2 px-1">
+            <Text className={MICRO_LABEL}>Monthly P&L</Text>
+            <View className="flex-row items-center">
+              <TouchableOpacity
+                onPress={() => setPnlMonth((m) => shiftMonth(m, -1))}
+                activeOpacity={0.6}
+                accessibilityLabel="Previous month"
+                className="w-8 h-8 rounded-full items-center justify-center"
+              >
+                <Icon as={ChevronLeft} size={16} className="text-muted-foreground" />
+              </TouchableOpacity>
+              <Text className="font-mono text-[12px] tabular-nums text-muted-foreground w-28 text-center">
+                {monthLabel(pnlMonth)}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setPnlMonth((m) => shiftMonth(m, 1))}
+                activeOpacity={0.6}
+                accessibilityLabel="Next month"
+                className="w-8 h-8 rounded-full items-center justify-center"
+              >
+                <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+              </TouchableOpacity>
             </View>
+          </View>
 
-            {/* Summary row */}
-            <View className="flex-row gap-3 mb-3">
-              <View className="flex-1">
-                <Text className="text-xs text-muted-foreground">Income</Text>
-                <Text className="text-base font-semibold text-green-500 tabular-nums">
+          <View className="bg-card rounded-2xl border border-border overflow-hidden">
+            {/* Summary — hairline-divided columns */}
+            <View className="flex-row">
+              <View className="flex-1 px-3 py-3">
+                <Text className={cn(MICRO_LABEL, 'mb-1')}>Income</Text>
+                <Text
+                  className="font-mono text-[14px] tabular-nums text-success"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   +{formatCurrency(pnl.income)}
                 </Text>
               </View>
-              <View className="flex-1">
-                <Text className="text-xs text-muted-foreground">Expenses</Text>
-                <Text className="text-base font-semibold text-red-500 tabular-nums">
+              <View className="flex-1 px-3 py-3 border-l border-border">
+                <Text className={cn(MICRO_LABEL, 'mb-1')}>Spent</Text>
+                <Text
+                  className="font-mono text-[14px] tabular-nums text-foreground"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
                   -{formatCurrency(pnl.expenses)}
                 </Text>
               </View>
-              <View className="flex-1">
-                <Text className="text-xs text-muted-foreground">Net</Text>
+              <View className="flex-1 px-3 py-3 border-l border-border">
+                <Text className={cn(MICRO_LABEL, 'mb-1')}>Net</Text>
                 <Text
                   className={cn(
-                    'text-base font-bold tabular-nums',
-                    pnl.net > 0 ? 'text-green-500' : pnl.net < 0 ? 'text-red-500' : 'text-muted-foreground',
+                    'font-mono text-[14px] tabular-nums',
+                    pnl.net > 0
+                      ? 'text-success'
+                      : pnl.net < 0
+                        ? 'text-expense'
+                        : 'text-muted-foreground',
                   )}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                 >
-                  {pnl.net >= 0 ? '+' : ''}
+                  {pnl.net >= 0 ? '+' : '-'}
                   {formatCurrency(pnl.net)}
                 </Text>
               </View>
             </View>
 
-            {/* Category breakdown */}
+            {/* Expense breakdown by category */}
             {pnlByCategoryEntries.length > 0 ? (
-              <View className="gap-2 border-t border-border/50 pt-3">
-                {pnlByCategoryEntries.map(([cat, value]) => (
-                  <View key={cat} className="flex-row items-center justify-between">
-                    <Text className="text-sm text-muted-foreground">
-                      {categoryLabel(cat)}
-                    </Text>
-                    <Text className="text-sm font-medium text-red-500 tabular-nums">
-                      -{formatCurrency(value)}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+              pnlByCategoryEntries.map(([cat, value]) => (
+                <View
+                  key={cat}
+                  className="px-4 py-3 flex-row items-center justify-between gap-3 border-t border-border"
+                >
+                  <Text className="flex-1 text-[13px] text-muted-foreground" numberOfLines={1}>
+                    {categoryLabel(cat)}
+                  </Text>
+                  <Text className="font-mono text-[14px] tabular-nums text-foreground">
+                    -{formatCurrency(value)}
+                  </Text>
+                </View>
+              ))
             ) : (
-              <Text className="text-xs text-muted-foreground border-t border-border/50 pt-3">
-                No activity this month
-              </Text>
+              <View className="px-4 py-3 border-t border-border">
+                <Text className="text-[13px] text-muted-foreground">
+                  No activity this month
+                </Text>
+              </View>
             )}
           </View>
 
-          <View className="py-4">
-            <Text className="text-sm font-medium text-muted-foreground mb-3 text-center">
-              Transaction History
-            </Text>
-          </View>
+          {/* Transaction history */}
+          <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>Transactions</Text>
 
           {transactions.length > 0 ? (
-            <View className="gap-3">
-              {transactions.map((transaction) => {
+            <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {transactions.map((transaction, index) => {
                 const isIncome = transaction.type === 'income';
                 return (
                   <View
                     key={transaction.id}
                     className={cn(
-                      'flex-row px-2',
-                      isIncome ? 'justify-start' : 'justify-end',
+                      'px-4 py-3.5 flex-row items-center gap-3',
+                      index > 0 && 'border-t border-border',
                     )}
                   >
-                    <View
+                    <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center">
+                      <Icon
+                        as={isIncome ? ArrowDownLeft : ArrowUpRight}
+                        size={18}
+                        className={isIncome ? 'text-success' : 'text-secondary-foreground'}
+                      />
+                    </View>
+                    <View className="flex-1 min-w-0">
+                      <Text
+                        className="text-[15px] font-medium text-foreground"
+                        numberOfLines={1}
+                      >
+                        {transaction.description}
+                      </Text>
+                      <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
+                        {transaction.date}
+                        {transaction.categoryId
+                          ? ` • ${categoryLabel(transaction.categoryId)}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <Text
                       className={cn(
-                        'max-w-[85%] rounded-[20px] p-4 shadow-sm',
-                        isIncome
-                          ? 'bg-green-500/10 rounded-tl-sm'
-                          : 'bg-red-500/10 rounded-tr-sm',
+                        'font-mono text-[14px] tabular-nums',
+                        isIncome ? 'text-success' : 'text-foreground',
                       )}
                     >
-                      <View className="flex-row items-center gap-3">
-                        <View
-                          className={cn(
-                            'w-8 h-8 rounded-full items-center justify-center shrink-0',
-                            isIncome ? 'bg-green-500/20' : 'bg-red-500/20',
-                          )}
-                        >
-                          <Icon
-                            as={isIncome ? ArrowDownLeft : ArrowUpRight}
-                            size={14}
-                            className={isIncome ? 'text-green-500' : 'text-red-500'}
-                          />
-                        </View>
-                        <View className="flex-1 min-w-0">
-                          <Text className="font-medium text-base text-foreground">
-                            {transaction.description}
-                          </Text>
-                          <Text className="text-xs text-muted-foreground mt-0.5">
-                            {transaction.date}
-                            {transaction.categoryId
-                              ? ` • ${categoryLabel(transaction.categoryId)}`
-                              : ''}
-                          </Text>
-                        </View>
-                        <Text
-                          className={cn(
-                            'font-bold text-base tabular-nums ml-2',
-                            isIncome ? 'text-green-500' : 'text-red-500',
-                          )}
-                        >
-                          {isIncome ? '+' : '-'}
-                          {formatCurrency(transaction.amount)}
-                        </Text>
-                      </View>
-                    </View>
+                      {isIncome ? '+' : '-'}
+                      {formatCurrency(transaction.amount)}
+                    </Text>
                   </View>
                 );
               })}
             </View>
           ) : (
-            <View className="py-12 items-center justify-center gap-1">
-              <Text className="text-muted-foreground">No transactions yet</Text>
-              <Text className="text-sm text-muted-foreground">
+            <View className="bg-card rounded-2xl border border-border px-4 py-8 items-center gap-1">
+              <Text className="text-[15px] font-medium text-foreground">
+                No transactions yet
+              </Text>
+              <Text className="text-[13px] text-muted-foreground text-center">
                 Add your first transaction for this source
               </Text>
             </View>
           )}
         </ScrollView>
 
-        {/* Floating Bottom Action Bar */}
+        {/* Pinned bottom action bar */}
         <View
-          className="absolute bottom-0 left-0 right-0 bg-card border-t border-border pt-2 pb-safe-offset-4 shadow-lg"
-          style={{ paddingBottom: Platform.OS === 'ios' ? 34 : 16 }}
+          className="absolute bottom-0 left-0 right-0 bg-background border-t border-border pt-3"
+          style={{ paddingBottom: insets.bottom + 12 }}
         >
-          {/* Net Profit Banner */}
-          <View
-            className={cn(
-              'mx-4 mt-2 rounded-xl p-3 mb-3 flex-row items-center justify-between',
-              netProfit > 0
-                ? 'bg-green-500/10 border border-green-500/20'
-                : netProfit < 0
-                  ? 'bg-red-500/10 border border-red-500/20'
-                  : 'bg-muted border border-border/50',
-            )}
-          >
-            <Text className="text-sm font-medium text-foreground">
-              {netProfit > 0
-                ? 'Net Profit'
-                : netProfit < 0
-                  ? 'Net Loss'
-                  : 'Break Even'}
-              {' '}({transactions.length} txns)
-            </Text>
-            <Text
-              className={cn(
-                'text-lg font-bold tabular-nums',
-                netProfit > 0
-                  ? 'text-green-500'
+          <View className={cn('px-5', CONTENT_COLUMN_CLASS)}>
+            {/* Net profit row */}
+            <View className="flex-row items-center justify-between mb-3 px-1">
+              <Text className={MICRO_LABEL}>
+                {netProfit > 0
+                  ? 'Net profit'
                   : netProfit < 0
-                    ? 'text-red-500'
-                    : 'text-muted-foreground',
-              )}
-            >
-              {netProfit >= 0 ? '+' : '-'}
-              {formatCurrency(netProfit)}
-            </Text>
-          </View>
+                    ? 'Net loss'
+                    : 'Break even'}
+                {' · '}
+                {transactions.length} txns
+              </Text>
+              <Text
+                className={cn(
+                  'font-mono text-[16px] tabular-nums',
+                  netProfit > 0
+                    ? 'text-success'
+                    : netProfit < 0
+                      ? 'text-expense'
+                      : 'text-muted-foreground',
+                )}
+              >
+                {netProfit >= 0 ? '+' : '-'}
+                {formatCurrency(netProfit)}
+              </Text>
+            </View>
 
-          {/* Action Buttons */}
-          <View className="px-4 flex-row gap-3">
-            <TouchableOpacity
-              onPress={() => handleOpenForm('income')}
-              activeOpacity={0.8}
-              className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-xl bg-green-500/10 border border-green-500/20 active:bg-green-500/20"
-            >
-              <Icon as={ArrowDownLeft} size={18} className="text-green-500" />
-              <Text className="text-green-500 font-medium">Income</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => handleOpenForm('expense')}
-              activeOpacity={0.8}
-              className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-xl bg-red-500/10 border border-red-500/20 active:bg-red-500/20"
-            >
-              <Icon as={ArrowUpRight} size={18} className="text-red-500" />
-              <Text className="text-red-500 font-medium">Expense</Text>
-            </TouchableOpacity>
+            {/* Action buttons */}
+            <View className="flex-row gap-3">
+              <TouchableOpacity
+                onPress={() => handleOpenForm('income')}
+                activeOpacity={0.7}
+                className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
+              >
+                <Icon as={ArrowDownLeft} size={18} className="text-success" />
+                <Text className="text-[15px] font-semibold text-foreground">Income</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleOpenForm('expense')}
+                activeOpacity={0.7}
+                className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
+              >
+                <Icon as={ArrowUpRight} size={18} className="text-foreground" />
+                <Text className="text-[15px] font-semibold text-foreground">Expense</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </View>
@@ -450,93 +476,85 @@ export default function BusinessDetailScreen() {
       >
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
-            {/* Amount Display */}
-            <View
-              className={cn(
-                'items-center justify-center py-6 rounded-xl mb-4 border',
-                transactionType === 'income'
-                  ? 'bg-green-500/10 border-green-500/20'
-                  : 'bg-red-500/10 border-red-500/20',
-              )}
-            >
-              <Text className="text-sm text-muted-foreground mb-1">Amount</Text>
+            {/* Amount display */}
+            <View className="items-center justify-center py-6 rounded-2xl mb-5 bg-secondary">
+              <Text className={cn(MICRO_LABEL, 'mb-2')}>Amount</Text>
               <Text
                 className={cn(
-                  'text-4xl font-bold tabular-nums',
-                  transactionType === 'income' ? 'text-green-500' : 'text-red-500',
+                  'font-mono text-[34px] tabular-nums',
+                  transactionType === 'income' ? 'text-success' : 'text-foreground',
                 )}
+                numberOfLines={1}
+                adjustsFontSizeToFit
               >
                 {formatCurrency(parseFloat(amount) || 0)}
               </Text>
             </View>
 
-            {/* Description Input */}
-            <View className="mb-4">
-              <Text className="text-sm font-medium text-muted-foreground mb-2">
-                Description (optional)
-              </Text>
+            {/* Description input */}
+            <View className="mb-5">
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>Description (optional)</Text>
               <TextInput
                 placeholder="What's this for?"
                 placeholderClassName="text-muted-foreground"
                 value={description}
                 onChangeText={setDescription}
-                className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
+                className="w-full bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
               />
             </View>
 
             {/* Category chips */}
-            <View className="mb-4">
-              <Text className="text-sm font-medium text-muted-foreground mb-2">
-                Category
-              </Text>
+            <View className="mb-5">
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>Category</Text>
               <View className="flex-row flex-wrap gap-2">
-                {availableCategories.map((cat) => (
-                  <TouchableOpacity
-                    key={cat.id}
-                    onPress={() => setCategoryId((prev) => (prev === cat.id ? undefined : cat.id))}
-                    activeOpacity={0.7}
-                    className={cn(
-                      'px-3 py-2 rounded-xl border',
-                      categoryId === cat.id
-                        ? 'bg-primary border-primary'
-                        : 'bg-secondary border-transparent',
-                    )}
-                  >
-                    <Text
+                {availableCategories.map((cat) => {
+                  const isSelected = categoryId === cat.id;
+                  return (
+                    <TouchableOpacity
+                      key={cat.id}
+                      onPress={() => setCategoryId((prev) => (prev === cat.id ? undefined : cat.id))}
+                      activeOpacity={0.7}
                       className={cn(
-                        'text-sm font-medium',
-                        categoryId === cat.id ? 'text-primary-foreground' : 'text-foreground',
+                        'rounded-full px-3 h-9 items-center justify-center',
+                        isSelected ? 'bg-primary' : 'bg-secondary',
                       )}
                     >
-                      {cat.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
+                      <Text
+                        className={cn(
+                          'text-[14px] font-medium',
+                          isSelected ? 'text-primary-foreground' : 'text-foreground',
+                        )}
+                      >
+                        {cat.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
 
             {/* Numeric Keypad */}
             <NumericKeypad value={amount} onChange={setAmount} />
 
-            {/* Submit Button */}
+            {/* Submit */}
             <View className="mt-6 mb-8">
-              <Button
-                size="lg"
+              <TouchableOpacity
                 onPress={handleSubmitTransaction}
-                disabled={!amount || parseFloat(amount) <= 0 || isSaving}
+                disabled={isSubmitDisabled}
+                activeOpacity={0.8}
                 className={cn(
-                  'opacity-100',
-                  (!amount || parseFloat(amount) <= 0 || isSaving) && 'opacity-50',
+                  'bg-primary rounded-full h-12 items-center justify-center',
+                  isSubmitDisabled && 'opacity-50',
                 )}
               >
-                <Text className="text-primary-foreground font-medium">
+                <Text className="text-[15px] text-primary-foreground font-semibold">
                   {isSaving
                     ? 'Saving...'
                     : transactionType === 'income'
                       ? 'Confirm Income'
                       : 'Confirm Expense'}
                 </Text>
-              </Button>
+              </TouchableOpacity>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>

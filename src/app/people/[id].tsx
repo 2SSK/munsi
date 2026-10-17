@@ -5,7 +5,6 @@ import {
   TouchableOpacity,
   ScrollView,
   TextInput,
-  Platform,
   Alert,
   ActivityIndicator,
 } from 'react-native';
@@ -18,13 +17,14 @@ import {
   Cable,
   StickyNote,
 } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
 import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
-import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
-import { cn } from '@/lib/utils';
+import { cn } from '@/shared/utils';
+import { getColors } from '@/shared/theme';
+import { useTheme } from '@/providers/ThemeProvider';
 import { useCurrency } from '@/features/settings';
 import {
   usePeopleStore,
@@ -39,6 +39,9 @@ const NO_TRANSACTIONS: PersonTransaction[] = [];
 
 export default function PersonDetailScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const person = usePeopleStore(
@@ -83,6 +86,8 @@ export default function PersonDetailScreen() {
   const [isSettling, setIsSettling] = useState(false);
   const [isAccruing, setIsAccruing] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
+  // Height of the pinned bottom bar, so the list can scroll clear of it.
+  const [bottomBarHeight, setBottomBarHeight] = useState(0);
 
   useEffect(() => {
     if (id) {
@@ -122,9 +127,11 @@ export default function PersonDetailScreen() {
     setIsSubmitting(true);
     createPersonTransaction({
       personId: id,
-      description: description.trim() || transactionType === 'credit'
-        ? 'Payment received'
-        : 'Payment sent',
+      // Parenthesised: `a || b ? c : d` parses as `(a || b) ? c : d`, which
+      // discarded every typed note.
+      description:
+        description.trim() ||
+        (transactionType === 'credit' ? 'Payment received' : 'Payment sent'),
       amount: value,
       type: transactionType,
       date: new Date().toISOString(),
@@ -189,68 +196,88 @@ export default function PersonDetailScreen() {
       .finally(() => setIsAccruing(false));
   }, [id, recomputeInterest]);
 
+
   if ((isLoading || isDetailLoading) && !person) {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-background">
-        <ActivityIndicator size="large" className="text-primary" />
+        <ActivityIndicator size="small" color={colors['muted-foreground']} />
       </SafeAreaView>
     );
   }
 
   if (!person) {
     return (
-      <View className="flex-1 items-center justify-center bg-background px-6">
+      <SafeAreaView className="flex-1 items-center justify-center bg-background px-6">
         {error ? (
           <>
-            <Text className="text-foreground font-medium">
+            <Text className="text-[15px] font-medium text-foreground">
               Couldn't load this person
             </Text>
-            <Text className="text-sm text-muted-foreground text-center mt-1 mb-4">
+            <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-5">
               {error}
             </Text>
-            <Button
+            <TouchableOpacity
               onPress={() => {
                 if (id) {
                   fetchPerson(id);
                   fetchTransactions(id);
                 }
               }}
-              className="mt-2"
+              activeOpacity={0.7}
+              className="px-5 h-10 rounded-full bg-primary items-center justify-center"
             >
-              <Text className="text-primary-foreground">Retry</Text>
-            </Button>
+              <Text className="text-[14px] font-semibold text-primary-foreground">
+                Retry
+              </Text>
+            </TouchableOpacity>
           </>
         ) : (
           <>
-            <Text className="text-foreground">Person not found</Text>
-            <Button onPress={() => router.back()} className="mt-4">
-              <Text className="text-primary-foreground">Go Back</Text>
-            </Button>
+            <Text className="text-[15px] font-medium text-foreground mb-5">
+              Person not found
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              activeOpacity={0.7}
+              className="px-5 h-10 rounded-full bg-secondary items-center justify-center"
+            >
+              <Text className="text-[14px] font-medium text-foreground">Go back</Text>
+            </TouchableOpacity>
           </>
         )}
-      </View>
+      </SafeAreaView>
     );
   }
 
+  const isAmountValid = !!amount && parseFloat(amount) > 0;
+
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="px-4 py-3 flex-row items-center gap-3 border-b border-border/50 sticky top-0 z-10 bg-background/95 backdrop-blur-md">
+      <View className="px-4 pt-2 pb-3 flex-row items-center gap-2 bg-background">
         <TouchableOpacity
           onPress={() => router.back()}
-          className="p-2 -ml-2 rounded-full active:bg-muted"
+          activeOpacity={0.6}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          className="w-10 h-10 -ml-2 rounded-full items-center justify-center"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
         </TouchableOpacity>
         <View className="flex-1">
-          <Text className="text-lg font-semibold text-foreground" numberOfLines={1}>
+          <Text className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
             {person.name}
           </Text>
-          {person.note && (
-            <Text className="text-xs text-muted-foreground">{person.note}</Text>
-          )}
+          {person.note ? (
+            <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
+              {person.note}
+            </Text>
+          ) : null}
         </View>
-        <TouchableOpacity className="p-2 rounded-full active:bg-muted">
+        <TouchableOpacity
+          activeOpacity={0.6}
+          className="w-10 h-10 rounded-full items-center justify-center"
+        >
           <Icon as={FileText} size={20} className="text-muted-foreground" />
         </TouchableOpacity>
       </View>
@@ -258,27 +285,35 @@ export default function PersonDetailScreen() {
       <View className="flex-1 relative">
         <ScrollView
           className={`flex-1 ${CONTENT_COLUMN_CLASS}`}
-          contentContainerClassName="pb-32 px-4"
+          contentContainerClassName="px-5"
+          contentContainerStyle={{ paddingBottom: bottomBarHeight + 24 }}
           showsVerticalScrollIndicator={false}
         >
           {/* Interest summary card (shows when a rate is set) */}
           {interest.rate != null && (
-            <View className="mt-4 rounded-xl border border-border/60 bg-card p-4">
+            <View className="mt-2 bg-card rounded-2xl border border-border p-4">
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center gap-2">
-                  <Icon as={Cable} size={16} className="text-muted-foreground" />
-                  <Text className="text-sm font-medium text-foreground">
-                    Monthly interest · {interest.rate}%
+                  <Icon as={Cable} size={14} className="text-muted-foreground" />
+                  <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                    Monthly interest
                   </Text>
                 </View>
+                <Text className="font-mono text-[13px] tabular-nums text-muted-foreground">
+                  {interest.rate}%/mo
+                </Text>
+              </View>
+
+              <View className="flex-row items-baseline justify-between mt-3">
+                <Text className="text-[13px] text-muted-foreground">Accrued</Text>
                 <Text
                   className={cn(
-                    'text-sm font-semibold tabular-nums',
+                    'font-mono text-[20px] tabular-nums',
                     interest.accrued > 0
-                      ? 'text-green-500'
+                      ? 'text-success'
                       : interest.accrued < 0
-                        ? 'text-red-500'
-                        : 'text-muted-foreground'
+                        ? 'text-expense'
+                        : 'text-foreground'
                   )}
                 >
                   {interest.accrued > 0 ? '+' : ''}
@@ -286,20 +321,22 @@ export default function PersonDetailScreen() {
                 </Text>
               </View>
 
-              {currentBalance !== 0 && (
-                <Button
-                  size="sm"
+              {currentBalance !== 0 ? (
+                <TouchableOpacity
                   onPress={handleAccrueInterest}
                   disabled={isAccruing}
-                  className="mt-3"
+                  activeOpacity={0.7}
+                  className={cn(
+                    'mt-4 h-10 rounded-full bg-secondary items-center justify-center',
+                    isAccruing && 'opacity-50'
+                  )}
                 >
-                  <Text className="text-primary-foreground font-medium">
+                  <Text className="text-[14px] font-medium text-foreground">
                     {isAccruing ? 'Accruing...' : 'Accrue interest for this month'}
                   </Text>
-                </Button>
-              )}
-              {currentBalance === 0 && (
-                <Text className="text-xs text-muted-foreground mt-3">
+                </TouchableOpacity>
+              ) : (
+                <Text className="text-[13px] text-muted-foreground mt-3">
                   Balance is settled — nothing to accrue interest on.
                 </Text>
               )}
@@ -307,37 +344,38 @@ export default function PersonDetailScreen() {
           )}
 
           {/* Balance as-of-date filter */}
-          <View className="mt-4 flex-row items-center gap-2">
-            <Text className="text-sm font-medium text-muted-foreground">
+          <View className="mt-6">
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
               Balance as of
             </Text>
-            <TextInput
-              value={asOfDate}
-              onChangeText={setAsOfDate}
-              placeholder="YYYY-MM-DD"
-              placeholderClassName="text-muted-foreground"
-              keyboardType="numbers-and-punctuation"
-              className="flex-1 bg-secondary text-foreground rounded-lg px-3 py-2 border-0 text-sm font-medium"
-            />
-            {asOfDate ? (
-              <TouchableOpacity
-                onPress={() => setAsOfDate('')}
-                className="p-2 rounded-lg active:bg-muted"
-              >
-                <Text className="text-xs text-primary font-medium">Clear</Text>
-              </TouchableOpacity>
-            ) : null}
+            <View className="flex-row items-center gap-2">
+              <TextInput
+                value={asOfDate}
+                onChangeText={setAsOfDate}
+                placeholder="YYYY-MM-DD"
+                placeholderClassName="text-muted-foreground"
+                keyboardType="numbers-and-punctuation"
+                className="flex-1 bg-secondary rounded-xl h-11 px-4 font-mono text-[15px] text-foreground"
+              />
+              {asOfDate ? (
+                <TouchableOpacity
+                  onPress={() => setAsOfDate('')}
+                  activeOpacity={0.6}
+                  className="h-11 px-3 items-center justify-center"
+                >
+                  <Text className="text-[14px] text-primary font-medium">Clear</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
           </View>
 
-          <View className="py-4">
-            <Text className="text-sm font-medium text-muted-foreground mb-3 text-center">
-              Transaction History
-            </Text>
-          </View>
+          <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mt-6 mb-2 px-1">
+            Transaction history
+          </Text>
 
           {isLoadingTransactions && transactions.length === 0 ? (
             <View className="py-12 items-center justify-center">
-              <ActivityIndicator className="text-primary" />
+              <ActivityIndicator size="small" color={colors['muted-foreground']} />
             </View>
           ) : transactions.length > 0 ? (
             <View className="bg-card rounded-2xl border border-border overflow-hidden">
@@ -390,91 +428,90 @@ export default function PersonDetailScreen() {
             </View>
           ) : (
             <View className="py-12 items-center justify-center gap-1">
-              <Text className="text-muted-foreground">No transactions yet</Text>
-              <Text className="text-sm text-muted-foreground">
+              <Text className="text-[15px] font-medium text-foreground">
+                No transactions yet
+              </Text>
+              <Text className="text-[13px] text-muted-foreground">
                 Add your first transaction with this person
               </Text>
             </View>
           )}
         </ScrollView>
 
-        {/* Floating Bottom Action Bar */}
+        {/* Pinned bottom bar: balance + actions. Android is edge-to-edge, so
+            the bar adds the bottom inset itself. */}
         <View
-          className="absolute bottom-0 left-0 right-0 bg-card border-t border-border pt-2 pb-safe-offset-4 shadow-lg"
-          style={{ paddingBottom: Platform.OS === 'ios' ? 34 : 16 }}
+          className="absolute bottom-0 left-0 right-0 bg-background border-t border-border pt-3"
+          style={{ paddingBottom: insets.bottom + 12 }}
+          onLayout={(e) => setBottomBarHeight(e.nativeEvent.layout.height)}
         >
-          {/* Net Balance Banner */}
-          <View
-            className={cn(
-              'mx-4 mt-2 rounded-xl p-3 mb-3 flex-row items-center justify-between',
-              currentBalance > 0
-                ? 'bg-green-500/10 border border-green-500/20'
-                : currentBalance < 0
-                  ? 'bg-red-500/10 border border-red-500/20'
-                  : 'bg-muted border border-border/50'
-            )}
-          >
-            <View className="flex-1">
-              <Text className="text-sm font-medium text-foreground">
+          <View className={cn('px-5 gap-3', CONTENT_COLUMN_CLASS)}>
+            {/* Net balance */}
+            <View className="bg-card rounded-2xl border border-border px-4 py-3.5">
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 {currentBalance > 0
-                  ? 'Due (They owe you)'
+                  ? 'They owe you'
                   : currentBalance < 0
-                    ? 'Advance (You owe them)'
-                    : 'All Settled'}
+                    ? 'You owe'
+                    : 'All settled'}
               </Text>
-              {asOfDate && (
-                <Text className="text-xs text-muted-foreground mt-0.5">
-                  as of {asOfDate}: {formatCurrency(balanceAsOf)}
-                </Text>
-              )}
-            </View>
-            <Text
-              className={cn(
-                'text-lg font-bold tabular-nums',
-                currentBalance > 0
-                  ? 'text-green-500'
-                  : currentBalance < 0
-                    ? 'text-red-500'
-                    : 'text-muted-foreground'
-              )}
-            >
-              {formatCurrency(currentBalance)}
-            </Text>
-          </View>
-
-          {/* Action Buttons */}
-          <View className="px-4 flex-row gap-3">
-            {currentBalance !== 0 && (
-              <Button
-                variant="outline"
-                onPress={handleSettleUp}
-                disabled={isSettling}
-                className="flex-1 h-12"
+              <Text
+                className={cn(
+                  'font-mono text-[30px] tabular-nums mt-1',
+                  currentBalance > 0
+                    ? 'text-success'
+                    : currentBalance < 0
+                      ? 'text-expense'
+                      : 'text-foreground'
+                )}
               >
-                <Text className="font-medium text-card-foreground">
-                  {isSettling ? 'Settling...' : 'Settle up'}
+                {formatCurrency(currentBalance)}
+              </Text>
+              {asOfDate ? (
+                <Text className="text-[13px] text-muted-foreground mt-0.5">
+                  as of <Text className="font-mono tabular-nums">{asOfDate}</Text>
+                  {': '}
+                  <Text className="font-mono tabular-nums">
+                    {formatCurrency(balanceAsOf)}
+                  </Text>
                 </Text>
-              </Button>
-            )}
-            <TouchableOpacity
-              onPress={() => handleOpenForm('credit')}
-              activeOpacity={0.8}
-              className={cn(
-                'flex-1 flex-row items-center justify-center gap-2 h-12 rounded-xl bg-green-500/10 border border-green-500/20 active:bg-green-500/20',
-                currentBalance !== 0 && ''
+              ) : null}
+            </View>
+
+            {/* Actions */}
+            <View className="flex-row gap-2">
+              {currentBalance !== 0 && (
+                <TouchableOpacity
+                  onPress={handleSettleUp}
+                  disabled={isSettling}
+                  activeOpacity={0.7}
+                  className={cn(
+                    'flex-1 h-11 rounded-full bg-secondary items-center justify-center',
+                    isSettling && 'opacity-50'
+                  )}
+                >
+                  <Text className="text-[14px] font-medium text-foreground">
+                    {isSettling ? 'Settling...' : 'Settle up'}
+                  </Text>
+                </TouchableOpacity>
               )}
-            >
-              <Icon as={ArrowDownLeft} size={18} className="text-green-500" />
-              <Text className="text-green-500 font-medium">Receive</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={() => handleOpenForm('debit')}
-              activeOpacity={0.8}
-              className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-xl bg-red-500/10 border border-red-500/20 active:bg-red-500/20"
-            >
-              <Icon as={ArrowUpRight} size={18} className="text-red-500" />
-              <Text className="text-red-500 font-medium">Send</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleOpenForm('credit')}
+                activeOpacity={0.7}
+                className="flex-1 h-11 rounded-full bg-secondary flex-row items-center justify-center gap-1.5"
+              >
+                <Icon as={ArrowDownLeft} size={16} className="text-success" />
+                <Text className="text-[14px] font-medium text-success">Receive</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => handleOpenForm('debit')}
+                activeOpacity={0.7}
+                className="flex-1 h-11 rounded-full bg-secondary flex-row items-center justify-center gap-1.5"
+              >
+                <Icon as={ArrowUpRight} size={16} className="text-expense" />
+                <Text className="text-[14px] font-medium text-expense">Send</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </View>
@@ -487,121 +524,117 @@ export default function PersonDetailScreen() {
           ? `Receive from ${person.name}`
           : `Send to ${person.name}`}
       >
-        <ScrollView className="px-5 max-h-[80vh]">
-          {/* Amount Display */}
-          <View
-            className={cn(
-              'items-center justify-center py-6 rounded-xl mb-4 border',
-              transactionType === 'credit'
-                ? 'bg-green-500/10 border-green-500/20'
-                : 'bg-red-500/10 border-red-500/20'
-            )}
-          >
-            <Text className="text-sm text-muted-foreground mb-1">Amount</Text>
+        <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
+          {/* Amount display */}
+          <View className="items-center justify-center pt-2 pb-5">
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              Amount
+            </Text>
             <Text
               className={cn(
-                'text-4xl font-bold tabular-nums',
-                transactionType === 'credit'
-                  ? 'text-green-500'
-                  : 'text-red-500'
+                'font-mono text-[36px] tabular-nums mt-1',
+                transactionType === 'credit' ? 'text-success' : 'text-foreground'
               )}
+              numberOfLines={1}
+              adjustsFontSizeToFit
             >
               {format(Number(amount) || 0)}
             </Text>
           </View>
 
-          {/* Quick Notes */}
+          {/* Quick notes */}
           <View className="flex-row flex-wrap gap-2 mb-4">
-            {quickNotes.map((note) => (
-              <TouchableOpacity
-                key={note}
-                onPress={() => setDescription(note)}
-                className={cn(
-                  'px-3 py-1.5 rounded-full border',
-                  description === note
-                    ? 'bg-primary border-primary'
-                    : 'bg-secondary border-transparent'
-                )}
-              >
-                <Text
+            {quickNotes.map((note) => {
+              const isSelected = description === note;
+              return (
+                <TouchableOpacity
+                  key={note}
+                  onPress={() => setDescription(note)}
+                  activeOpacity={0.7}
                   className={cn(
-                    'text-sm font-medium',
-                    description === note
-                      ? 'text-primary-foreground'
-                      : 'text-card-foreground'
+                    'px-3.5 h-8 rounded-full items-center justify-center',
+                    isSelected ? 'bg-primary' : 'bg-secondary'
                   )}
                 >
-                  {note}
-                </Text>
-              </TouchableOpacity>
-            ))}
+                  <Text
+                    className={cn(
+                      'text-[13px] font-medium',
+                      isSelected ? 'text-primary-foreground' : 'text-secondary-foreground'
+                    )}
+                  >
+                    {note}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
 
-          {/* Note Input Toggle */}
-          <View className="mb-6">
+          {/* Note input */}
+          <View className="mb-5">
             {!showNoteInput ? (
               <TouchableOpacity
                 onPress={() => setShowNoteInput(true)}
-                className="flex-row items-center gap-2 w-full p-3 rounded-xl border border-dashed border-border bg-secondary/50 active:bg-secondary"
+                activeOpacity={0.7}
+                className="flex-row items-center gap-2 h-11 px-4 rounded-xl bg-secondary"
               >
-                <Icon as={StickyNote} size={18} className="text-muted-foreground" />
+                <Icon as={StickyNote} size={16} className="text-muted-foreground" />
                 <Text
-                  className="text-sm text-muted-foreground flex-1"
+                  className={cn(
+                    'text-[15px] flex-1',
+                    description ? 'text-foreground' : 'text-muted-foreground'
+                  )}
                   numberOfLines={1}
                 >
                   {description || 'Add a note...'}
                 </Text>
                 {description ? (
-                  <Text className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded-full">
-                    Edit
-                  </Text>
+                  <Text className="text-[13px] text-primary font-medium">Edit</Text>
                 ) : null}
               </TouchableOpacity>
             ) : (
-              <View className="bg-secondary rounded-xl p-2 border border-border">
+              <View className="bg-secondary rounded-xl px-4 pt-3 pb-2">
                 <TextInput
                   placeholder="Add context or details..."
                   placeholderClassName="text-muted-foreground"
                   value={description}
                   onChangeText={setDescription}
-                  className="min-h-[80px] text-foreground p-2"
+                  className="min-h-[72px] text-[15px] text-foreground"
                   multiline
                   textAlignVertical="top"
                   autoFocus
                 />
                 <TouchableOpacity
                   onPress={() => setShowNoteInput(false)}
-                  className="items-end p-2 md:min-h-11"
+                  activeOpacity={0.6}
+                  className="self-end py-1.5 pl-3"
                 >
-                  <Text className="text-xs text-primary font-medium">Done</Text>
+                  <Text className="text-[13px] text-primary font-medium">Done</Text>
                 </TouchableOpacity>
               </View>
             )}
           </View>
 
-          {/* Numeric Keypad */}
+          {/* Numeric keypad */}
           <NumericKeypad value={amount} onChange={setAmount} />
 
-          {/* Submit Button */}
-          <View className="mt-6 mb-8">
-            <Button
-              size="lg"
-              onPress={handleSubmitTransaction}
-              disabled={!amount || parseFloat(amount) <= 0 || isSubmitting}
-              className={cn(
-                'opacity-100',
-                (!amount || parseFloat(amount) <= 0) && 'opacity-50'
-              )}
-            >
-              <Text className="text-primary-foreground font-medium">
-                {isSubmitting
-                  ? 'Adding...'
-                  : transactionType === 'credit'
-                    ? 'Confirm Received'
-                    : 'Confirm Sent'}
-              </Text>
-            </Button>
-          </View>
+          {/* Submit */}
+          <TouchableOpacity
+            onPress={handleSubmitTransaction}
+            disabled={!isAmountValid || isSubmitting}
+            activeOpacity={0.8}
+            className={cn(
+              'mt-5 mb-2 h-12 rounded-full bg-primary items-center justify-center',
+              (!isAmountValid || isSubmitting) && 'opacity-50'
+            )}
+          >
+            <Text className="text-[15px] font-semibold text-primary-foreground">
+              {isSubmitting
+                ? 'Adding...'
+                : transactionType === 'credit'
+                  ? 'Confirm Received'
+                  : 'Confirm Sent'}
+            </Text>
+          </TouchableOpacity>
         </ScrollView>
       </AddTransactionSheet>
     </SafeAreaView>

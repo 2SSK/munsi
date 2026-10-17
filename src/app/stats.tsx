@@ -7,13 +7,10 @@ import {
   ArrowLeft,
   TrendingDown,
   TrendingUp,
-  ArrowRightLeft,
   BarChart3,
   ChevronLeft,
   ChevronRight,
   Calendar,
-  Wallet,
-  Users,
 } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
@@ -27,16 +24,27 @@ import {
 } from "@/features/personal/stores/personalStore";
 import { useTotalBalance, usePeopleStore } from "@/features/people/stores/peopleStore";
 import { useCurrency } from "@/features/settings";
+import { useTheme } from "@/providers";
+import { getColors, type ColorScheme } from "@/shared/theme";
+import { cn } from "@/shared/utils";
 
-// Fallback palette for items without a category color
-const CHART_COLORS = [
-  "#65c8f6", // primary
-  "#36d399", // success
-  "#e55d5d", // expense
-  "#7c8ce0", // blue-ish
-  "#c084fc", // purple
-  "#22d3ee", // cyan
-];
+const MICRO_LABEL =
+  "text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
+
+/**
+ * Fallback palette for categories without their own colour, derived from the
+ * theme tokens so it follows light/dark mode. Primary leads (main series).
+ */
+function chartPalette(colors: ColorScheme): string[] {
+  return [
+    colors.primary,
+    colors.success,
+    colors.warning,
+    colors.expense,
+    colors["secondary-foreground"],
+    colors["muted-foreground"],
+  ];
+}
 
 const DONUT_SIZE = 176;
 const DONUT_STROKE = 14;
@@ -50,8 +58,10 @@ const DONUT_STROKE = 14;
  */
 function DonutChart({
   items,
+  trackColor,
 }: {
   items: Array<{ value: number; color: string }>;
+  trackColor: string;
 }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const radius = (DONUT_SIZE - DONUT_STROKE) / 2;
@@ -87,7 +97,7 @@ function DonutChart({
         cx={DONUT_SIZE / 2}
         cy={DONUT_SIZE / 2}
         r={radius}
-        stroke="rgba(128,128,128,0.15)"
+        stroke={trackColor}
         strokeWidth={DONUT_STROKE}
         fill="none"
       />
@@ -100,6 +110,10 @@ function DonutChart({
 
 export default function StatsScreen() {
   const router = useRouter();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
+  const palette = chartPalette(colors);
+
   const selectedMonth = usePersonalStore((state) => state.selectedMonth);
   const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
   const categories = usePersonalStore((state) => state.categories);
@@ -174,13 +188,15 @@ export default function StatsScreen() {
   );
   const netWorth = accountTotal + peopleNet;
 
-  // Map category display name → color (fall back to the palette)
+  // Map category display name → color (fall back to the themed palette)
   const colorByName = new Map(
     categories.map((c) => [c.name, c.color] as const),
   );
+  const colorFor = (name: string, idx: number): string =>
+    colorByName.get(name) ?? palette[idx % palette.length];
   const donutItems = categorySpending.map((cat, idx) => ({
     value: cat.amount,
-    color: colorByName.get(cat.category) ?? CHART_COLORS[idx % CHART_COLORS.length],
+    color: colorFor(cat.category, idx),
   }));
 
   // Cash flow totals come from the store's monthly stats
@@ -194,19 +210,26 @@ export default function StatsScreen() {
 
   const renderDelta = (value: number | null, inverted: boolean) => {
     if (value === null) {
-      return <Text className="text-xl font-bold text-muted-foreground">—</Text>;
+      return (
+        <Text className="font-mono text-[20px] tabular-nums text-muted-foreground">
+          —
+        </Text>
+      );
     }
     const positive = value > 0;
     const good = inverted ? !positive : positive;
     return (
-      <View className="flex-row items-center gap-1">
+      <View className="flex-row items-center gap-1.5">
         <Icon
           as={positive ? TrendingUp : TrendingDown}
           size={14}
           className={good ? "text-success" : "text-expense"}
         />
         <Text
-          className={`text-xl font-bold ${good ? "text-success" : "text-expense"}`}
+          className={cn(
+            "font-mono text-[20px] tabular-nums",
+            good ? "text-success" : "text-expense",
+          )}
         >
           {positive ? "+" : ""}
           {value}%
@@ -215,201 +238,7 @@ export default function StatsScreen() {
     );
   };
 
-  return (
-    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
-      <Stack.Screen options={{ headerShown: false }} />
-
-      <View className="flex-1 bg-background">
-        {/* Header */}
-        <View
-          className={`px-5 py-4 flex-row items-center justify-between border-b border-border/50 bg-card ${CONTENT_COLUMN_CLASS}`}
-        >
-          {/* 38pt and, unlike SettingsHeader's equivalent back button, no
-              hitSlop. `md:p-3` puts it back over the floor on tablet. */}
-          <Pressable
-            onPress={() => router.back()}
-            className="p-2 -ml-2 rounded-full active:bg-muted md:p-3"
-          >
-            <Icon as={ArrowLeft} size={22} className="text-foreground" />
-          </Pressable>
-          <Text className="text-xl font-bold text-foreground">Insights</Text>
-          <View className="w-10" />
-        </View>
-
-        <ScrollView
-          className={`flex-1 ${CONTENT_COLUMN_CLASS}`}
-          contentContainerStyle={{ padding: 20, gap: 20, paddingBottom: 40 }}
-        >
-          {/* ── Net Worth ── */}
-          <View className="bg-card rounded-2xl p-5 border border-border/50">
-            <View className="flex-row items-center gap-2 mb-1">
-              <View className="w-8 h-8 rounded-full bg-primary/10 items-center justify-center">
-                <Icon as={Wallet} size={16} className="text-primary" />
-              </View>
-              <Text className="font-semibold text-foreground">Net Worth</Text>
-            </View>
-            <Text
-              className={`text-2xl font-bold mt-2 ${netWorth >= 0 ? "text-success" : "text-expense"}`}
-            >
-              {formatCurrency(netWorth)}
-            </Text>
-            <View className="flex-row gap-4 mt-3">
-              <View>
-                <Text className="text-xs text-muted-foreground">Accounts</Text>
-                <Text className="font-semibold text-sm text-foreground">
-                  {formatCurrency(accountTotal)}
-                </Text>
-              </View>
-              <View>
-                <Text className="text-xs text-muted-foreground">
-                  Lend / Borrow
-                </Text>
-                <Text
-                  className={`font-semibold text-sm ${peopleNet >= 0 ? "text-success" : "text-expense"}`}
-                >
-                  {formatCurrency(peopleNet)}
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          {/* ── Month Navigation ── */}
-          <View className="flex-row items-center justify-center gap-4">
-            <Pressable
-              onPress={() => changeMonth("prev")}
-              className="p-2 rounded-full bg-card border border-border/50 active:bg-muted md:p-3.5"
-            >
-              <Icon as={ChevronLeft} size={18} className="text-foreground" />
-            </Pressable>
-            <View className="flex-row items-center gap-2 bg-secondary px-4 py-2 rounded-full">
-              <Icon as={Calendar} size={14} className="text-muted-foreground" />
-              <Text className="font-semibold text-sm text-foreground">
-                {formatMonthLabel(currentMonth)}
-              </Text>
-            </View>
-            <Pressable
-              onPress={() => changeMonth("next")}
-              disabled={isCurrentMonth}
-              className={`p-2 rounded-full bg-card border border-border/50 active:bg-muted md:p-3.5 ${isCurrentMonth ? "opacity-30" : ""}`}
-            >
-              <Icon as={ChevronRight} size={18} className="text-foreground" />
-            </Pressable>
-          </View>
-
-          {/* ── Spending by Category ── */}
-          <View className="bg-card rounded-2xl p-5 border border-border/50">
-            <Text className="font-semibold text-foreground mb-1">
-              Spending by Category
-            </Text>
-            <Text className="text-sm text-muted-foreground mb-5">
-              {formatMonthLabel(currentMonth)}'s breakdown
-            </Text>
-
-            {/* SVG donut with real category slices */}
-            <View className="items-center mb-5">
-              <View className="relative">
-                <DonutChart items={donutItems} />
-                <View className="absolute inset-0 items-center justify-center">
-                  <Text className="text-xs text-muted-foreground">Total</Text>
-                  <Text className="text-lg font-bold text-foreground">
-                    {formatCurrency(totalSpending)}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Legend grid */}
-            <View className="flex-row flex-wrap gap-y-2">
-              {categorySpending.map((cat, idx) => (
-                <View
-                  key={cat.category}
-                  className="flex-row items-center gap-2 w-1/2"
-                >
-                  <View
-                    className="w-3 h-3 rounded-full"
-                    style={{
-                      backgroundColor:
-                        colorByName.get(cat.category) ??
-                        CHART_COLORS[idx % CHART_COLORS.length],
-                    }}
-                  />
-                  <Text
-                    className="text-sm text-muted-foreground"
-                    numberOfLines={1}
-                  >
-                    {cat.category}
-                  </Text>
-                  <Text className="ml-auto text-sm font-medium text-foreground pr-2">
-                    {cat.percent}%
-                  </Text>
-                </View>
-              ))}
-            </View>
-
-            {/* Total footer */}
-            <View className="mt-4 pt-4 border-t border-border flex-row items-center justify-between">
-              <Text className="text-muted-foreground">Total</Text>
-              <Text className="font-bold text-lg text-foreground">
-                {formatCurrency(totalSpending)}
-              </Text>
-            </View>
-          </View>
-
-          {/* ── Monthly Comparison (real deltas) ── */}
-          <View className="flex-row gap-3">
-            <View className="flex-1 bg-card rounded-2xl p-4 border border-border/50">
-              <View className="w-8 h-8 rounded-full bg-success/10 items-center justify-center mb-2">
-                <Icon as={TrendingDown} size={16} className="text-success" />
-              </View>
-              <Text className="text-xs text-muted-foreground mb-1">
-                Spending
-              </Text>
-              {renderDelta(expenseDelta, true)}
-              <Text className="text-xs text-muted-foreground mt-0.5">
-                vs last month
-              </Text>
-            </View>
-
-            <View className="flex-1 bg-card rounded-2xl p-4 border border-border/50">
-              <View className="w-8 h-8 rounded-full bg-success/10 items-center justify-center mb-2">
-                <Icon as={TrendingUp} size={16} className="text-success" />
-              </View>
-              <Text className="text-xs text-muted-foreground mb-1">
-                Income
-              </Text>
-              {renderDelta(incomeDelta, false)}
-              <Text className="text-xs text-muted-foreground mt-0.5">
-                vs last month
-              </Text>
-            </View>
-          </View>
-
-          {/* ── Top Payees ── */}
-          <View className="bg-card rounded-2xl p-5 border border-border/50">
-            <View className="flex-row items-center gap-2 mb-1">
-              <View className="w-8 h-8 rounded-full bg-success/10 items-center justify-center">
-                <Icon as={Users} size={16} className="text-success" />
-              </View>
-              <Text className="font-semibold text-foreground">
-                Top Payees
-              </Text>
-            </View>
-            <Text className="text-sm text-muted-foreground mb-4">
-              Where {formatMonthLabel(currentMonth).toLowerCase()} spending went
-            </Text>
-
-            {topPayees.length === 0 ? (
-              <Text className="text-sm text-muted-foreground">
-                No expenses recorded this month.
-              </Text>
-            ) : (
-              <View className="gap-3">
-                {topPayees.map((payee) => {
-                  const share =
-                    totalSpending > 0
-                      ? Math.round((payee.amount / totalSpending) * 100)
-                      : 0;
-// API mode: avoid flashing zeros while the stores hydrate on first open
+  // API mode: avoid flashing zeros while the stores hydrate on first open
   const hasData =
     accountsWithBalances.length > 0 ||
     categories.length > 0 ||
@@ -417,21 +246,21 @@ export default function StatsScreen() {
 
   if ((isLoading || isLoadingPeople) && !hasData) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-card">
+      <SafeAreaView className="flex-1 items-center justify-center bg-background">
         <Stack.Screen options={{ headerShown: false }} />
-        <ActivityIndicator size="large" className="text-primary" />
+        <ActivityIndicator size="small" color={colors["muted-foreground"]} />
       </SafeAreaView>
     );
   }
 
   if (error && !hasData) {
     return (
-      <SafeAreaView className="flex-1 items-center justify-center bg-card px-6">
+      <SafeAreaView className="flex-1 items-center justify-center bg-background px-6">
         <Stack.Screen options={{ headerShown: false }} />
-        <Text className="text-foreground font-medium">
+        <Text className="text-[15px] font-medium text-foreground">
           Couldn't load your data
         </Text>
-        <Text className="text-sm text-muted-foreground text-center mt-1 mb-4">
+        <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-4">
           {error}
         </Text>
         <Pressable
@@ -439,9 +268,9 @@ export default function StatsScreen() {
             fetchAll();
             if (people.length === 0) fetchPeople();
           }}
-          className="px-4 py-2 bg-primary rounded-full active:bg-primary/90"
+          className="px-5 h-10 items-center justify-center bg-primary rounded-full active:opacity-80"
         >
-          <Text className="text-sm font-medium text-primary-foreground">
+          <Text className="text-sm font-semibold text-primary-foreground">
             Try again
           </Text>
         </Pressable>
@@ -450,146 +279,338 @@ export default function StatsScreen() {
   }
 
   return (
-                    <View key={payee.payee}>
-                      <View className="flex-row items-center justify-between mb-1.5">
-                        <View className="flex-row items-center gap-2 flex-1">
-                          <Text
-                            className="text-sm text-foreground font-medium"
-                            numberOfLines={1}
-                          >
-                            {payee.payee}
-                          </Text>
-                          <Text className="text-xs text-muted-foreground">
-                            ×{payee.count}
-                          </Text>
-                        </View>
-                        <Text className="font-semibold text-sm text-foreground">
-                          {formatCurrency(payee.amount)}
-                        </Text>
-                      </View>
-                      <View className="h-1.5 bg-muted rounded-full overflow-hidden">
-                        <View
-                          className="h-full rounded-full bg-success"
-                          style={{ width: `${Math.min(share, 100)}%` }}
-                        />
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-          </View>
+    <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+      <Stack.Screen options={{ headerShown: false }} />
 
-          {/* ── Account Balances (live recomputed) ── */}
-          <View className="bg-card rounded-2xl p-5 border border-border/50">
-            <View className="flex-row items-center justify-between mb-4">
-              <Text className="font-semibold text-foreground">
-                Account Balances
-              </Text>
+      {/* Header */}
+      <View
+        className={cn(
+          "px-3 h-14 flex-row items-center justify-between",
+          CONTENT_COLUMN_CLASS,
+        )}
+      >
+        <Pressable
+          onPress={() => router.back()}
+          hitSlop={4}
+          accessibilityLabel="Go back"
+          className="w-10 h-10 rounded-full items-center justify-center active:bg-muted"
+        >
+          <Icon as={ArrowLeft} size={22} className="text-foreground" />
+        </Pressable>
+        <Text className="text-[17px] font-semibold text-foreground">Insights</Text>
+        <View className="w-10" />
+      </View>
+
+      <ScrollView
+        className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 24 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* ── Net Worth ── */}
+        <View className="bg-card rounded-2xl border border-border overflow-hidden">
+          <View className="p-5">
+            <Text className={cn(MICRO_LABEL, "mb-2")}>Net worth</Text>
+            <Text
+              className={cn(
+                "font-mono text-[30px] tabular-nums",
+                netWorth >= 0 ? "text-foreground" : "text-expense",
+              )}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {formatCurrency(netWorth)}
+            </Text>
+          </View>
+          <View className="flex-row border-t border-border">
+            <View className="flex-1 px-4 py-3">
+              <Text className={cn(MICRO_LABEL, "mb-1")}>Accounts</Text>
               <Text
-                className={`font-bold text-foreground ${accountTotal >= 0 ? "text-success" : "text-expense"}`}
+                className={cn(
+                  "font-mono text-[14px] tabular-nums",
+                  accountTotal >= 0 ? "text-foreground" : "text-expense",
+                )}
+                numberOfLines={1}
               >
                 {formatCurrency(accountTotal)}
               </Text>
             </View>
+            <View className="flex-1 px-4 py-3 border-l border-border">
+              <Text className={cn(MICRO_LABEL, "mb-1")}>Lend / borrow</Text>
+              <Text
+                className={cn(
+                  "font-mono text-[14px] tabular-nums",
+                  peopleNet >= 0 ? "text-success" : "text-expense",
+                )}
+                numberOfLines={1}
+              >
+                {formatCurrency(peopleNet)}
+              </Text>
+            </View>
+          </View>
+        </View>
 
-            <View className="gap-4">
-              {accountsWithBalances.map(({ account, balance }) => {
-                const percentage =
-                  accountTotal !== 0
-                    ? Math.abs(balance / accountTotal) * 100
+        {/* ── Month Navigation ── */}
+        <View className="flex-row items-center justify-center gap-1">
+          <Pressable
+            onPress={() => changeMonth("prev")}
+            accessibilityLabel="Previous month"
+            className="w-10 h-10 rounded-full items-center justify-center active:bg-muted"
+          >
+            <Icon as={ChevronLeft} size={20} className="text-foreground" />
+          </Pressable>
+          <View className="flex-row items-center gap-2 bg-secondary px-3 py-1.5 rounded-full">
+            <Icon as={Calendar} size={14} className="text-muted-foreground" />
+            <Text className="font-mono text-[13px] tabular-nums text-foreground">
+              {formatMonthLabel(currentMonth)}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => changeMonth("next")}
+            disabled={isCurrentMonth}
+            accessibilityLabel="Next month"
+            className={cn(
+              "w-10 h-10 rounded-full items-center justify-center active:bg-muted",
+              isCurrentMonth && "opacity-30",
+            )}
+          >
+            <Icon as={ChevronRight} size={20} className="text-foreground" />
+          </Pressable>
+        </View>
+
+        {/* ── Spending by Category ── */}
+        <View>
+          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>
+            Spending by category
+          </Text>
+          <View className="bg-card rounded-2xl border border-border p-5">
+            {/* SVG donut with real category slices */}
+            <View className="items-center mb-5">
+              <View className="relative">
+                <DonutChart items={donutItems} trackColor={colors.muted} />
+                <View className="absolute inset-0 items-center justify-center">
+                  <Text className={MICRO_LABEL}>Total</Text>
+                  <Text className="font-mono text-[18px] tabular-nums text-foreground mt-0.5">
+                    {formatCurrency(totalSpending)}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* Legend grid */}
+            <View className="flex-row flex-wrap gap-y-2.5">
+              {categorySpending.map((cat, idx) => (
+                <View
+                  key={cat.category}
+                  className="flex-row items-center gap-2 w-1/2 pr-3"
+                >
+                  <View
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: colorFor(cat.category, idx) }}
+                  />
+                  <Text
+                    className="flex-1 text-[13px] text-muted-foreground"
+                    numberOfLines={1}
+                  >
+                    {cat.category}
+                  </Text>
+                  <Text className="font-mono text-[12px] tabular-nums text-foreground">
+                    {cat.percent}%
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </View>
+
+        {/* ── Monthly Comparison (real deltas) ── */}
+        <View>
+          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>vs last month</Text>
+          <View className="flex-row bg-card rounded-2xl border border-border">
+            <View className="flex-1 px-4 py-3.5">
+              <Text className={cn(MICRO_LABEL, "mb-1")}>Spending</Text>
+              {renderDelta(expenseDelta, true)}
+            </View>
+            <View className="flex-1 px-4 py-3.5 border-l border-border">
+              <Text className={cn(MICRO_LABEL, "mb-1")}>Income</Text>
+              {renderDelta(incomeDelta, false)}
+            </View>
+          </View>
+        </View>
+
+        {/* ── Top Payees ── */}
+        <View>
+          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>
+            Top payees · {formatMonthLabel(currentMonth)}
+          </Text>
+          {topPayees.length === 0 ? (
+            <View className="bg-card rounded-2xl border border-border px-4 py-5">
+              <Text className="text-[13px] text-muted-foreground text-center">
+                No expenses recorded this month.
+              </Text>
+            </View>
+          ) : (
+            <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {topPayees.map((payee, index) => {
+                const share =
+                  totalSpending > 0
+                    ? Math.round((payee.amount / totalSpending) * 100)
                     : 0;
                 return (
-                  <View key={account.id}>
-                    <View className="flex-row items-center justify-between mb-1.5">
-                      <Text className="text-sm text-foreground">
-                        {account.name}
-                      </Text>
-                      <Text
-                        className={`font-semibold text-sm ${balance < 0 ? "text-expense" : "text-foreground"}`}
-                      >
-                        {formatCurrency(balance)}
+                  <View
+                    key={payee.payee}
+                    className={cn(
+                      "px-4 py-3.5",
+                      index > 0 && "border-t border-border",
+                    )}
+                  >
+                    <View className="flex-row items-center gap-3 mb-2">
+                      <View className="flex-1 flex-row items-center gap-2">
+                        <Text
+                          className="shrink text-[15px] font-medium text-foreground"
+                          numberOfLines={1}
+                        >
+                          {payee.payee}
+                        </Text>
+                        <Text className="font-mono text-[12px] tabular-nums text-muted-foreground">
+                          ×{payee.count}
+                        </Text>
+                      </View>
+                      <Text className="font-mono text-[14px] tabular-nums text-foreground">
+                        {formatCurrency(payee.amount)}
                       </Text>
                     </View>
-                    <View className="h-1.5 bg-muted rounded-full overflow-hidden">
+                    <View className="h-1 bg-muted rounded-full overflow-hidden">
                       <View
-                        className={`h-full rounded-full ${balance < 0 ? "bg-expense" : "bg-primary"}`}
-                        style={{
-                          width: `${Math.min(percentage, 100)}%`,
-                        }}
+                        className="h-full rounded-full bg-primary"
+                        style={{ width: `${Math.min(share, 100)}%` }}
                       />
                     </View>
                   </View>
                 );
               })}
             </View>
+          )}
+        </View>
+
+        {/* ── Account Balances (live recomputed) ── */}
+        <View>
+          <View className="flex-row items-center justify-between mb-2 px-1">
+            <Text className={MICRO_LABEL}>Account balances</Text>
+            <Text
+              className={cn(
+                "font-mono text-[13px] tabular-nums",
+                accountTotal >= 0 ? "text-foreground" : "text-expense",
+              )}
+            >
+              {formatCurrency(accountTotal)}
+            </Text>
           </View>
-
-          {/* ── Cash Flow ── */}
-          <View className="bg-card rounded-2xl p-5 border border-border/50">
-            <View className="flex-row items-center gap-2 mb-4">
-              <Icon
-                as={ArrowRightLeft}
-                size={18}
-                className="text-muted-foreground"
-              />
-              <Text className="font-semibold text-foreground">Cash Flow</Text>
+          {accountsWithBalances.length > 0 && (
+            <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {accountsWithBalances.map(({ account, balance }, index) => {
+                const percentage =
+                  accountTotal !== 0
+                    ? Math.abs(balance / accountTotal) * 100
+                    : 0;
+                return (
+                  <View
+                    key={account.id}
+                    className={cn(
+                      "px-4 py-3.5",
+                      index > 0 && "border-t border-border",
+                    )}
+                  >
+                    <View className="flex-row items-center justify-between gap-3 mb-2">
+                      <Text
+                        className="flex-1 text-[15px] font-medium text-foreground"
+                        numberOfLines={1}
+                      >
+                        {account.name}
+                      </Text>
+                      <Text
+                        className={cn(
+                          "font-mono text-[14px] tabular-nums",
+                          balance < 0 ? "text-expense" : "text-foreground",
+                        )}
+                      >
+                        {formatCurrency(balance)}
+                      </Text>
+                    </View>
+                    <View className="h-1 bg-muted rounded-full overflow-hidden">
+                      <View
+                        className={cn(
+                          "h-full rounded-full",
+                          balance < 0 ? "bg-expense" : "bg-primary",
+                        )}
+                        style={{ width: `${Math.min(percentage, 100)}%` }}
+                      />
+                    </View>
+                  </View>
+                );
+              })}
             </View>
+          )}
+        </View>
 
-            {/* Stacked bar */}
-            <View className="h-8 bg-muted rounded-full overflow-hidden flex-row">
-              <View
-                className="h-full bg-success items-end justify-center pr-2"
-                style={{ width: `${incomePercent}%` }}
-              >
-                <Text className="text-xs font-medium text-white">
-                  Income
-                </Text>
-              </View>
-              <View
-                className="h-full bg-expense items-start justify-center pl-2"
-                style={{ width: `${expensePercent}%` }}
-              >
-                <Text className="text-xs font-medium text-white">
-                  Expense
-                </Text>
+        {/* ── Cash Flow ── */}
+        <View>
+          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>Cash flow</Text>
+          <View className="bg-card rounded-2xl border border-border overflow-hidden">
+            <View className="px-4 pt-4 pb-3">
+              {/* Stacked bar: income vs expense share */}
+              <View className="h-2 bg-muted rounded-full overflow-hidden flex-row gap-0.5">
+                <View
+                  className="h-full bg-success rounded-full"
+                  style={{ width: `${incomePercent}%` }}
+                />
+                <View
+                  className="h-full bg-expense rounded-full"
+                  style={{ width: `${expensePercent}%` }}
+                />
               </View>
             </View>
-
-            <View className="flex-row justify-between mt-3">
-              <View>
-                <Text className="text-sm text-muted-foreground">In</Text>
-                <Text className="font-semibold text-success">
+            <View className="flex-row border-t border-border">
+              <View className="flex-1 px-4 py-3">
+                <View className="flex-row items-center gap-1.5 mb-1">
+                  <View className="w-2 h-2 rounded-full bg-success" />
+                  <Text className={MICRO_LABEL}>In</Text>
+                </View>
+                <Text
+                  className="font-mono text-[14px] tabular-nums text-success"
+                  numberOfLines={1}
+                >
                   {formatCurrency(totalIncome)}
                 </Text>
               </View>
-              <View className="items-end">
-                <Text className="text-sm text-muted-foreground">Out</Text>
-                <Text className="font-semibold text-expense">
+              <View className="flex-1 px-4 py-3 border-l border-border">
+                <View className="flex-row items-center gap-1.5 mb-1">
+                  <View className="w-2 h-2 rounded-full bg-expense" />
+                  <Text className={MICRO_LABEL}>Out</Text>
+                </View>
+                <Text
+                  className="font-mono text-[14px] tabular-nums text-foreground"
+                  numberOfLines={1}
+                >
                   {formatCurrency(totalExpense)}
                 </Text>
               </View>
             </View>
           </View>
+        </View>
 
-          {/* ── More Coming ── */}
-          <View className="bg-card rounded-2xl p-8 border border-border/50 items-center">
-            <View className="w-12 h-12 bg-muted rounded-full items-center justify-center mb-3">
-              <Icon
-                as={BarChart3}
-                size={24}
-                className="text-muted-foreground"
-              />
-            </View>
-            <Text className="font-medium text-foreground mb-1">
-              More Analytics Coming
-            </Text>
-            <Text className="text-sm text-muted-foreground text-center">
-              Track trends over time as you log more transactions.
-            </Text>
+        {/* ── More Coming ── */}
+        <View className="items-center px-6 py-4">
+          <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center mb-3">
+            <Icon as={BarChart3} size={18} className="text-secondary-foreground" />
           </View>
-        </ScrollView>
-      </View>
+          <Text className="text-[15px] font-medium text-foreground mb-1">
+            More analytics coming
+          </Text>
+          <Text className="text-[13px] text-muted-foreground text-center">
+            Track trends over time as you log more transactions.
+          </Text>
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
