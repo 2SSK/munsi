@@ -16,7 +16,12 @@ import type {
   ServiceError,
 } from '@/services/types';
 import { ServiceError as ServiceErrorClass } from '@/services/types';
-import { seedTransactions } from '../data';
+import { seedAccounts, seedTransactions } from '../data';
+
+/** Display name for an account id (the join the API does server-side). */
+function accountName(accountId: string): string {
+  return seedAccounts.find((a) => a.id === accountId)?.name ?? '';
+}
 
 /**
  * Generate a unique transaction ID
@@ -55,7 +60,7 @@ export class MockTransactionService implements ITransactionService {
 
     // Apply filters
     if (params.accountId) {
-      result = result.filter((t) => t.account === params.accountId);
+      result = result.filter((t) => t.accountId === params.accountId);
     }
 
     if (params.category) {
@@ -148,7 +153,8 @@ export class MockTransactionService implements ITransactionService {
       amount: data.amount,
       type: data.type,
       category: data.category,
-      account: data.accountId,
+      accountId: data.accountId,
+      account: accountName(data.accountId),
       date: data.date,
     };
 
@@ -187,7 +193,7 @@ export class MockTransactionService implements ITransactionService {
     const updatedTransaction: Transaction = {
       ...transactions[index],
       ...data,
-      account: data.accountId ?? transactions[index].account,
+      ...(data.accountId !== undefined && { account: accountName(data.accountId) }),
     };
 
     transactions[index] = updatedTransaction;

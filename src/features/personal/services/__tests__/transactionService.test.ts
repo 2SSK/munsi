@@ -102,7 +102,7 @@ describe('TransactionService', () => {
         amount: 100,
         type: 'expense' as const,
         category: 'food',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
         date: '2026-02-17',
       };
 
@@ -124,7 +124,7 @@ describe('TransactionService', () => {
         amount: 100,
         type: 'expense',
         category: 'food',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
         date: '2026-02-17',
       });
       jest.runAllTimers();
@@ -135,7 +135,7 @@ describe('TransactionService', () => {
         amount: 200,
         type: 'income',
         category: 'salary',
-        account: 'Bank',
+        accountId: 'bank', account: 'Bank',
         date: '2026-02-17',
       });
       jest.runAllTimers();
@@ -153,7 +153,7 @@ describe('TransactionService', () => {
         amount: 5000,
         type: 'income' as const,
         category: 'salary',
-        account: 'Bank',
+        accountId: 'bank', account: 'Bank',
         date: '2026-02-15',
       },
       {
@@ -162,7 +162,7 @@ describe('TransactionService', () => {
         amount: 150,
         type: 'expense' as const,
         category: 'food',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
         date: '2026-02-10',
       },
       {
@@ -171,7 +171,7 @@ describe('TransactionService', () => {
         amount: 5.5,
         type: 'expense' as const,
         category: 'food',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
         date: '2026-02-12',
       },
       {
@@ -180,7 +180,7 @@ describe('TransactionService', () => {
         amount: 1000,
         type: 'income' as const,
         category: 'salary',
-        account: 'Bank',
+        accountId: 'bank', account: 'Bank',
         date: '2026-01-15',
       },
     ];
@@ -226,7 +226,7 @@ describe('TransactionService', () => {
           amount: 5000,
           type: 'income' as const,
           category: 'salary',
-          account: 'Bank',
+          accountId: 'bank', account: 'Bank',
           date: '2026-02-15',
         },
       ];
@@ -249,7 +249,7 @@ describe('TransactionService', () => {
           amount: 2000,
           type: 'expense' as const,
           category: 'housing',
-          account: 'Bank',
+          accountId: 'bank', account: 'Bank',
           date: '2026-02-01',
         },
       ];
@@ -272,7 +272,7 @@ describe('TransactionService', () => {
           amount: 100,
           type: 'income' as const,
           category: 'salary',
-          account: 'Bank',
+          accountId: 'bank', account: 'Bank',
           date: '2026-02-15',
         },
         {
@@ -281,7 +281,7 @@ describe('TransactionService', () => {
           amount: 200,
           type: 'expense' as const,
           category: 'food',
-          account: 'Cash',
+          accountId: 'cash', account: 'Cash',
           date: '2026-02-10',
         },
       ];

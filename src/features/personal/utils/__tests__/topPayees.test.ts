@@ -8,7 +8,7 @@ function makeTx(overrides: Partial<Transaction>): Transaction {
     amount: 0,
     type: 'expense',
     category: 'food',
-    account: 'Cash',
+    accountId: 'cash', account: 'Cash',
     date: '2026-02-15',
     ...overrides,
   };

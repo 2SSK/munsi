@@ -32,7 +32,9 @@ describe('toTransaction', () => {
     const t = toTransaction({ ...base, type: 'income' });
     expect(t.type).toBe('income');
     expect(t.amount).toBe(3847.5);
-    expect(t.category).toBe('Groceries');
+    // category/accountId carry the FKs; account is the joined display name.
+    expect(t.category).toBe('cat-1');
+    expect(t.accountId).toBe('acc-1');
     expect(t.account).toBe('ICICI Credit');
     expect(t.date).toBe('2026-02-03');
   });
@@ -45,11 +47,14 @@ describe('toTransaction', () => {
     const t = toTransaction({
       ...base,
       description: null,
+      category_id: null,
+      account_id: null,
       categories: null,
       accounts: null,
     });
     expect(t.description).toBe('');
     expect(t.category).toBe('');
+    expect(t.accountId).toBe('');
     expect(t.account).toBe('');
   });
 });

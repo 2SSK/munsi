@@ -423,7 +423,7 @@ so the "currency / credit_limit / is_active are mock-only" claim was stale.
 
 - [x] Migration: `accounts.credit_limit` (`011_accounts_credit_limit.sql`, numeric(12,2) NULL). `currency` + `is_active` already exist.
 - [x] Wire `credit_limit` through the seam end-to-end: `CreateAccountData`/`UpdateAccountData` carry `creditLimit`; `ApiAccountService` maps/persists it (`toAccount` + insert + update); mock create passes it through; feature `personalApi` stops dropping it in real mode; seed/mock datasets (`seed_demo_data.sql`, `seedAccounts`) carry it for credit accounts; stale "@mock-only" comments corrected.
-- [ ] Migrate balance matching from account **name** to the `account_id` FK — mock transactions still store names today, so this is a data-shape change, not just a query change.
+- [x] Migrate balance matching from account **name** to the `account_id` FK. `Transaction.accountId` is now the identity (balances, filters, most-used, edit preload); `account` is display-only. Fixed a live bug on the way: the form wrote an **id** into the name field, so new transactions never counted toward any balance and edit preloaded nothing. Same class of bug fixed for categories in the API mapper (`category` now carries `category_id`, not the joined name). `resolveAccountId` is id-only (the id-or-name `.or()` filter is gone).
 
 ### 3.5d — Business: shared category tree + denormalized columns
 

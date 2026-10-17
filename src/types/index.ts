@@ -25,6 +25,9 @@ export interface Transaction {
   amount: number;
   type: 'income' | 'expense';
   category: string;
+  /** Owning account (FK `transactions.account_id`). Identity for balances/filters. */
+  accountId: string;
+  /** Account display name (denormalized from the join; never used for matching). */
   account: string;
   date: string; // ISO date string (YYYY-MM-DD)
 }

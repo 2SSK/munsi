@@ -478,7 +478,7 @@ export const usePersonalStore = create<PersonalState>()(
       // ==========================================
 
       createTransaction: async (data: CreateTransactionInput) => {
-        const { transactions } = get();
+        const { transactions, accounts } = get();
         
         // Optimistic update - create temporary transaction
         const tempId = `temp_${Date.now()}`;
@@ -489,7 +489,8 @@ export const usePersonalStore = create<PersonalState>()(
           category: data.category,
           description: data.description || '',
           date: data.date,
-          account: data.account || 'Cash',
+          accountId: data.accountId,
+          account: accounts.find((a) => a.id === data.accountId)?.name ?? '',
         };
         
         // Add to beginning of array (newest first)
@@ -957,7 +958,7 @@ export function useFilteredTransactions(): Transaction[] {
       
       // Filter by account
       if (selectedAccountId) {
-        transactions = transactions.filter((t) => t.account === selectedAccountId);
+        transactions = transactions.filter((t) => t.accountId === selectedAccountId);
       }
       
       // Filter by category
@@ -980,7 +981,7 @@ export function useFilteredTransactions(): Transaction[] {
           const categoryName =
             categoryNameById.get(t.category) ?? t.category.toLowerCase();
           const accountName =
-            accountNameById.get(t.account) ?? t.account.toLowerCase();
+            accountNameById.get(t.accountId) ?? t.account.toLowerCase();
           return (
             description.includes(query) ||
             categoryName.includes(query) ||

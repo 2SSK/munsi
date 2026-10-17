@@ -51,7 +51,7 @@ const mockTransactions: Transaction[] = [
     amount: 50,
     type: 'expense',
     category: 'food',
-    account: 'Cash',
+    accountId: 'cash', account: 'Cash',
     date: '2026-02-10',
   },
 ];
@@ -72,7 +72,7 @@ const newTransaction: Transaction = {
   amount: 100,
   type: 'expense',
   category: 'food',
-  account: 'Cash',
+  accountId: 'cash', account: 'Cash',
   date: '2026-02-18',
 };
 
@@ -82,7 +82,7 @@ const input = {
   category: 'food',
   description: 'Created via api',
   date: '2026-02-18',
-  account: 'Cash',
+  accountId: 'cash', account: 'Cash',
 };
 
 describe('personalStore api routing (useApi = true)', () => {

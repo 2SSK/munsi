@@ -105,7 +105,7 @@ class TransactionService {
       category: data.category,
       description: data.description,
       date: data.date,
-      account: data.account,
+      accountId: data.accountId,
     });
   }
 

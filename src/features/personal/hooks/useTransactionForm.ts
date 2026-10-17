@@ -404,7 +404,7 @@ export function useTransactionForm(
           category: formState.categoryId!,
           description: formState.description,
           date: dateTime.toISOString(),
-          account: formState.accountId!,
+          accountId: formState.accountId!,
         };
         await updateTransaction(editingId, input);
       } else if (formState.type === 'transfer') {
@@ -429,7 +429,7 @@ export function useTransactionForm(
             category: 'transfer',
             description: formState.description || `Transfer to ${formState.toAccountId}`,
             date: dateTime.toISOString(),
-            account: formState.fromAccountId!,
+            accountId: formState.fromAccountId!,
           }),
           createTransaction({
             type: 'income',
@@ -437,7 +437,7 @@ export function useTransactionForm(
             category: 'transfer',
             description: formState.description || `Transfer from ${formState.fromAccountId}`,
             date: dateTime.toISOString(),
-            account: formState.toAccountId!,
+            accountId: formState.toAccountId!,
           }),
         ]);
       } else {
@@ -448,7 +448,7 @@ export function useTransactionForm(
           category: formState.categoryId!,
           description: formState.description,
           date: dateTime.toISOString(),
-          account: formState.accountId!,
+          accountId: formState.accountId!,
         };
 
         await createTransaction(input);

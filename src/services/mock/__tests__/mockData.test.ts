@@ -301,7 +301,7 @@ describe('groupTransactionsByDate', () => {
         amount: 100,
         type: 'expense',
         category: 'food',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
         date: '2026-02-19',
       },
     ];

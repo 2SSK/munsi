@@ -61,7 +61,8 @@ export function toTransaction(row: TransactionRow): Transaction {
     description: row.description ?? '',
     amount: Number(row.amount),
     type: row.type === 'income' ? 'income' : 'expense',
-    category: row.categories?.name ?? '',
+    category: row.category_id ?? '',
+    accountId: row.account_id ?? '',
     account: row.accounts?.name ?? '',
     date: row.occurred_at.slice(0, 10),
   };
@@ -72,24 +73,22 @@ export function toTransaction(row: TransactionRow): Transaction {
  */
 export class ApiTransactionService implements ITransactionService {
   /**
-   * Resolve an account reference (id OR display name) to an account id owned
-   * by the user. Throws a VALIDATION error when no account matches.
+   * Verify the account id belongs to the user (RLS would hide a foreign row,
+   * but the explicit check gives a VALIDATION error instead of an FK error).
    */
-  private async resolveAccountId(userId: string, ref: string): Promise<string> {
+  private async resolveAccountId(userId: string, accountId: string): Promise<string> {
     const { data, error } = await supabase
       .from('accounts')
       .select('id')
       .eq('user_id', userId)
-      // id OR name match. Values with ',' or invalid filter chars break the
-      // or() filter — account names are plain strings in practice (documented).
-      .or(`id.eq.${ref},name.eq.${ref}`)
+      .eq('id', accountId)
       .maybeSingle();
 
     if (error) {
       throw toServiceError(error, 'Account lookup');
     }
     if (!data) {
-      throw ServiceError.validation(`Account not found: "${ref}"`);
+      throw ServiceError.validation(`Account not found: "${accountId}"`);
     }
     return data.id;
   }

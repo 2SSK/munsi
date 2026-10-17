@@ -102,7 +102,7 @@ export interface TransactionGroup {
  *   category: 'groceries',
  *   description: 'Weekly shopping',
  *   date: '2024-01-15',
- *   account: 'cash',
+ *   accountId: 'acc-003',
  * };
  * ```
  */
@@ -117,8 +117,8 @@ export interface CreateTransactionInput {
   description?: string;
   /** Transaction date (ISO format) */
   date: string;
-  /** Account ID or name */
-  account?: string;
+  /** Owning account id */
+  accountId: string;
 }
 
 /**
@@ -136,8 +136,8 @@ export interface UpdateTransactionInput {
   description?: string;
   /** Transaction date (ISO format) */
   date?: string;
-  /** Account ID or name */
-  account?: string;
+  /** Owning account id */
+  accountId?: string;
 }
 
 /**

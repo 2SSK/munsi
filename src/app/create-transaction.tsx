@@ -1153,7 +1153,7 @@ export default function CreateTransactionScreen() {
       time: date,
       categoryId: existing.category ?? null,
       description: existing.description ?? "",
-      accountId: existing.account || null,
+      accountId: existing.accountId || null,
     });
   }, [initializeForm, isEditing, router, transactionId]);
 
@@ -1178,8 +1178,8 @@ export default function CreateTransactionScreen() {
     if (!transactions.length) return accounts[0]?.id ?? null;
     const counts: Record<string, number> = {};
     transactions.forEach((tx) => {
-      if (!tx.account) return;
-      counts[tx.account] = (counts[tx.account] || 0) + 1;
+      if (!tx.accountId) return;
+      counts[tx.accountId] = (counts[tx.accountId] || 0) + 1;
     });
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
     return sorted[0]?.[0] ?? accounts[0]?.id ?? null;

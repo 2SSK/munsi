@@ -69,6 +69,7 @@ export interface Transaction {
   amount: number;
   type: 'income' | 'expense';
   category: string;
+  accountId: string;
   account: string;
   date: string;
 }
@@ -98,21 +99,21 @@ export const mockAccounts: Account[] = [
 ];
 
 export const mockTransactions: Transaction[] = [
-  { id: '1', description: 'Whole Foods Market', amount: 89.42, type: 'expense', category: 'food_groceries', account: 'Apple Card', date: '2025-01-15' },
-  { id: '2', description: 'Monthly Salary', amount: 5200.00, type: 'income', category: 'salary', account: 'Main Checking', date: '2025-01-15' },
-  { id: '3', description: 'Uber Ride', amount: 24.50, type: 'expense', category: 'transport_taxi', account: 'Apple Card', date: '2025-01-15' },
-  { id: '4', description: 'Blue Bottle Coffee', amount: 6.75, type: 'expense', category: 'food_coffee', account: 'Cash', date: '2025-01-14' },
-  { id: '5', description: 'Netflix Subscription', amount: 15.99, type: 'expense', category: 'entertainment_movies', account: 'Main Checking', date: '2025-01-14' },
-  { id: '6', description: 'Rent Payment', amount: 2100.00, type: 'expense', category: 'bills_rent', account: 'Main Checking', date: '2025-01-13' },
-  { id: '7', description: 'Amazon Purchase', amount: 45.99, type: 'expense', category: 'shopping_electronics', account: 'Apple Card', date: '2025-01-13' },
-  { id: '8', description: 'Gym Membership', amount: 49.00, type: 'expense', category: 'health_gym', account: 'Main Checking', date: '2025-01-12' },
-  { id: '9', description: 'Freelance Payment', amount: 850.00, type: 'income', category: 'freelance', account: 'PayPal', date: '2025-01-12' },
-  { id: '10', description: 'Delta Airlines', amount: 320.00, type: 'expense', category: 'travel_flights', account: 'Apple Card', date: '2025-01-11' },
+  { id: '1', description: 'Whole Foods Market', amount: 89.42, type: 'expense', category: 'food_groceries', accountId: '4', account: 'Apple Card', date: '2025-01-15' },
+  { id: '2', description: 'Monthly Salary', amount: 5200.00, type: 'income', category: 'salary', accountId: '1', account: 'Main Checking', date: '2025-01-15' },
+  { id: '3', description: 'Uber Ride', amount: 24.50, type: 'expense', category: 'transport_taxi', accountId: '4', account: 'Apple Card', date: '2025-01-15' },
+  { id: '4', description: 'Blue Bottle Coffee', amount: 6.75, type: 'expense', category: 'food_coffee', accountId: '3', account: 'Cash', date: '2025-01-14' },
+  { id: '5', description: 'Netflix Subscription', amount: 15.99, type: 'expense', category: 'entertainment_movies', accountId: '1', account: 'Main Checking', date: '2025-01-14' },
+  { id: '6', description: 'Rent Payment', amount: 2100.00, type: 'expense', category: 'bills_rent', accountId: '1', account: 'Main Checking', date: '2025-01-13' },
+  { id: '7', description: 'Amazon Purchase', amount: 45.99, type: 'expense', category: 'shopping_electronics', accountId: '4', account: 'Apple Card', date: '2025-01-13' },
+  { id: '8', description: 'Gym Membership', amount: 49.00, type: 'expense', category: 'health_gym', accountId: '1', account: 'Main Checking', date: '2025-01-12' },
+  { id: '9', description: 'Freelance Payment', amount: 850.00, type: 'income', category: 'freelance', accountId: '6', account: 'PayPal', date: '2025-01-12' },
+  { id: '10', description: 'Delta Airlines', amount: 320.00, type: 'expense', category: 'travel_flights', accountId: '4', account: 'Apple Card', date: '2025-01-11' },
   // Additional transactions for February 2026
-  { id: '11', description: 'Grocery Shopping', amount: 156.89, type: 'expense', category: 'food_groceries', account: 'Main Checking', date: '2026-02-15' },
-  { id: '12', description: 'Salary Deposit', amount: 5500.00, type: 'income', category: 'salary', account: 'Main Checking', date: '2026-02-01' },
-  { id: '13', description: 'Electric Bill', amount: 89.32, type: 'expense', category: 'bills_electric', account: 'Main Checking', date: '2026-02-10' },
-  { id: '14', description: 'Gas Station', amount: 45.00, type: 'expense', category: 'transport_fuel', account: 'Cash', date: '2026-02-12' },
+  { id: '11', description: 'Grocery Shopping', amount: 156.89, type: 'expense', category: 'food_groceries', accountId: '1', account: 'Main Checking', date: '2026-02-15' },
+  { id: '12', description: 'Salary Deposit', amount: 5500.00, type: 'income', category: 'salary', accountId: '1', account: 'Main Checking', date: '2026-02-01' },
+  { id: '13', description: 'Electric Bill', amount: 89.32, type: 'expense', category: 'bills_electric', accountId: '1', account: 'Main Checking', date: '2026-02-10' },
+  { id: '14', description: 'Gas Station', amount: 45.00, type: 'expense', category: 'transport_fuel', accountId: '3', account: 'Cash', date: '2026-02-12' },
 ];
 
 export const mockCategories: Category[] = [

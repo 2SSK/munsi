@@ -41,7 +41,7 @@ const mockTransactions: Transaction[] = [
     amount: 100,
     type: 'expense',
     category: 'food',
-    account: 'Cash',
+    accountId: 'cash', account: 'Cash',
     date: '2026-01-15',
   },
   {
@@ -50,7 +50,7 @@ const mockTransactions: Transaction[] = [
     amount: 200,
     type: 'expense',
     category: 'food',
-    account: 'Cash',
+    accountId: 'cash', account: 'Cash',
     date: '2026-02-10',
   },
   {
@@ -59,7 +59,7 @@ const mockTransactions: Transaction[] = [
     amount: 1000,
     type: 'income',
     category: 'salary',
-    account: 'Bank',
+    accountId: 'bank', account: 'Bank',
     date: '2026-02-15',
   },
 ];
@@ -240,7 +240,7 @@ describe('personalStore', () => {
         category: 'food',
         description: 'Lunch',
         date: '2026-02-17',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
       };
       
       (personalApi.transactions.create as jest.Mock).mockResolvedValueOnce(newTransaction);
@@ -886,12 +886,11 @@ describe('personalStore', () => {
           { id: 'acc-credit', name: 'Credit Card', type: 'credit', balance: 0, creditLimit: 5000, isActive: true },
         ],
         transactions: [
-          { id: 't1', description: 'Coffee', amount: 100, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-01' },
-          { id: 't2', description: 'Salary', amount: 1000, type: 'income', category: 'salary', account: 'Cash', date: '2026-02-05' },
-          // Credit card transactions use the card NAME, matching account.name
-          { id: 't3', description: 'Groceries', amount: 600, type: 'expense', category: 'food', account: 'Credit Card', date: '2026-02-06' },
+          { id: 't1', description: 'Coffee', amount: 100, type: 'expense', category: 'food', accountId: 'acc-cash', account: 'Cash', date: '2026-02-01' },
+          { id: 't2', description: 'Salary', amount: 1000, type: 'income', category: 'salary', accountId: 'acc-cash', account: 'Cash', date: '2026-02-05' },
+          { id: 't3', description: 'Groceries', amount: 600, type: 'expense', category: 'food', accountId: 'acc-credit', account: 'Credit Card', date: '2026-02-06' },
           // Non-matching transaction (different account)
-          { id: 't4', description: 'Other', amount: 999, type: 'expense', category: 'food', account: 'Unrelated', date: '2026-02-07' },
+          { id: 't4', description: 'Other', amount: 999, type: 'expense', category: 'food', accountId: 'acc-unrelated', account: 'Unrelated', date: '2026-02-07' },
         ],
       });
     });
@@ -927,6 +926,27 @@ describe('personalStore', () => {
       const { result } = renderHook(() => useComputedBalance('acc-cash'));
       expect(result.current).toBe(500);
     });
+
+    it('counts a transaction created through the store (the form writes an id)', async () => {
+      (personalApi.transactions.create as jest.Mock).mockImplementationOnce(
+        () => new Promise(() => {}) // keep the optimistic row in place
+      );
+      act(() => {
+        usePersonalStore.getState().createTransaction({
+          type: 'expense',
+          amount: 50,
+          category: 'food',
+          date: '2026-02-10',
+          accountId: 'acc-cash',
+        });
+      });
+
+      const created = usePersonalStore.getState().transactions[0];
+      expect(created.accountId).toBe('acc-cash');
+      expect(created.account).toBe('Cash'); // display name resolved from the id
+      const { result } = renderHook(() => useComputedBalance('acc-cash'));
+      expect(result.current).toBe(1350); // 1400 − 50
+    });
   });
 
   // ==========================================
@@ -937,9 +957,9 @@ describe('personalStore', () => {
     beforeEach(() => {
       usePersonalStore.setState({
         transactions: [
-          { id: 't1', description: 'Jan expense', amount: 10, type: 'expense', category: 'food', account: 'Cash', date: '2026-01-15' },
-          { id: 't2', description: 'Jan income', amount: 100, type: 'income', category: 'salary', account: 'Bank', date: '2026-01-20' },
-          { id: 't3', description: 'Feb expense', amount: 30, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-05' },
+          { id: 't1', description: 'Jan expense', amount: 10, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-01-15' },
+          { id: 't2', description: 'Jan income', amount: 100, type: 'income', category: 'salary', accountId: 'bank', account: 'Bank', date: '2026-01-20' },
+          { id: 't3', description: 'Feb expense', amount: 30, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-02-05' },
         ],
       });
     });
@@ -969,9 +989,9 @@ describe('personalStore', () => {
     beforeEach(() => {
       usePersonalStore.setState({
         transactions: [
-          { id: 't1', description: 'Jan expense', amount: 10, type: 'expense', category: 'food', account: 'Cash', date: '2026-01-15' },
-          { id: 't2', description: 'Feb expense', amount: 30, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-05' },
-          { id: 't3', description: 'Feb income', amount: 200, type: 'income', category: 'salary', account: 'Bank', date: '2026-02-12' },
+          { id: 't1', description: 'Jan expense', amount: 10, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-01-15' },
+          { id: 't2', description: 'Feb expense', amount: 30, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-02-05' },
+          { id: 't3', description: 'Feb income', amount: 200, type: 'income', category: 'salary', accountId: 'bank', account: 'Bank', date: '2026-02-12' },
         ],
         selectedMonth: '2026-02',
       });
@@ -991,13 +1011,13 @@ describe('personalStore', () => {
     beforeEach(() => {
       usePersonalStore.setState({
         transactions: [
-          { id: 't1', description: 'Whole Foods', amount: 89.42, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-01' },
-          { id: 't2', description: 'Netflix', amount: 15.99, type: 'expense', category: 'entertainment', account: 'Bank', date: '2026-02-02' },
-          { id: 't3', description: 'Whole Foods', amount: 200.5, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-03' },
+          { id: 't1', description: 'Whole Foods', amount: 89.42, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-02-01' },
+          { id: 't2', description: 'Netflix', amount: 15.99, type: 'expense', category: 'entertainment', accountId: 'bank', account: 'Bank', date: '2026-02-02' },
+          { id: 't3', description: 'Whole Foods', amount: 200.5, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-02-03' },
           // January expense must NOT count — selected month is February
-          { id: 't4', description: 'Whole Foods', amount: 999, type: 'expense', category: 'food', account: 'Cash', date: '2026-01-28' },
+          { id: 't4', description: 'Whole Foods', amount: 999, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-01-28' },
           // Income must NOT count
-          { id: 't5', description: 'Salary', amount: 5000, type: 'income', category: 'salary', account: 'Bank', date: '2026-02-04' },
+          { id: 't5', description: 'Salary', amount: 5000, type: 'income', category: 'salary', accountId: 'bank', account: 'Bank', date: '2026-02-04' },
         ],
         selectedMonth: '2026-02',
       });
@@ -1014,8 +1034,8 @@ describe('personalStore', () => {
     it('respects the limit', () => {
       usePersonalStore.setState({
         transactions: [
-          { id: 't1', description: 'A', amount: 10, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-01' },
-          { id: 't2', description: 'B', amount: 20, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-02' },
+          { id: 't1', description: 'A', amount: 10, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-02-01' },
+          { id: 't2', description: 'B', amount: 20, type: 'expense', category: 'food', accountId: 'cash', account: 'Cash', date: '2026-02-02' },
         ],
       });
       const { result } = renderHook(() => useTopPayees(1));
@@ -1036,9 +1056,9 @@ describe('personalStore', () => {
           { id: 'acc-credit', name: 'Credit Card', type: 'credit', balance: 0, creditLimit: 5000, isActive: true },
         ],
         transactions: [
-          { id: 't1', description: 'Coffee', amount: 100, type: 'expense', category: 'food', account: 'Cash', date: '2026-02-01' },
-          { id: 't2', description: 'Salary', amount: 1000, type: 'income', category: 'salary', account: 'Cash', date: '2026-02-05' },
-          { id: 't3', description: 'Groceries', amount: 600, type: 'expense', category: 'food', account: 'Credit Card', date: '2026-02-06' },
+          { id: 't1', description: 'Coffee', amount: 100, type: 'expense', category: 'food', accountId: 'acc-cash', account: 'Cash', date: '2026-02-01' },
+          { id: 't2', description: 'Salary', amount: 1000, type: 'income', category: 'salary', accountId: 'acc-cash', account: 'Cash', date: '2026-02-05' },
+          { id: 't3', description: 'Groceries', amount: 600, type: 'expense', category: 'food', accountId: 'acc-credit', account: 'Credit Card', date: '2026-02-06' },
         ],
       });
     });

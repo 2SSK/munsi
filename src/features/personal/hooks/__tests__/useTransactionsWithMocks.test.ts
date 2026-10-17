@@ -45,7 +45,7 @@ const testTransactions = [
     amount: 5.5,
     type: 'expense' as const,
     category: 'food',
-    account: 'Cash',
+    accountId: 'cash', account: 'Cash',
     date: '2026-02-15',
   },
   {
@@ -54,7 +54,7 @@ const testTransactions = [
     amount: 5000,
     type: 'income' as const,
     category: 'salary',
-    account: 'Bank',
+    accountId: 'bank', account: 'Bank',
     date: '2026-02-15',
   },
   {
@@ -63,7 +63,7 @@ const testTransactions = [
     amount: 150,
     type: 'expense' as const,
     category: 'food',
-    account: 'Credit Card',
+    accountId: 'credit-card', account: 'Credit Card',
     date: '2026-02-14',
   },
 ];
@@ -217,7 +217,7 @@ describe('useTransactions', () => {
           amount: 100,
           type: 'expense' as const,
           category: 'food',
-          account: 'Cash',
+          accountId: 'cash', account: 'Cash',
           date: '2026-01-15',
         },
       ];
@@ -302,7 +302,7 @@ describe('useTransactions', () => {
         amount: 50,
         type: 'expense' as const,
         category: 'food',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
         date: '2026-02-19',
       };
 
@@ -474,7 +474,7 @@ describe('useTransactions', () => {
         amount: -50,
         type: 'expense' as const,
         category: 'food',
-        account: 'Cash',
+        accountId: 'cash', account: 'Cash',
         date: '2026-02-19',
       };
 

@@ -175,7 +175,7 @@ const transactionApi = {
       
       // Apply filters
       if (filters?.accountId) {
-        filtered = filtered.filter(t => t.account === filters.accountId);
+        filtered = filtered.filter(t => t.accountId === filters.accountId);
       }
       
       if (filters?.categoryId) {
@@ -279,7 +279,8 @@ const transactionApi = {
         category: data.category,
         description: data.description || '',
         date: data.date,
-        account: data.account || 'Cash', // Default account
+        accountId: data.accountId,
+        account: mockAccounts.find(a => a.id === data.accountId)?.name ?? '',
       };
       
       // In real implementation, this would be persisted
@@ -288,14 +289,14 @@ const transactionApi = {
       return newTransaction;
     }
     
-    // Real API: data.category is a category ID; data.account may be an ID or
-    // a display name — the service resolves id-or-name for the account.
+    // Real API: data.category is a category ID; data.accountId is the
+    // account FK (the service verifies ownership).
     return apiTransactionService.create({
       description: data.description ?? '',
       amount: data.amount,
       type: data.type,
       category: data.category,
-      accountId: data.account || 'Cash',
+      accountId: data.accountId,
       date: data.date,
     });
   },
@@ -319,6 +320,9 @@ const transactionApi = {
       const updated: Transaction = {
         ...mockTransactions[index],
         ...data,
+        ...(data.accountId !== undefined && {
+          account: mockAccounts.find(a => a.id === data.accountId)?.name ?? '',
+        }),
       };
       
       mockTransactions[index] = updated;
@@ -331,7 +335,7 @@ const transactionApi = {
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;
     if (data.category !== undefined) patch.category = data.category;
-    if (data.account !== undefined) patch.accountId = data.account;
+    if (data.accountId !== undefined) patch.accountId = data.accountId;
     if (data.date !== undefined) patch.date = data.date;
     return apiTransactionService.update(id, patch);
   },

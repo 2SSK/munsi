@@ -52,7 +52,7 @@ describe('useTransactionForm', () => {
         category: 'food',
         description: 'Lunch',
         date: expect.any(String),
-        account: 'cash',
+        accountId: 'cash', account: 'cash',
       });
 
       const { result } = renderHook(() => useTransactionForm());
@@ -98,7 +98,7 @@ describe('useTransactionForm', () => {
       category: 'food',
       description: 'Groceries',
       date: new Date('2026-02-17T10:00:00').toISOString(),
-      account: 'cash',
+      accountId: 'cash', account: 'cash',
     };
 
     beforeEach(async () => {

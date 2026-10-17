@@ -523,14 +523,14 @@ export function filterByType(
  * Filter transactions by account
  * 
  * @param transactions - Array of transactions
- * @param accountId - Account ID or name
+ * @param accountId - Account id
  * @returns Filtered transactions
  */
 export function filterByAccount(
   transactions: Transaction[],
   accountId: string
 ): Transaction[] {
-  return transactions.filter(t => t.account === accountId);
+  return transactions.filter(t => t.accountId === accountId);
 }
 
 /**
@@ -570,19 +570,11 @@ export function searchTransactions(
 // ==========================================
 
 /**
- * Matches a transaction to an account by name (case-insensitive).
- *
- * The mock transaction data stores the account **name** (e.g. 'HDFC Savings')
- * in `Transaction.account`, not the account id, so balance recomputation
- * matches on name.
- *
- * @param transaction - Transaction to test
- * @param account - Account to match against
- * @returns True when the transaction belongs to the account
+ * Matches a transaction to an account by the `account_id` FK. Names are display
+ * only — two accounts may share one, and renames must not orphan history.
  */
 function transactionBelongsToAccount(transaction: Transaction, account: Account): boolean {
-  const name = transaction.account?.trim().toLowerCase() ?? '';
-  return name === account.name.trim().toLowerCase();
+  return transaction.accountId === account.id;
 }
 
 /**
