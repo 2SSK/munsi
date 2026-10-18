@@ -162,30 +162,12 @@ describe("button touch targets", () => {
   });
 });
 
-describe("legacy ui twins", () => {
-  const read = (relative: string): string =>
-    readFileSync(join(process.cwd(), "src", relative), "utf8");
-
-  // `src/components/**` is the pre-migration tree (AGENTS.md: "prefer
-  // src/shared/"), but both are still imported, so a fix that lands in only one
-  // of them silently leaves half the call sites unfixed.
-  it.each([
-    ["components/ui/button.tsx", "shared/ui/button.tsx"],
-    ["components/settings/SettingsButton.tsx", "shared/components/settings/SettingsButton.tsx"],
-  ])("%s matches %s", (legacy, canonical) => {
-    const strip = (src: string): string =>
-      src
-        .split("\n")
-        .filter((line) => !/^\s*(import|@\/)/.test(line) && !/^\s*(\/\/|\*|\/\*)/.test(line))
-        .join("\n")
-        .trim();
-
-    // The twins differ in import paths and doc comments only.
-    expect(strip(read(legacy))).toBe(strip(read(canonical)));
-  });
-
+describe("settings button tablet floor", () => {
   it("carries the tablet floor in the settings button", () => {
-    const src = read("shared/components/settings/SettingsButton.tsx");
+    const src = readFileSync(
+      join(process.cwd(), "src", "shared/components/settings/SettingsButton.tsx"),
+      "utf8",
+    );
 
     expect(src).toContain("md:min-h-11");
   });
@@ -214,6 +196,19 @@ describe("measured touch targets in the settings screens", () => {
     { file: "app/setting/categories/index.tsx", match: "w-full h-11 flex-row items-center gap-3", hitSlop: 0, label: "Add subcategory" },
     { file: "app/setting/categories/index.tsx", match: "px-5 h-11 bg-primary rounded-full", hitSlop: 0, label: "Create Category" },
     { file: "app/setting/categories/index.tsx", match: "w-10 h-10 md:w-11 md:h-11 rounded-full", hitSlop: 0, label: "header back/add" },
+    // Wave 2 audit (detail screens, form, sheets, primitives).
+    { file: "app/people/[id].tsx", match: "w-10 h-10 md:w-11 md:h-11 rounded-full bg-secondary", hitSlop: 0, label: "person call/remind" },
+    { file: "app/people/[id].tsx", match: "px-3.5 h-8 md:h-11 rounded-full", hitSlop: 0, label: "person entry type chip" },
+    { file: "app/business/[id].tsx", match: "w-8 h-8 md:w-11 md:h-11 rounded-full", hitSlop: 0, label: "hisaab month switcher" },
+    { file: "app/business/[id].tsx", match: "flex-1 h-9 md:h-11 rounded-full", hitSlop: 0, label: "hisaab in/out toggle" },
+    { file: "app/create-transaction.tsx", match: "gap-1.5 h-8 md:h-11 px-3", hitSlop: 0, label: "form chip" },
+    { file: "app/create-transaction.tsx", match: "w-10 h-10 md:w-11 md:h-11 rounded-full", hitSlop: 0, label: "form header button" },
+    { file: "app/stats.tsx", match: "w-10 h-10 md:w-11 md:h-11 rounded-full", hitSlop: 0, label: "stats month switcher" },
+    { file: "app/(tabs)/index.tsx", match: "px-4 py-2 md:min-h-11 md:justify-center", hitSlop: 0, label: "empty-state CTA" },
+    { file: "features/personal/components/transaction-form/AttachmentRow.tsx", match: "w-10 h-10 md:w-11 md:h-11 rounded-lg", hitSlop: 0, label: "attachment thumb" },
+    { file: "features/personal/components/transaction-form/CategorySheet.tsx", match: "gap-1.5 h-8 md:h-11 px-3", hitSlop: 0, label: "category type chip" },
+    { file: "shared/ui/sheet.tsx", match: "ml-3 w-8 h-8 rounded-full", hitSlop: 10, label: "sheet close" },
+    { file: "shared/ui/input.tsx", match: "flex h-10 w-full min-w-0 flex-row items-center rounded-md border px-3 py-1 text-base leading-5 shadow-sm shadow-black/5 sm:h-9 md:h-11", hitSlop: 0, label: "Input primitive" },
   ];
 
   it.each(cases)("$label clears 44pt on a tablet", ({ file, match, hitSlop }) => {

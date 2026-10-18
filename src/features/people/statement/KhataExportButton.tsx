@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, TouchableOpacity } from 'react-native';
 import { FileDown } from 'lucide-react-native';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { useTheme } from '@/providers';
 import { getColors } from '@/shared/theme';
 import { cn } from '@/shared/utils';
@@ -82,7 +82,7 @@ export function KhataExportButton({ person, transactions, formatCurrency, classN
         accessibilityRole="button"
         accessibilityLabel={t('khata.exportA11y', { name: person.name })}
         accessibilityState={{ busy: isExporting, disabled: isExporting }}
-        className={cn('w-10 h-10 rounded-full bg-secondary items-center justify-center', className)}
+        className={cn('w-10 h-10 md:w-11 md:h-11 rounded-full bg-secondary items-center justify-center', className)}
       >
         {isExporting ? (
           <ActivityIndicator size="small" color={colors['muted-foreground']} />

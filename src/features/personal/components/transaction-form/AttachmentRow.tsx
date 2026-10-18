@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { ActionSheetIOS, ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Paperclip, Plus } from "lucide-react-native";
 
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { useTranslation } from "react-i18next";
 
 interface AttachmentRowProps {
@@ -70,10 +70,10 @@ export function AttachmentRow({
         </View>
       ) : attachments.length === 0 ? (
         <Pressable onPress={handleAdd} className="flex-1" accessibilityRole="button">
-          <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
             {t("transactionForm.attachment.receipt")}
           </Text>
-          <Text className="text-[15px] mt-0.5 text-muted-foreground">
+          <Text className="font-sans text-[15px] mt-0.5 text-muted-foreground">
             {t("transactionForm.attachment.attachPhoto")}
           </Text>
         </Pressable>
@@ -86,7 +86,7 @@ export function AttachmentRow({
               onLongPress={() => onRemove(uri)}
               accessibilityRole="imagebutton"
               accessibilityHint={t("transactionForm.attachment.removeHint")}
-              className="w-10 h-10 rounded-lg overflow-hidden border border-border"
+              className="w-10 h-10 md:w-11 md:h-11 rounded-lg overflow-hidden border border-border"
             >
               <Image source={{ uri }} className="w-full h-full" resizeMode="cover" />
             </Pressable>
@@ -96,7 +96,7 @@ export function AttachmentRow({
               onPress={handleAdd}
               accessibilityRole="button"
               accessibilityLabel={t("transactionForm.attachment.addA11y")}
-              className="w-10 h-10 rounded-lg bg-secondary items-center justify-center"
+              className="w-10 h-10 md:w-11 md:h-11 rounded-lg bg-secondary items-center justify-center"
             >
               <Icon as={Plus} size={16} className="text-muted-foreground" />
             </Pressable>

@@ -24,7 +24,7 @@ import { format as formatDateFns, isToday, isYesterday, parseISO } from 'date-fn
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
 import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/shared/utils';
 import { useTheme } from '@/providers';
@@ -54,7 +54,7 @@ import { useTranslation } from 'react-i18next';
 import i18n, { getDateLocale } from '@/i18n';
 
 const MICRO_LABEL =
-  'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+  'text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground';
 
 /** Height of the pinned action bar above the bottom inset (buttons only). */
 const ACTION_BAR_HEIGHT = 72;
@@ -252,7 +252,7 @@ export default function BusinessDetailScreen() {
     return (
       <View className="flex-1 items-center justify-center bg-background gap-3">
         <ActivityIndicator size="small" color={colors['muted-foreground']} />
-        <Text className="text-[13px] text-muted-foreground">{t('hisaab.detail.loading')}</Text>
+        <Text className="font-sans text-[13px] text-muted-foreground">{t('hisaab.detail.loading')}</Text>
       </View>
     );
   }
@@ -262,31 +262,31 @@ export default function BusinessDetailScreen() {
       <View className="flex-1 items-center justify-center bg-background px-6">
         {error ? (
           <>
-            <Text className="text-[15px] font-medium text-foreground">
+            <Text className="text-[15px] font-sans-medium text-foreground">
               {t('hisaab.detail.loadFailed')}
             </Text>
-            <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-4">
+            <Text className="font-sans text-[13px] text-muted-foreground text-center mt-1 mb-4">
               {error}
             </Text>
             <TouchableOpacity
               onPress={() => fetchAll()}
               activeOpacity={0.8}
-              className="px-5 h-10 items-center justify-center bg-primary rounded-full"
+              className="px-5 h-10 md:h-11 items-center justify-center bg-primary rounded-full"
             >
-              <Text className="text-sm font-semibold text-primary-foreground">{t('common.retry')}</Text>
+              <Text className="text-sm font-sans-semibold text-primary-foreground">{t('common.retry')}</Text>
             </TouchableOpacity>
           </>
         ) : (
           <>
-            <Text className="text-[15px] font-medium text-foreground mb-4">
+            <Text className="text-[15px] font-sans-medium text-foreground mb-4">
               {t('hisaab.detail.notFound')}
             </Text>
             <TouchableOpacity
               onPress={() => router.back()}
               activeOpacity={0.8}
-              className="px-5 h-10 items-center justify-center bg-secondary rounded-full"
+              className="px-5 h-10 md:h-11 items-center justify-center bg-secondary rounded-full"
             >
-              <Text className="text-sm font-semibold text-foreground">{t('common.goBack')}</Text>
+              <Text className="text-sm font-sans-semibold text-foreground">{t('common.goBack')}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -417,15 +417,15 @@ export default function BusinessDetailScreen() {
           onPress={() => router.back()}
           activeOpacity={0.6}
           accessibilityLabel={t('common.goBack')}
-          className="w-10 h-10 rounded-full items-center justify-center"
+          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
         </TouchableOpacity>
         <View className="flex-1 px-1">
-          <Text className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
+          <Text className="text-[17px] font-sans-semibold text-foreground" numberOfLines={1}>
             {source.name}
           </Text>
-          <Text className="text-[12px] text-muted-foreground" numberOfLines={1}>
+          <Text className="font-sans text-[12px] text-muted-foreground" numberOfLines={1}>
             {getTypeLabel(source.type)}
           </Text>
         </View>
@@ -451,7 +451,7 @@ export default function BusinessDetailScreen() {
                 onPress={() => setPnlMonth((m) => shiftMonth(m, -1))}
                 activeOpacity={0.6}
                 accessibilityLabel={t('common.previousMonth')}
-                className="w-8 h-8 rounded-full items-center justify-center"
+                className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
               >
                 <Icon as={ChevronLeft} size={16} className="text-muted-foreground" />
               </TouchableOpacity>
@@ -462,7 +462,7 @@ export default function BusinessDetailScreen() {
                 onPress={() => setPnlMonth((m) => shiftMonth(m, 1))}
                 activeOpacity={0.6}
                 accessibilityLabel={t('common.nextMonth')}
-                className="w-8 h-8 rounded-full items-center justify-center"
+                className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
               >
                 <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
               </TouchableOpacity>
@@ -535,12 +535,12 @@ export default function BusinessDetailScreen() {
                     </View>
                     <View className="flex-1 min-w-0">
                       <Text
-                        className="text-[15px] font-medium text-foreground"
+                        className="text-[15px] font-sans-medium text-foreground"
                         numberOfLines={1}
                       >
                         {transaction.description}
                       </Text>
-                      <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
+                      <Text className="font-sans text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
                         <Text className="font-mono tabular-nums">{transaction.date}</Text>
                         {transaction.categoryId
                           ? ` · ${categoryLabel(transaction.categoryId)}`
@@ -562,10 +562,10 @@ export default function BusinessDetailScreen() {
             </View>
           ) : (
             <View className="bg-card rounded-2xl border border-border px-4 py-8 items-center gap-1">
-              <Text className="text-[15px] font-medium text-foreground">
+              <Text className="text-[15px] font-sans-medium text-foreground">
                 {t('hisaab.detail.emptyMonth', { month: monthLabel(pnlMonth) })}
               </Text>
-              <Text className="text-[13px] text-muted-foreground text-center">
+              <Text className="font-sans text-[13px] text-muted-foreground text-center">
                 {transactions.length > 0
                   ? t('hisaab.detail.emptySwitch')
                   : t('hisaab.detail.emptyFirst')}
@@ -586,7 +586,7 @@ export default function BusinessDetailScreen() {
                       index > 0 && 'border-t border-border',
                     )}
                   >
-                    <Text className="flex-1 text-[13px] text-muted-foreground" numberOfLines={1}>
+                    <Text className="font-sans flex-1 text-[13px] text-muted-foreground" numberOfLines={1}>
                       {categoryLabel(cat)}
                     </Text>
                     <Text className="font-mono text-[14px] tabular-nums text-foreground">
@@ -611,7 +611,7 @@ export default function BusinessDetailScreen() {
               className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
             >
               <Icon as={ArrowDownLeft} size={18} className="text-success" />
-              <Text className="text-[15px] font-semibold text-foreground">{t('common.income')}</Text>
+              <Text className="text-[15px] font-sans-semibold text-foreground">{t('common.income')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleOpenForm('expense')}
@@ -619,7 +619,7 @@ export default function BusinessDetailScreen() {
               className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
             >
               <Icon as={ArrowUpRight} size={18} className="text-expense" />
-              <Text className="text-[15px] font-semibold text-foreground">{t('common.expense')}</Text>
+              <Text className="text-[15px] font-sans-semibold text-foreground">{t('common.expense')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -652,13 +652,13 @@ export default function BusinessDetailScreen() {
                       accessibilityRole="button"
                       accessibilityState={{ selected: isActive }}
                       className={cn(
-                        'flex-1 h-9 rounded-full items-center justify-center',
+                        'flex-1 h-9 md:h-11 rounded-full items-center justify-center',
                         isActive && 'bg-card',
                       )}
                     >
                       <Text
                         className={cn(
-                          'text-[14px] font-medium',
+                          'text-[14px] font-sans-medium',
                           isActive
                             ? type === 'income'
                               ? 'text-success'
@@ -701,7 +701,7 @@ export default function BusinessDetailScreen() {
                 className="w-full bg-secondary rounded-xl h-11 px-4 flex-row items-center gap-2.5"
               >
                 <Icon as={Calendar} size={16} className="text-muted-foreground" />
-                <Text className="text-[15px] text-foreground">{dateLabel(txnDate)}</Text>
+                <Text className="font-sans text-[15px] text-foreground">{dateLabel(txnDate)}</Text>
               </TouchableOpacity>
             </View>
 
@@ -713,7 +713,7 @@ export default function BusinessDetailScreen() {
                 placeholderClassName="text-muted-foreground"
                 value={description}
                 onChangeText={setDescription}
-                className="w-full bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+                className="font-sans w-full bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
               />
             </View>
 
@@ -729,13 +729,13 @@ export default function BusinessDetailScreen() {
                       onPress={() => setCategoryId((prev) => (prev === cat.id ? undefined : cat.id))}
                       activeOpacity={0.7}
                       className={cn(
-                        'rounded-full px-3 h-9 items-center justify-center',
+                        'rounded-full px-3 h-9 md:h-11 items-center justify-center',
                         isSelected ? 'bg-primary' : 'bg-secondary',
                       )}
                     >
                       <Text
                         className={cn(
-                          'text-[14px] font-medium',
+                          'text-[14px] font-sans-medium',
                           isSelected ? 'text-primary-foreground' : 'text-foreground',
                         )}
                       >
@@ -761,7 +761,7 @@ export default function BusinessDetailScreen() {
                   isSubmitDisabled && 'opacity-50',
                 )}
               >
-                <Text className="text-[15px] text-primary-foreground font-semibold">
+                <Text className="text-[15px] text-primary-foreground font-sans-semibold">
                   {isSaving
                     ? t('common.saving')
                     : editingId
@@ -781,7 +781,7 @@ export default function BusinessDetailScreen() {
                     isSaving && 'opacity-50',
                   )}
                 >
-                  <Text className="text-[15px] text-expense font-semibold">
+                  <Text className="text-[15px] text-expense font-sans-semibold">
                     {t('hisaab.detail.deleteTransaction')}
                   </Text>
                 </TouchableOpacity>

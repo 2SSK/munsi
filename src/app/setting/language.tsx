@@ -4,7 +4,7 @@ import { Check } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 
 import { SettingsHeader, SettingsSection } from "@/shared/components/settings";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { SUPPORTED_LANGUAGES, getLanguage, setLanguage } from "@/i18n";
@@ -53,10 +53,10 @@ export default function LanguageScreen() {
                   </Text>
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+                  <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
                     {option.native}
                   </Text>
-                  <Text className="text-[13px] text-muted-foreground mt-0.5">
+                  <Text className="font-sans text-[13px] text-muted-foreground mt-0.5">
                     {option.label}
                   </Text>
                 </View>
@@ -68,7 +68,7 @@ export default function LanguageScreen() {
           })}
         </SettingsSection>
 
-        <Text className="px-1 pt-1 text-[13px] text-muted-foreground">
+        <Text className="font-sans px-1 pt-1 text-[13px] text-muted-foreground">
           {t("settings.language.footer")}
         </Text>
       </ScrollView>

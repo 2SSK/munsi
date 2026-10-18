@@ -36,17 +36,17 @@ export function ImportPreviewSheet({ preview, progress, onConfirm, onClose }: Im
         <ScrollView contentContainerClassName="px-4 pb-2 gap-3">
           <View className="bg-background rounded-2xl border border-border overflow-hidden">
             <View className="px-4 py-3.5 flex-row items-center gap-3">
-              <Text className="text-[13px] text-muted-foreground">{t('backup.importPreview.file')}</Text>
-              <Text className="flex-1 text-right text-[15px] font-medium text-foreground" numberOfLines={1}>
+              <Text className="font-sans text-[13px] text-muted-foreground">{t('backup.importPreview.file')}</Text>
+              <Text className="flex-1 text-right text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
                 {preview.fileName}
               </Text>
             </View>
             <View className="px-4 py-3.5 flex-row items-center gap-3 border-t border-border">
-              <Text className="flex-1 text-[15px] font-medium text-foreground">{t('backup.importPreview.valid')}</Text>
+              <Text className="flex-1 text-[15px] font-sans-medium text-foreground">{t('backup.importPreview.valid')}</Text>
               <Text className="font-mono text-[14px] tabular-nums text-foreground">{preview.validRows}</Text>
             </View>
             <View className="px-4 py-3.5 flex-row items-center gap-3 border-t border-border">
-              <Text className="flex-1 text-[15px] font-medium text-foreground">{t('backup.importPreview.invalid')}</Text>
+              <Text className="flex-1 text-[15px] font-sans-medium text-foreground">{t('backup.importPreview.invalid')}</Text>
               <Text
                 className={cn(
                   'font-mono text-[14px] tabular-nums',
@@ -60,7 +60,7 @@ export function ImportPreviewSheet({ preview, progress, onConfirm, onClose }: Im
 
           {listed.length > 0 && (
             <>
-              <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <Text className="px-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 {t('backup.importPreview.errorsTitle')}
               </Text>
               <View className="bg-background rounded-2xl border border-border overflow-hidden">
@@ -72,14 +72,14 @@ export function ImportPreviewSheet({ preview, progress, onConfirm, onClose }: Im
                     <Text className="w-16 font-mono text-[13px] tabular-nums text-muted-foreground">
                       {t('backup.importPreview.rowError', { row: error.row })}
                     </Text>
-                    <Text className="flex-1 text-[13px] text-destructive">
+                    <Text className="font-sans flex-1 text-[13px] text-destructive">
                       {t(`backup.rowErrors.${error.code}`, { value: error.value })}
                     </Text>
                   </View>
                 ))}
                 {hidden > 0 && (
                   <View className="px-4 py-3 border-t border-border">
-                    <Text className="text-[13px] text-muted-foreground">
+                    <Text className="font-sans text-[13px] text-muted-foreground">
                       {t('backup.importPreview.moreErrors', { count: hidden })}
                     </Text>
                   </View>
@@ -88,9 +88,9 @@ export function ImportPreviewSheet({ preview, progress, onConfirm, onClose }: Im
             </>
           )}
 
-          <Text className="px-1 text-[13px] text-muted-foreground">{t('backup.importPreview.onlyTransactions')}</Text>
+          <Text className="font-sans px-1 text-[13px] text-muted-foreground">{t('backup.importPreview.onlyTransactions')}</Text>
           {preview.validRows === 0 && (
-            <Text className="px-1 text-[13px] text-destructive">{t('backup.importPreview.nothing')}</Text>
+            <Text className="font-sans px-1 text-[13px] text-destructive">{t('backup.importPreview.nothing')}</Text>
           )}
 
           <Pressable
@@ -104,7 +104,7 @@ export function ImportPreviewSheet({ preview, progress, onConfirm, onClose }: Im
             )}
           >
             {importing && <ActivityIndicator size="small" />}
-            <Text className="text-[15px] text-primary-foreground font-semibold">
+            <Text className="text-[15px] text-primary-foreground font-sans-semibold">
               {importing
                 ? t('backup.importPreview.importing', { done: progress.done, total: progress.total })
                 : t('backup.importPreview.confirm', { count: preview.validRows })}
@@ -119,7 +119,7 @@ export function ImportPreviewSheet({ preview, progress, onConfirm, onClose }: Im
               importing && 'opacity-50',
             )}
           >
-            <Text className="text-[15px] text-foreground font-semibold">{t('common.cancel')}</Text>
+            <Text className="text-[15px] text-foreground font-sans-semibold">{t('common.cancel')}</Text>
           </Pressable>
         </ScrollView>
       )}

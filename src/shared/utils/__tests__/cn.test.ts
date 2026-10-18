@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { cn } from '../utils';
+import { cn } from '../cn';
 
 describe('utils', () => {
   describe('cn (className utility)', () => {

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { MunsiLogo } from '@/components/brand/MunsiLogo';
+import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
 import { cn } from '@/shared/utils';
 import { PinDots } from './PinDots';
 import { PinPad } from './PinPad';
@@ -36,16 +37,16 @@ export function PasscodePanel({
   footer,
 }: PasscodePanelProps) {
   return (
-    <View className="flex-1 justify-between px-5 pb-4">
+    <View className={cn('flex-1 justify-between px-5 pb-4', CONTENT_COLUMN_CLASS)}>
       <View className="items-center pt-10 gap-3">
         {showLogo ? <MunsiLogo size={72} /> : null}
-        <Text className="text-[22px] font-semibold tracking-tight text-foreground text-center">{title}</Text>
-        {body ? <Text className="text-[14px] text-muted-foreground text-center">{body}</Text> : null}
+        <Text className="text-[22px] font-sans-semibold tracking-tight text-foreground text-center">{title}</Text>
+        {body ? <Text className="font-sans text-[14px] text-muted-foreground text-center">{body}</Text> : null}
         <View className="mt-5">
           <PinDots filled={code.length} total={dots} error={error} />
         </View>
         <Text
-          className={cn('min-h-[20px] text-[13px] text-center', error ? 'text-expense' : 'text-muted-foreground')}
+          className={cn('font-sans min-h-[20px] text-[13px] text-center', error ? 'text-expense' : 'text-muted-foreground')}
           accessibilityLiveRegion="polite"
         >
           {message ?? ''}

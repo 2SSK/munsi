@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Check, LayoutGrid } from "lucide-react-native";
 
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { cn } from "@/shared/utils/cn";
 import { buildCategoryTree, resolveCategorySelection } from "../../utils";
 import type { CategoryTreeNode } from "../../utils";
@@ -88,8 +88,8 @@ export function CategorySheet({
       onClose={onClose}
       heightClassName="h-[72%]"
       action={
-        <Pressable onPress={onManage} hitSlop={8} accessibilityRole="button">
-          <Text className="text-[14px] font-medium text-primary">
+        <Pressable onPress={onManage} hitSlop={14} accessibilityRole="button">
+          <Text className="text-[14px] font-sans-medium text-primary">
             {t("transactionForm.categorySheet.manage")}
           </Text>
         </Pressable>
@@ -107,7 +107,7 @@ export function CategorySheet({
                 key={`recent-${c.id}`}
                 onPress={() => choose(c.id)}
                 className={cn(
-                  "flex-row items-center gap-1.5 h-8 px-3 rounded-full",
+                  "flex-row items-center gap-1.5 h-8 md:h-11 px-3 rounded-full",
                   c.id === value ? "bg-primary" : "bg-secondary",
                 )}
               >
@@ -117,7 +117,7 @@ export function CategorySheet({
                 ) : null}
                 <Text
                   className={cn(
-                    "text-[13px] font-medium",
+                    "text-[13px] font-sans-medium",
                     c.id === value ? "text-primary-foreground" : "text-foreground",
                   )}
                 >
@@ -130,7 +130,7 @@ export function CategorySheet({
       ) : null}
 
       {roots.length === 0 ? (
-        <Text className="text-[14px] text-muted-foreground text-center px-8 py-10">
+        <Text className="font-sans text-[14px] text-muted-foreground text-center px-8 py-10">
           {t("transactionForm.categorySheet.empty")}
         </Text>
       ) : (
@@ -158,8 +158,8 @@ export function CategorySheet({
                   {cat?.icon ? <Icon as={cat.icon} size={16} color={cat.color} /> : null}
                   <Text
                     className={cn(
-                      "flex-1 text-[14px]",
-                      isActive ? "text-foreground font-semibold" : "text-secondary-foreground",
+                      "font-sans flex-1 text-[14px]",
+                      isActive ? "text-foreground font-sans-semibold" : "text-secondary-foreground",
                     )}
                     numberOfLines={1}
                   >
@@ -208,8 +208,8 @@ export function CategorySheet({
                       </View>
                       <Text
                         className={cn(
-                          "text-[12px] text-center mt-1.5",
-                          selected ? "text-primary font-semibold" : "text-secondary-foreground",
+                          "font-sans text-[12px] text-center mt-1.5",
+                          selected ? "text-primary font-sans-semibold" : "text-secondary-foreground",
                         )}
                         numberOfLines={2}
                       >

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ChevronRight, type LucideIcon } from "lucide-react-native";
 
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { cn } from "@/shared/utils/cn";
 
 interface FormRowProps {
@@ -50,14 +50,14 @@ export function FormRow({
         />
       </View>
       <View className="flex-1">
-        <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+        <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
           {label}
         </Text>
         {children ?? (
           <Text
             className={cn(
-              "text-[15px] mt-0.5",
-              value ? "text-foreground font-medium" : "text-muted-foreground",
+              "font-sans text-[15px] mt-0.5",
+              value ? "text-foreground font-sans-medium" : "text-muted-foreground",
             )}
             numberOfLines={1}
           >

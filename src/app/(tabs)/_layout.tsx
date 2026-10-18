@@ -1,6 +1,6 @@
 import { Tabs } from "expo-router";
 import { useAuth, useTheme } from "@/providers";
-import { colors as themeColors } from "@/shared/theme";
+import { FONT_FAMILY, colors as themeColors } from "@/shared/theme";
 import { Wallet, Users, BookOpen, Settings } from "lucide-react-native";
 import { View, Text, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,7 +38,7 @@ export default function TabsLayout() {
         },
         headerTitleStyle: {
           fontSize: 18,
-          fontWeight: "bold",
+          fontFamily: FONT_FAMILY["sans-bold"],
           color: colors.foreground,
         },
         tabBarStyle: {
@@ -84,10 +84,10 @@ export default function TabsLayout() {
           tabBarAccessibilityLabel: t("tabs.hisaab"),
           headerTitle: () => (
             <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
-              <Text className="text-[28px] font-semibold tracking-tight text-foreground">
+              <Text className="text-[28px] font-sans-semibold tracking-tight text-foreground">
                 {t("tabs.hisaab")}
               </Text>
-              <Text className="text-sm text-muted-foreground">
+              <Text className="font-sans text-sm text-muted-foreground">
                 {t("tabs.hisaabSubtitle")}
               </Text>
             </View>
@@ -105,7 +105,7 @@ export default function TabsLayout() {
           tabBarAccessibilityLabel: t("tabs.settings"),
           headerTitle: () => (
             <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
-              <Text className="text-[28px] font-semibold tracking-tight text-foreground">
+              <Text className="text-[28px] font-sans-semibold tracking-tight text-foreground">
                 {t("tabs.settings")}
               </Text>
             </View>

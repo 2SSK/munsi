@@ -196,7 +196,7 @@ export default function BackupScreen() {
           />
         </SettingsSection>
 
-        <Text className="px-1 text-[13px] text-muted-foreground">{t("backup.footnote")}</Text>
+        <Text className="font-sans px-1 text-[13px] text-muted-foreground">{t("backup.footnote")}</Text>
       </ScrollView>
 
       <StatementPeriodSheet
@@ -225,7 +225,7 @@ export default function BackupScreen() {
                 accessibilityRole="button"
                 className="h-11 px-5 items-center justify-center"
               >
-                <Text className="text-[15px] font-medium text-primary">{t("common.cancel")}</Text>
+                <Text className="text-[15px] font-sans-medium text-primary">{t("common.cancel")}</Text>
               </Pressable>
             }
           />

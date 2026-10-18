@@ -75,7 +75,7 @@ export function SettingsButton({
       )}
     >
       {IconComponent && <Icon as={IconComponent} size={18} className={textStyles[variant]} />}
-      <Text className={cn("text-[15px] font-semibold", textStyles[variant])}>{title}</Text>
+      <Text className={cn("text-[15px] font-sans-semibold", textStyles[variant])}>{title}</Text>
     </TouchableOpacity>
   );
 }

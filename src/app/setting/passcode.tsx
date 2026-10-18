@@ -86,7 +86,7 @@ export default function PasscodeScreen() {
       accessibilityRole="button"
       className="bg-secondary rounded-full h-12 items-center justify-center active:opacity-60"
     >
-      <Text className="text-[15px] font-semibold text-foreground">{t("passcode.cancel")}</Text>
+      <Text className="text-[15px] font-sans-semibold text-foreground">{t("passcode.cancel")}</Text>
     </Pressable>
   );
 
@@ -162,7 +162,7 @@ export default function PasscodeScreen() {
               />
             ) : null}
           </SettingsSection>
-          <Text className="px-1 text-[12px] text-muted-foreground">{t("passcode.storageNote")}</Text>
+          <Text className="font-sans px-1 text-[12px] text-muted-foreground">{t("passcode.storageNote")}</Text>
         </View>
 
         {isOn ? (

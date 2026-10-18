@@ -1,6 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import { Delete } from 'lucide-react-native';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
 
 interface NumericKeypadProps {
@@ -45,7 +45,7 @@ export function NumericKeypad({ value, onChange, onSubmit }: NumericKeypadProps)
           {key === 'delete' ? (
             <Icon as={Delete} size={22} className="text-muted-foreground" />
           ) : (
-            <Text className="font-semibold text-xl md:text-2xl text-foreground">{key}</Text>
+            <Text className="font-sans-semibold text-xl md:text-2xl text-foreground">{key}</Text>
           )}
         </Pressable>
       ))}

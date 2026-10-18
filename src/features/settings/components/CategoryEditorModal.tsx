@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { contentColumnStyle } from '@/components/layout/ContentColumn';
 import {
   Modal,
   View,
@@ -13,7 +14,7 @@ import {
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePersonalStore } from '@/features/personal/stores/personalStore';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { cn } from '@/shared/utils/cn';
 import { getColors } from '@/shared/theme';
 import { DURATION, EASE_OUT_WORKLET } from '@/shared/theme/motion';
@@ -29,7 +30,7 @@ import {
 } from '@/features/personal/constants/categoryColors';
 
 const LABEL_CLASS =
-  'px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
+  'px-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground';
 
 interface ChipProps {
   label: string;
@@ -52,7 +53,7 @@ function Chip({ label, selected, onPress }: ChipProps) {
     >
       <Text
         className={cn(
-          'text-[14px] font-medium',
+          'text-[14px] font-sans-medium',
           selected ? 'text-primary-foreground' : 'text-foreground',
         )}
       >
@@ -165,13 +166,13 @@ export default function CategoryEditorModal({
         />
         <Animated.View
           entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
-          className="bg-card rounded-t-3xl border-t border-border max-h-[90%]"
-          style={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}
+          className="bg-card rounded-t-3xl md:rounded-3xl border-t border-border md:border max-h-[90%]"
+          style={[contentColumnStyle, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}
         >
           <View className="items-center pt-2.5 pb-1">
             <View className="w-9 h-1 rounded-full bg-border" />
           </View>
-          <Text className="px-5 pt-1 pb-3 text-[17px] font-semibold text-foreground">
+          <Text className="px-5 pt-1 pb-3 text-[17px] font-sans-semibold text-foreground">
             {editing ? t('settings.categories.editor.editTitle') : t('settings.categories.editor.newTitle')}
           </Text>
 
@@ -187,7 +188,7 @@ export default function CategoryEditorModal({
               <TextInput
                 value={name}
                 onChangeText={setName}
-                className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+                className="font-sans bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
                 placeholder={t('settings.categories.editor.namePlaceholder')}
                 placeholderClassName="text-muted-foreground"
               />
@@ -285,7 +286,7 @@ export default function CategoryEditorModal({
               accessibilityRole="button"
               className="flex-1 bg-secondary rounded-full h-12 items-center justify-center"
             >
-              <Text className="text-[15px] font-semibold text-foreground">{t('common.cancel')}</Text>
+              <Text className="text-[15px] font-sans-semibold text-foreground">{t('common.cancel')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSave}
@@ -293,7 +294,7 @@ export default function CategoryEditorModal({
               accessibilityRole="button"
               className="flex-1 bg-primary rounded-full h-12 items-center justify-center"
             >
-              <Text className="text-[15px] font-semibold text-primary-foreground">
+              <Text className="text-[15px] font-sans-semibold text-primary-foreground">
                 {editing ? t('common.save') : t('settings.categories.editor.create')}
               </Text>
             </TouchableOpacity>

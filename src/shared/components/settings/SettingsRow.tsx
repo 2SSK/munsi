@@ -77,18 +77,18 @@ export function SettingsRow({
       )}
 
       <View className="flex-1">
-        <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+        <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
           {title}
         </Text>
         {description ? (
-          <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={2}>
+          <Text className="font-sans text-[13px] text-muted-foreground mt-0.5" numberOfLines={2}>
             {description}
           </Text>
         ) : null}
       </View>
 
       {value ? (
-        <Text className="text-[13px] text-muted-foreground">{value}</Text>
+        <Text className="font-sans text-[13px] text-muted-foreground">{value}</Text>
       ) : null}
 
       {rightElement}

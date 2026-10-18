@@ -62,7 +62,7 @@ export function SettingsHeader({
         <View className="w-2" />
       )}
 
-      <Text className="flex-1 text-[17px] font-semibold text-foreground" numberOfLines={1}>
+      <Text className="flex-1 text-[17px] font-sans-semibold text-foreground" numberOfLines={1}>
         {title}
       </Text>
 

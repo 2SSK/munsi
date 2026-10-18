@@ -12,7 +12,7 @@ import {
   ChevronRight,
   Calendar,
 } from "lucide-react-native";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import {
   usePersonalStore,
@@ -32,7 +32,7 @@ import { format as formatDate } from "date-fns";
 import { getDateLocale } from "@/i18n";
 
 const MICRO_LABEL =
-  "text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
+  "text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground";
 
 /**
  * Fallback palette for categories without their own colour, derived from the
@@ -262,10 +262,10 @@ export default function StatsScreen() {
     return (
       <SafeAreaView className="flex-1 items-center justify-center bg-background px-6">
         <Stack.Screen options={{ headerShown: false }} />
-        <Text className="text-[15px] font-medium text-foreground">
+        <Text className="text-[15px] font-sans-medium text-foreground">
           {t("stats.loadFailed")}
         </Text>
-        <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-4">
+        <Text className="font-sans text-[13px] text-muted-foreground text-center mt-1 mb-4">
           {error}
         </Text>
         <Pressable
@@ -273,9 +273,9 @@ export default function StatsScreen() {
             fetchAll();
             if (people.length === 0) fetchPeople();
           }}
-          className="px-5 h-10 items-center justify-center bg-primary rounded-full active:opacity-80"
+          className="px-5 h-10 md:h-11 items-center justify-center bg-primary rounded-full active:opacity-80"
         >
-          <Text className="text-sm font-semibold text-primary-foreground">
+          <Text className="text-sm font-sans-semibold text-primary-foreground">
             {t("common.tryAgain")}
           </Text>
         </Pressable>
@@ -302,7 +302,7 @@ export default function StatsScreen() {
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
         </Pressable>
-        <Text className="text-[17px] font-semibold text-foreground">{t("stats.title")}</Text>
+        <Text className="text-[17px] font-sans-semibold text-foreground">{t("stats.title")}</Text>
         <View className="w-10" />
       </View>
 
@@ -359,7 +359,7 @@ export default function StatsScreen() {
           <Pressable
             onPress={() => changeMonth("prev")}
             accessibilityLabel={t("common.previousMonth")}
-            className="w-10 h-10 rounded-full items-center justify-center active:bg-muted"
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center active:bg-muted"
           >
             <Icon as={ChevronLeft} size={20} className="text-foreground" />
           </Pressable>
@@ -374,7 +374,7 @@ export default function StatsScreen() {
             disabled={isCurrentMonth}
             accessibilityLabel={t("common.nextMonth")}
             className={cn(
-              "w-10 h-10 rounded-full items-center justify-center active:bg-muted",
+              "w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center active:bg-muted",
               isCurrentMonth && "opacity-30",
             )}
           >
@@ -413,7 +413,7 @@ export default function StatsScreen() {
                     style={{ backgroundColor: colorFor(cat.category, idx) }}
                   />
                   <Text
-                    className="flex-1 text-[13px] text-muted-foreground"
+                    className="font-sans flex-1 text-[13px] text-muted-foreground"
                     numberOfLines={1}
                   >
                     {cat.category}
@@ -449,7 +449,7 @@ export default function StatsScreen() {
           </Text>
           {topPayees.length === 0 ? (
             <View className="bg-card rounded-2xl border border-border px-4 py-5">
-              <Text className="text-[13px] text-muted-foreground text-center">
+              <Text className="font-sans text-[13px] text-muted-foreground text-center">
                 {t("stats.noExpenses")}
               </Text>
             </View>
@@ -471,7 +471,7 @@ export default function StatsScreen() {
                     <View className="flex-row items-center gap-3 mb-2">
                       <View className="flex-1 flex-row items-center gap-2">
                         <Text
-                          className="shrink text-[15px] font-medium text-foreground"
+                          className="shrink text-[15px] font-sans-medium text-foreground"
                           numberOfLines={1}
                         >
                           {payee.payee}
@@ -527,7 +527,7 @@ export default function StatsScreen() {
                   >
                     <View className="flex-row items-center justify-between gap-3 mb-2">
                       <Text
-                        className="flex-1 text-[15px] font-medium text-foreground"
+                        className="flex-1 text-[15px] font-sans-medium text-foreground"
                         numberOfLines={1}
                       >
                         {account.name}
@@ -608,10 +608,10 @@ export default function StatsScreen() {
           <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center mb-3">
             <Icon as={BarChart3} size={18} className="text-secondary-foreground" />
           </View>
-          <Text className="text-[15px] font-medium text-foreground mb-1">
+          <Text className="text-[15px] font-sans-medium text-foreground mb-1">
             {t("stats.moreComing")}
           </Text>
-          <Text className="text-[13px] text-muted-foreground text-center">
+          <Text className="font-sans text-[13px] text-muted-foreground text-center">
             {t("stats.moreComingBody")}
           </Text>
         </View>

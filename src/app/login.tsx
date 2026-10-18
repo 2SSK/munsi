@@ -54,10 +54,10 @@ export default function LoginScreen() {
           <View className="rounded-[24px] border border-border overflow-hidden">
             <MunsiLogo size={104} />
           </View>
-          <Text className="text-[32px] font-semibold tracking-tight text-foreground mt-7">
+          <Text className="text-[32px] font-sans-semibold tracking-tight text-foreground mt-7">
             Munsi
           </Text>
-          <Text className="text-[15px] text-muted-foreground mt-2 text-center">
+          <Text className="font-sans text-[15px] text-muted-foreground mt-2 text-center">
             {t("login.tagline")}
           </Text>
         </Animated.View>
@@ -65,7 +65,7 @@ export default function LoginScreen() {
 
       <View className={cn("px-6 pb-4", CONTENT_COLUMN_CLASS)}>
         {authError ? (
-          <Text className="text-[13px] text-expense mb-3 text-center">
+          <Text className="font-sans text-[13px] text-expense mb-3 text-center">
             {authError}
           </Text>
         ) : null}
@@ -87,14 +87,14 @@ export default function LoginScreen() {
             <ActivityIndicator size="small" className="text-muted-foreground" />
           ) : (
             // Google's brand blue: the one sanctioned exception to tokens.
-            <Text className="text-[18px] font-bold text-[#4285F4]">G</Text>
+            <Text className="text-[18px] font-sans-bold text-[#4285F4]">G</Text>
           )}
-          <Text className="text-[16px] font-medium text-foreground">
+          <Text className="text-[16px] font-sans-medium text-foreground">
             {isAuthenticating ? t("login.signingIn") : t("login.continueWithGoogle")}
           </Text>
         </Pressable>
 
-        <Text className="text-[12px] text-muted-foreground mt-4 text-center">
+        <Text className="font-sans text-[12px] text-muted-foreground mt-4 text-center">
           {t("login.privacyNote")}
         </Text>
       </View>

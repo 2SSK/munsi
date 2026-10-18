@@ -2,7 +2,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import * as Haptics from "expo-haptics";
 import { Check, Wallet } from "lucide-react-native";
 
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { cn } from "@/shared/utils/cn";
 import type { Account } from "@/types";
 import { useTranslation } from "react-i18next";
@@ -60,10 +60,10 @@ export function AccountSheet({
                   <Icon as={Wallet} size={18} className="text-secondary-foreground" />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+                  <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
                     {account.name}
                   </Text>
-                  <Text className="text-[13px] text-muted-foreground">
+                  <Text className="font-sans text-[13px] text-muted-foreground">
                     {t(`accountTypes.${account.type}`, { defaultValue: account.type })}
                   </Text>
                 </View>

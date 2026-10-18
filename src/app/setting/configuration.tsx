@@ -20,7 +20,7 @@ import {
   SettingsRow,
   SettingsToggle,
 } from "@/shared/components/settings";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { useTranslation } from "react-i18next";
@@ -78,7 +78,7 @@ export default function ConfigurationScreen() {
             isLast
             rightElement={
               <View className="flex-row items-center gap-1">
-                <Text className="text-[13px] text-muted-foreground">{language.native}</Text>
+                <Text className="font-sans text-[13px] text-muted-foreground">{language.native}</Text>
                 <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
               </View>
             }

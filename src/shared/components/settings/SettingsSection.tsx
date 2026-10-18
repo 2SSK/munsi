@@ -51,7 +51,7 @@ export function SettingsSection({
     <View className="gap-2">
       <Text
         className={cn(
-          "px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground",
+          "px-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground",
           headerClassName
         )}
       >

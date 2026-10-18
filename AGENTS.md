@@ -406,7 +406,7 @@ export const transactionService = new TransactionService();
 ## Known Issues
 
 - **NativeWind v4 + Jest**: UI component tests skipped due to `cssInterop` compatibility
-- **Legacy paths**: `src/components/` and `src/lib/` exist for backward compatibility; prefer `src/shared/`
+- **`src/components/`** holds app-level composites only (layout, brand, keypad, add-transaction sheet); primitives live in `src/shared/ui`, utilities in `src/shared/utils` (the old `src/components/ui` and `src/lib` twins were removed)
 
 ---
 

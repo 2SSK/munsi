@@ -28,7 +28,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
 import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/shared/utils';
 import { getColors } from '@/shared/theme';
@@ -521,10 +521,10 @@ export default function PersonDetailScreen() {
       <SafeAreaView className="flex-1 items-center justify-center bg-background px-6">
         {error ? (
           <>
-            <Text className="text-[15px] font-medium text-foreground">
+            <Text className="text-[15px] font-sans-medium text-foreground">
               {t('people.detail.loadFailed')}
             </Text>
-            <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-5">
+            <Text className="font-sans text-[13px] text-muted-foreground text-center mt-1 mb-5">
               {error}
             </Text>
             <TouchableOpacity
@@ -535,24 +535,24 @@ export default function PersonDetailScreen() {
                 }
               }}
               activeOpacity={0.7}
-              className="px-5 h-10 rounded-full bg-primary items-center justify-center"
+              className="px-5 h-10 md:h-11 rounded-full bg-primary items-center justify-center"
             >
-              <Text className="text-[14px] font-semibold text-primary-foreground">
+              <Text className="text-[14px] font-sans-semibold text-primary-foreground">
                 {t('common.retry')}
               </Text>
             </TouchableOpacity>
           </>
         ) : (
           <>
-            <Text className="text-[15px] font-medium text-foreground mb-5">
+            <Text className="text-[15px] font-sans-medium text-foreground mb-5">
               {t('people.detail.notFound')}
             </Text>
             <TouchableOpacity
               onPress={() => router.back()}
               activeOpacity={0.7}
-              className="px-5 h-10 rounded-full bg-secondary items-center justify-center"
+              className="px-5 h-10 md:h-11 rounded-full bg-secondary items-center justify-center"
             >
-              <Text className="text-[14px] font-medium text-foreground">{t('common.goBack')}</Text>
+              <Text className="text-[14px] font-sans-medium text-foreground">{t('common.goBack')}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -565,22 +565,22 @@ export default function PersonDetailScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="px-4 pt-2 pb-3 flex-row items-center gap-2 bg-background">
+      <View className={cn("px-4 pt-2 pb-3 flex-row items-center gap-2 bg-background", CONTENT_COLUMN_CLASS)}>
         <TouchableOpacity
           onPress={() => router.back()}
           activeOpacity={0.6}
           accessibilityRole="button"
           accessibilityLabel={t('common.goBack')}
-          className="w-10 h-10 -ml-2 rounded-full items-center justify-center"
+          className="w-10 h-10 md:w-11 md:h-11 -ml-2 rounded-full items-center justify-center"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
         </TouchableOpacity>
         <View className="flex-1">
-          <Text className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
+          <Text className="text-[17px] font-sans-semibold text-foreground" numberOfLines={1}>
             {person.name}
           </Text>
           {person.note ? (
-            <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
+            <Text className="font-sans text-[13px] text-muted-foreground" numberOfLines={1}>
               {person.note}
             </Text>
           ) : null}
@@ -596,7 +596,7 @@ export default function PersonDetailScreen() {
             activeOpacity={0.6}
             accessibilityRole="button"
             accessibilityLabel={t('people.detail.callA11y', { name: person.name })}
-            className="w-10 h-10 rounded-full bg-secondary items-center justify-center"
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-secondary items-center justify-center"
           >
             <Icon as={Phone} size={18} className="text-secondary-foreground" />
           </TouchableOpacity>
@@ -607,7 +607,7 @@ export default function PersonDetailScreen() {
             activeOpacity={0.6}
             accessibilityRole="button"
             accessibilityLabel={t('people.detail.remindA11y', { name: person.name })}
-            className="w-10 h-10 rounded-full bg-secondary items-center justify-center"
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-secondary items-center justify-center"
           >
             <Icon as={BellRing} size={18} className="text-secondary-foreground" />
           </TouchableOpacity>
@@ -617,7 +617,7 @@ export default function PersonDetailScreen() {
           activeOpacity={0.6}
           accessibilityRole="button"
           accessibilityLabel={t('common.editItemA11y', { name: person.name })}
-          className="w-10 h-10 -mr-2 rounded-full items-center justify-center"
+          className="w-10 h-10 md:w-11 md:h-11 -mr-2 rounded-full items-center justify-center"
         >
           <Icon as={Pencil} size={18} className="text-muted-foreground" />
         </TouchableOpacity>
@@ -636,7 +636,7 @@ export default function PersonDetailScreen() {
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center gap-2">
                   <Icon as={Cable} size={14} className="text-muted-foreground" />
-                  <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
                     {t('people.detail.monthlyInterest')}
                   </Text>
                 </View>
@@ -646,7 +646,7 @@ export default function PersonDetailScreen() {
               </View>
 
               <View className="flex-row items-baseline justify-between mt-3">
-                <Text className="text-[13px] text-muted-foreground">{t('people.detail.accrued')}</Text>
+                <Text className="font-sans text-[13px] text-muted-foreground">{t('people.detail.accrued')}</Text>
                 <Text
                   className={cn(
                     'font-mono text-[20px] tabular-nums',
@@ -668,23 +668,23 @@ export default function PersonDetailScreen() {
                   disabled={isAccruing}
                   activeOpacity={0.7}
                   className={cn(
-                    'mt-4 h-10 rounded-full bg-secondary items-center justify-center',
+                    'mt-4 h-10 md:h-11 rounded-full bg-secondary items-center justify-center',
                     isAccruing && 'opacity-50'
                   )}
                 >
-                  <Text className="text-[14px] font-medium text-foreground">
+                  <Text className="text-[14px] font-sans-medium text-foreground">
                     {isAccruing ? t('people.detail.accruing') : t('people.detail.accrue')}
                   </Text>
                 </TouchableOpacity>
               ) : (
-                <Text className="text-[13px] text-muted-foreground mt-3">
+                <Text className="font-sans text-[13px] text-muted-foreground mt-3">
                   {t('people.detail.settledNoInterest')}
                 </Text>
               )}
             </View>
           )}
 
-          <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mt-6 mb-2 px-1">
+          <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mt-6 mb-2 px-1">
             {t('people.detail.history')}
           </Text>
 
@@ -723,7 +723,7 @@ export default function PersonDetailScreen() {
                       />
                     </View>
                     <View className="flex-1">
-                      <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+                      <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
                         {transaction.description}
                       </Text>
                       <Text className="font-mono text-[12px] text-muted-foreground mt-0.5">
@@ -747,10 +747,10 @@ export default function PersonDetailScreen() {
             </View>
           ) : (
             <View className="py-12 items-center justify-center gap-1">
-              <Text className="text-[15px] font-medium text-foreground">
+              <Text className="text-[15px] font-sans-medium text-foreground">
                 {t('people.detail.emptyTitle')}
               </Text>
-              <Text className="text-[13px] text-muted-foreground">
+              <Text className="font-sans text-[13px] text-muted-foreground">
                 {t('people.detail.emptyBody')}
               </Text>
             </View>
@@ -767,7 +767,7 @@ export default function PersonDetailScreen() {
           <View className={cn('px-5 gap-3', CONTENT_COLUMN_CLASS)}>
             {/* Net balance */}
             <View className="bg-card rounded-2xl border border-border px-4 py-3.5">
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 {currentBalance > 0
                   ? t('people.detail.theyOweYou')
                   : currentBalance < 0
@@ -796,7 +796,7 @@ export default function PersonDetailScreen() {
                 className="flex-1 h-11 rounded-full bg-secondary flex-row items-center justify-center gap-1.5"
               >
                 <Icon as={ArrowDownLeft} size={16} className="text-success" />
-                <Text className="text-[14px] font-medium text-success">{t('people.detail.receive')}</Text>
+                <Text className="text-[14px] font-sans-medium text-success">{t('people.detail.receive')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => handleOpenForm('debit')}
@@ -804,7 +804,7 @@ export default function PersonDetailScreen() {
                 className="flex-1 h-11 rounded-full bg-secondary flex-row items-center justify-center gap-1.5"
               >
                 <Icon as={ArrowUpRight} size={16} className="text-expense" />
-                <Text className="text-[14px] font-medium text-expense">{t('people.detail.send')}</Text>
+                <Text className="text-[14px] font-sans-medium text-expense">{t('people.detail.send')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -837,13 +837,13 @@ export default function PersonDetailScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected: isActive }}
                     className={cn(
-                      'flex-1 h-9 rounded-full items-center justify-center',
+                      'flex-1 h-9 md:h-11 rounded-full items-center justify-center',
                       isActive && 'bg-card'
                     )}
                   >
                     <Text
                       className={cn(
-                        'text-[14px] font-medium',
+                        'text-[14px] font-sans-medium',
                         isActive
                           ? type === 'credit'
                             ? 'text-success'
@@ -861,7 +861,7 @@ export default function PersonDetailScreen() {
 
           {/* Amount display */}
           <View className="items-center justify-center pt-2 pb-5">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {t('common.amount')}
             </Text>
             <Text
@@ -886,7 +886,7 @@ export default function PersonDetailScreen() {
             className="flex-row items-center gap-2.5 h-11 px-4 rounded-xl bg-secondary mb-4"
           >
             <Icon as={Calendar} size={16} className="text-muted-foreground" />
-            <Text className="text-[15px] text-foreground">
+            <Text className="font-sans text-[15px] text-foreground">
               {entryDateLabel(entryDate)}
             </Text>
           </TouchableOpacity>
@@ -901,13 +901,13 @@ export default function PersonDetailScreen() {
                   onPress={() => setDescription(note)}
                   activeOpacity={0.7}
                   className={cn(
-                    'px-3.5 h-8 rounded-full items-center justify-center',
+                    'px-3.5 h-8 md:h-11 rounded-full items-center justify-center',
                     isSelected ? 'bg-primary' : 'bg-secondary'
                   )}
                 >
                   <Text
                     className={cn(
-                      'text-[13px] font-medium',
+                      'text-[13px] font-sans-medium',
                       isSelected ? 'text-primary-foreground' : 'text-secondary-foreground'
                     )}
                   >
@@ -929,7 +929,7 @@ export default function PersonDetailScreen() {
                 <Icon as={StickyNote} size={16} className="text-muted-foreground" />
                 <Text
                   className={cn(
-                    'text-[15px] flex-1',
+                    'font-sans text-[15px] flex-1',
                     description ? 'text-foreground' : 'text-muted-foreground'
                   )}
                   numberOfLines={1}
@@ -937,7 +937,7 @@ export default function PersonDetailScreen() {
                   {description || t('people.detail.addNote')}
                 </Text>
                 {description ? (
-                  <Text className="text-[13px] text-primary font-medium">{t('common.edit')}</Text>
+                  <Text className="text-[13px] text-primary font-sans-medium">{t('common.edit')}</Text>
                 ) : null}
               </TouchableOpacity>
             ) : (
@@ -947,7 +947,7 @@ export default function PersonDetailScreen() {
                   placeholderClassName="text-muted-foreground"
                   value={description}
                   onChangeText={setDescription}
-                  className="min-h-[72px] text-[15px] text-foreground"
+                  className="font-sans min-h-[72px] text-[15px] text-foreground"
                   multiline
                   textAlignVertical="top"
                   autoFocus
@@ -955,9 +955,9 @@ export default function PersonDetailScreen() {
                 <TouchableOpacity
                   onPress={() => setShowNoteInput(false)}
                   activeOpacity={0.6}
-                  className="self-end py-1.5 pl-3"
+                  className="self-end py-1.5 pl-3 md:min-h-11 md:justify-center"
                 >
-                  <Text className="text-[13px] text-primary font-medium">{t('common.done')}</Text>
+                  <Text className="text-[13px] text-primary font-sans-medium">{t('common.done')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -976,7 +976,7 @@ export default function PersonDetailScreen() {
               (!isAmountValid || isSubmitting) && 'opacity-50'
             )}
           >
-            <Text className="text-[15px] font-semibold text-primary-foreground">
+            <Text className="text-[15px] font-sans-semibold text-primary-foreground">
               {isSubmitting
                 ? t('common.saving')
                 : editingId
@@ -996,7 +996,7 @@ export default function PersonDetailScreen() {
                 isSubmitting && 'opacity-50'
               )}
             >
-              <Text className="text-[15px] font-semibold text-expense">
+              <Text className="text-[15px] font-sans-semibold text-expense">
                 {t('people.detail.deleteEntry')}
               </Text>
             </TouchableOpacity>
@@ -1026,7 +1026,7 @@ export default function PersonDetailScreen() {
         <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
           <View className="gap-4">
             <View>
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
                 {t('common.name')}
               </Text>
               <TextInput
@@ -1035,11 +1035,11 @@ export default function PersonDetailScreen() {
                 placeholder={t('people.form.namePlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 {...inputColors}
-                className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+                className="font-sans bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
               />
             </View>
             <View>
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
                 {t('people.form.phone')}
               </Text>
               <TextInput
@@ -1055,7 +1055,7 @@ export default function PersonDetailScreen() {
               />
             </View>
             <View>
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
                 {t('people.form.note')}
               </Text>
               <TextInput
@@ -1064,11 +1064,11 @@ export default function PersonDetailScreen() {
                 placeholder={t('people.form.notePlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 {...inputColors}
-                className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+                className="font-sans bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
               />
             </View>
             <View>
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
                 {t('people.form.rate')}
               </Text>
               <TextInput
@@ -1092,7 +1092,7 @@ export default function PersonDetailScreen() {
               isSavingPerson && 'opacity-50'
             )}
           >
-            <Text className="text-[15px] font-semibold text-primary-foreground">
+            <Text className="text-[15px] font-sans-semibold text-primary-foreground">
               {isSavingPerson ? t('common.saving') : t('common.save')}
             </Text>
           </TouchableOpacity>

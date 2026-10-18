@@ -76,7 +76,7 @@ export function CreatePasscode({ title, onCreated, busy, footer }: CreatePasscod
                 !canContinue && 'opacity-50',
               )}
             >
-              <Text className="text-[15px] font-semibold text-primary-foreground">{t('passcode.continue')}</Text>
+              <Text className="text-[15px] font-sans-semibold text-primary-foreground">{t('passcode.continue')}</Text>
             </Pressable>
           ) : null}
           {footer}

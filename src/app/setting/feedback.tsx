@@ -3,7 +3,7 @@ import { View, ScrollView, Text, TextInput, TouchableOpacity } from "react-nativ
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Star, MessageSquare, Bug, Lightbulb, Check } from "lucide-react-native";
 import { SettingsHeader, SettingsSection, SettingsRow } from "@/shared/components/settings";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
@@ -45,7 +45,7 @@ export default function FeedbackScreen() {
       >
         <SettingsSection title={t("settings.feedback.rating")}>
           <View className="px-4 py-5 items-center gap-3">
-            <Text className="text-[15px] font-medium text-foreground">
+            <Text className="text-[15px] font-sans-medium text-foreground">
               {t("settings.feedback.ratingPrompt")}
             </Text>
             <View className="flex-row gap-1">
@@ -92,7 +92,7 @@ export default function FeedbackScreen() {
         </SettingsSection>
 
         <View className="gap-2">
-          <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+          <Text className="px-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
             {t("settings.feedback.message")}
           </Text>
           <TextInput
@@ -103,7 +103,7 @@ export default function FeedbackScreen() {
             multiline
             numberOfLines={4}
             textAlignVertical="top"
-            className="w-full h-32 px-4 py-3 rounded-xl bg-secondary text-[15px] text-foreground"
+            className="font-sans w-full h-32 px-4 py-3 rounded-xl bg-secondary text-[15px] text-foreground"
           />
         </View>
 
@@ -113,7 +113,7 @@ export default function FeedbackScreen() {
           accessibilityRole="button"
           className="bg-primary rounded-full h-12 items-center justify-center"
         >
-          <Text className="text-[15px] font-semibold text-primary-foreground">
+          <Text className="text-[15px] font-sans-semibold text-primary-foreground">
             {t("settings.feedback.submit")}
           </Text>
         </TouchableOpacity>

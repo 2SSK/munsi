@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, TouchableOpacity } from 'react-native';
 import { FileDown } from 'lucide-react-native';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { useTheme } from '@/providers';
 import { getColors } from '@/shared/theme';
 import { cn } from '@/shared/utils';

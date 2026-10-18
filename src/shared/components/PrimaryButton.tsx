@@ -51,7 +51,7 @@ export function PrimaryButton({
         <ActivityIndicator size="small" className="mr-2" color="currentColor" />
       ) : null}
       {typeof children === 'string' ? (
-        <Text className={cn(props.variant === 'outline' || props.variant === 'ghost' ? 'text-foreground' : 'text-primary-foreground')}>{children}</Text>
+        <Text className={cn('font-sans', props.variant === 'outline' || props.variant === 'ghost' ? 'text-foreground' : 'text-primary-foreground')}>{children}</Text>
       ) : children}
     </Button>
   );

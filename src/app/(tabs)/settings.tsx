@@ -13,7 +13,7 @@ import {
   Heart,
   LogOut,
 } from "lucide-react-native";
-import { SettingsRow } from "@/components/settings";
+import { SettingsRow } from "@/shared/components/settings";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { useAuth } from "@/providers";
@@ -138,13 +138,13 @@ export default function SettingsScreen() {
 
         {/* App Info */}
         <View className="items-center py-4">
-          <Text className="text-sm text-muted-foreground">
+          <Text className="font-sans text-sm text-muted-foreground">
             {t("common.appVersion", { version: "1.0.0" })}
           </Text>
           <View className="flex-row items-center mt-1">
-            <Text className="text-xs text-muted-foreground">{t("common.madeWith")} </Text>
+            <Text className="font-sans text-xs text-muted-foreground">{t("common.madeWith")} </Text>
             <Heart color={heartColor} fill={heartColor} size={12} style={{ marginHorizontal: 4 }} />
-            <Text className="text-xs text-muted-foreground">
+            <Text className="font-sans text-xs text-muted-foreground">
               {" "}
               {t("common.forFinanceTracking")}
             </Text>

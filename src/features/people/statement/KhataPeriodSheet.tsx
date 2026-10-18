@@ -11,7 +11,7 @@ import {
   Infinity as InfinityIcon,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { useTheme } from '@/providers';
 import { cn } from '@/shared/utils';
 import { useTranslation } from 'react-i18next';
@@ -110,10 +110,10 @@ export function KhataPeriodSheet({ visible, onClose, onSelect, allTimeLabel }: K
                 <Icon as={row.icon} size={18} className="text-secondary-foreground" />
               </View>
               <View className="flex-1">
-                <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+                <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
                   {row.title}
                 </Text>
-                <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
+                <Text className="font-sans text-[13px] text-muted-foreground" numberOfLines={1}>
                   {row.subtitle}
                 </Text>
               </View>
@@ -131,8 +131,8 @@ export function KhataPeriodSheet({ visible, onClose, onSelect, allTimeLabel }: K
               <Icon as={CalendarRange} size={18} className="text-secondary-foreground" />
             </View>
             <View className="flex-1">
-              <Text className="text-[15px] font-medium text-foreground">{t('hisaab.period.customRange')}</Text>
-              <Text className="text-[13px] text-muted-foreground">{t('hisaab.period.customHint')}</Text>
+              <Text className="text-[15px] font-sans-medium text-foreground">{t('hisaab.period.customRange')}</Text>
+              <Text className="font-sans text-[13px] text-muted-foreground">{t('hisaab.period.customHint')}</Text>
             </View>
             <Icon as={showCustom ? ChevronDown : ChevronRight} size={16} className="text-muted-foreground" />
           </Pressable>
@@ -145,7 +145,7 @@ export function KhataPeriodSheet({ visible, onClose, onSelect, allTimeLabel }: K
               <DateRow label={t('hisaab.period.to')} date={to} onPress={() => setPicker('to')} bordered />
             </View>
             {!isValid && (
-              <Text className="text-[13px] text-destructive px-1">{t('hisaab.period.rangeInvalid')}</Text>
+              <Text className="font-sans text-[13px] text-destructive px-1">{t('hisaab.period.rangeInvalid')}</Text>
             )}
             <Pressable
               onPress={() => choose({ kind: 'period', period: custom })}
@@ -158,7 +158,7 @@ export function KhataPeriodSheet({ visible, onClose, onSelect, allTimeLabel }: K
                 !isValid && 'opacity-50',
               )}
             >
-              <Text className="text-[15px] text-primary-foreground font-semibold">
+              <Text className="text-[15px] text-primary-foreground font-sans-semibold">
                 {t('hisaab.period.download')}
               </Text>
             </Pressable>
@@ -200,7 +200,7 @@ function DateRow({ label, date, onPress, bordered }: DateRowProps) {
       accessibilityLabel={t('hisaab.period.dateRowA11y', { label, date: text })}
       className={cn('flex-row items-center gap-3 px-4 h-12 active:opacity-60', bordered && 'border-t border-border')}
     >
-      <Text className="w-12 text-[13px] text-muted-foreground">{label}</Text>
+      <Text className="font-sans w-12 text-[13px] text-muted-foreground">{label}</Text>
       <Text className="flex-1 font-mono text-[14px] tabular-nums text-foreground" numberOfLines={1}>
         {text}
       </Text>

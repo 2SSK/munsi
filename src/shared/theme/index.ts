@@ -103,3 +103,4 @@ export const getColors = (isDark: boolean): ColorScheme =>
   isDark ? tokens.dark : tokens.light;
 
 export * from './motion';
+export * from './fonts';

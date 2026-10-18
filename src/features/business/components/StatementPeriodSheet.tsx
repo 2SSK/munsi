@@ -12,7 +12,7 @@ import {
   History,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { useTheme } from '@/providers';
 import { cn } from '@/shared/utils';
 import { useTranslation } from 'react-i18next';
@@ -124,10 +124,10 @@ export function StatementPeriodSheet({
                 <Icon as={row.icon} size={18} className="text-secondary-foreground" />
               </View>
               <View className="flex-1">
-                <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+                <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
                   {row.title}
                 </Text>
-                <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
+                <Text className="font-sans text-[13px] text-muted-foreground" numberOfLines={1}>
                   {row.period.label}
                 </Text>
               </View>
@@ -145,10 +145,10 @@ export function StatementPeriodSheet({
               <Icon as={CalendarRange} size={18} className="text-secondary-foreground" />
             </View>
             <View className="flex-1">
-              <Text className="text-[15px] font-medium text-foreground">
+              <Text className="text-[15px] font-sans-medium text-foreground">
                 {t('hisaab.period.customRange')}
               </Text>
-              <Text className="text-[13px] text-muted-foreground">
+              <Text className="font-sans text-[13px] text-muted-foreground">
                 {t('hisaab.period.customHint')}
               </Text>
             </View>
@@ -172,7 +172,7 @@ export function StatementPeriodSheet({
               />
             </View>
             {!isValid && (
-              <Text className="text-[13px] text-destructive px-1">
+              <Text className="font-sans text-[13px] text-destructive px-1">
                 {t('hisaab.period.rangeInvalid')}
               </Text>
             )}
@@ -187,7 +187,7 @@ export function StatementPeriodSheet({
                 !isValid && 'opacity-50',
               )}
             >
-              <Text className="text-[15px] text-primary-foreground font-semibold">
+              <Text className="text-[15px] text-primary-foreground font-sans-semibold">
                 {t('hisaab.period.download')}
               </Text>
             </Pressable>
@@ -232,7 +232,7 @@ function DateRow({ label, date, onPress, bordered }: DateRowProps) {
         bordered && 'border-t border-border',
       )}
     >
-      <Text className="w-12 text-[13px] text-muted-foreground">{label}</Text>
+      <Text className="font-sans w-12 text-[13px] text-muted-foreground">{label}</Text>
       <Text className="flex-1 font-mono text-[14px] tabular-nums text-foreground" numberOfLines={1}>
         {text}
       </Text>

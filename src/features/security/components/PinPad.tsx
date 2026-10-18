@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Delete } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { cn } from '@/shared/utils';
 
 interface PinPadProps {

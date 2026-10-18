@@ -26,7 +26,7 @@ git commit           # small, focused commits per task
 | 2 — Auth (Google OAuth) | ✅ Complete (2026-10-17, device-verified) |
 | 3 — Supabase integration | 🔄 Cutover done (3.4); signed-in device pass + second-user RLS check open |
 | 3.5 — Deferred Phase 1 gaps | ✅ Complete (2026-10-17) |
-| UI — Design system (Tokyo Night) | ✅ All screens (2026-10-17); Inter + `components/ui` dedupe open |
+| UI — Design system (Tokyo Night) | ✅ All screens, Inter, single `shared/ui` (2026-10-18) |
 | 4 — Backup + export/import | 🔄 Hisaab PDF statements shipped; backup/restore, xlsx, khata PDF, passcode in progress |
 | 5 — v2 backlog | ⬜ |
 
@@ -481,8 +481,8 @@ motion = one OutCubic curve at 120/220/400 ms (`src/shared/theme/motion.ts`).
 - [x] Detail screens: `create-transaction` (Money Manager-style category sheet, grouped form), `people/[id]`, `business/[id]`, `stats`.
 - [x] `setting/*` screens, shared settings components, account/category editors, switch, `login.tsx`.
 - [ ] **Theme: two sources of truth.** `ThemeProvider` resolves `isDark` from RN `useColorScheme()` (system mode) while NativeWind's scheme drives CSS vars/`dark:`; it syncs them via `colorScheme.set()`, which calls `Appearance.setColorScheme()` and **overrides what `useColorScheme()` reports**, so after any explicit apply "system" can no longer see the OS scheme. Symptoms: app light under Waydroid dark mode; navy `expense-foreground` label on the light-theme Save button (dark var in a light UI). Fix: one source of truth (NativeWind scheme, `'system'` passed through instead of a resolved value), with tests.
-- [ ] Inter for UI text (per-weight font families; `font-semibold` must resolve to a face on Android).
-- [ ] Delete `src/components/ui` (deprecated duplicate of `src/shared/ui`) after migrating imports.
+- [x] Inter for UI text (per-weight font families; `font-semibold` must resolve to a face on Android). `font-sans` / `font-sans-medium` / `font-sans-semibold` / `font-sans-bold` select a face by family; bare weight utilities and `fontWeight:` are test-banned in `src/`. Approach in `docs/design-system.md` → Fonts. Not yet checked on device.
+- [x] Delete `src/components/ui` (deprecated duplicate of `src/shared/ui`) after migrating imports. Also removed `src/lib/*`, the `src/components/settings` and `Loader`/`PrimaryButton`/`InitialLayout` re-export shims, and dead `components/personal/NumericKeypad`, `categories/ColorPicker`, `categories/IconPalette`. One `TextClassContext` module now (shared primitives had been importing the legacy `text.tsx`, so two context objects existed).
 - [x] On-device pass on Waydroid (debug dev-client build, x86_64): mono font resolves natively; fixed three native-only bugs web hid — Reanimated rejected the RN `Easing` curve (now `EASE_OUT_WORKLET`), the tab bar sat under Android's edge-to-edge nav bar (explicit height disabled React Navigation's inset handling), and person-detail history bubbles collapsed to zero width. Open: Settings footer heart renders black on native.
 
 ---
@@ -525,14 +525,14 @@ code, which AGENTS.md forbids.
       `start:0/end:0`; capping it means over-constrained Yoga edges and
       `yoga-layout` isn't installed, so it wasn't shipped as an unverifiable
       guess. Revisit on-device.
-- [ ] Remaining 11 screens not adapted — pick the next batch by traffic.
-- [ ] Touch-target audit across all screens (the `h-9`/`h-10` heights inherited
+- [x] Remaining screens adapted (`setting/*`, `login`, both detail screens incl. the person-detail header, passcode lock panel). The shared `Sheet` (all 6 feature sheets) and both settings editor modals now use `contentColumnStyle` and become bordered, fully rounded panels at `md+`, like `AddTransactionSheet`.
+- [x] Touch-target audit across all screens (the `h-9`/`h-10` heights inherited
       from shadcn's desktop-web sizing are suspects on a large screen).
 
 **Wave 2 polish (queued):**
-- [ ] Touch-target audit → every interactive element ≥44pt on tablet. Candidates: `h-9`/`h-10` from `src/shared/ui/button.tsx` and `input.tsx`, `h-8` on `select`, the `h-16` keypad (now `md:h-20`), and the `w-10` header spacer in `stats.tsx:231`.
-- [ ] Adapt the remaining screens: `setting/*` (accounts, categories, configuration, currency, backup, help, passcode, components, feedback), `login.tsx`, `business/[id].tsx` and `people/[id].tsx` edge cases.
-- [ ] `BottomSheet.tsx` is dead code (zero importers) — delete rather than adapt.
+- [x] Touch-target audit → every interactive element ≥44pt on tablet. ~35 targets got a tablet-only step (`md:h-11`, `md:w-11 md:h-11`, or `md:min-h-11 md:justify-center` on padded pills; `hitSlop` raised on two text/icon-only targets); phone sizes unchanged. `input`/`select` primitives get `md:h-11`. The `stats` header spacer is fine (the back button reaches 48pt via `hitSlop={4}`). Rows sized by content (settings rows, form rows, category grid) already clear 44pt. Representative cases added to `touchTargets.test.ts`. Switches are inside full-width tappable rows.
+- [x] Adapt the remaining screens: `setting/*` (accounts, categories, configuration, currency, backup, help, passcode, components, feedback), `login.tsx`, `business/[id].tsx` and `people/[id].tsx` edge cases.
+- [x] `BottomSheet.tsx` is dead code (zero importers) — already gone; no file by that name remains.
 - [ ] FAB: stays screen-anchored. Moving it to the content-column edge needs JS inset math against the measured column width; only worth it if the on-device pass says the full-bleed FAB looks detached.
 
 ---

@@ -11,9 +11,9 @@ import {
   CircleEllipsis,
   Banknote,
 } from "lucide-react-native";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@/shared/ui/switch";
 import { SettingsHeader } from "@/shared/components/settings";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
@@ -85,10 +85,10 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
         </View>
 
         <View className="flex-1">
-          <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+          <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
             {account.name}
           </Text>
-          <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
+          <Text className="font-sans text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
             {t(`accountTypes.${account.type}`)}
             {isCredit && available !== null ? (
               <Text className="font-mono tabular-nums">
@@ -118,7 +118,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
             onCheckedChange={(next) => onToggleActive(account, next)}
             nativeID={`account-active-${account.id}`}
           />
-          <Text className="text-[13px] text-muted-foreground">{t("common.active")}</Text>
+          <Text className="font-sans text-[13px] text-muted-foreground">{t("common.active")}</Text>
         </View>
         <TouchableOpacity
           onPress={() => onEdit(account)}
@@ -126,7 +126,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
           activeOpacity={0.6}
           className={cn("h-11 px-3 items-center justify-center", isPending && "opacity-50")}
         >
-          <Text className="text-[13px] font-medium text-foreground">{t("common.edit")}</Text>
+          <Text className="text-[13px] font-sans-medium text-foreground">{t("common.edit")}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => onDelete(account)}
@@ -134,7 +134,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
           activeOpacity={0.6}
           className={cn("h-11 px-3 items-center justify-center", isPending && "opacity-50")}
         >
-          <Text className="text-[13px] font-medium text-expense">{t("common.delete")}</Text>
+          <Text className="text-[13px] font-sans-medium text-expense">{t("common.delete")}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -262,16 +262,16 @@ export default function AccountsScreen() {
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={Wallet} size={28} className="text-muted-foreground" />
             </View>
-            <Text className="text-[15px] font-medium text-foreground mb-1">
+            <Text className="text-[15px] font-sans-medium text-foreground mb-1">
               {t("accounts.emptyTitle")}
             </Text>
-            <Text className="text-[13px] text-muted-foreground text-center">
+            <Text className="font-sans text-[13px] text-muted-foreground text-center">
               {t("accounts.emptyBody")}
             </Text>
           </View>
         ) : (
           <>
-            <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <Text className="px-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {t("accounts.yourAccounts")}
             </Text>
             <View className="bg-card rounded-2xl border border-border overflow-hidden">
@@ -289,7 +289,7 @@ export default function AccountsScreen() {
           </>
         )}
 
-        <Text className="px-1 pt-1 text-[13px] text-muted-foreground">
+        <Text className="font-sans px-1 pt-1 text-[13px] text-muted-foreground">
           {t("accounts.footer")}
         </Text>
 
@@ -300,7 +300,7 @@ export default function AccountsScreen() {
           className="mt-4 bg-secondary rounded-full h-12 flex-row items-center justify-center gap-2"
         >
           <Icon as={Plus} size={18} className="text-foreground" />
-          <Text className="text-[15px] font-semibold text-foreground">{t("accounts.addAccount")}</Text>
+          <Text className="text-[15px] font-sans-semibold text-foreground">{t("accounts.addAccount")}</Text>
         </TouchableOpacity>
       </ScrollView>
 

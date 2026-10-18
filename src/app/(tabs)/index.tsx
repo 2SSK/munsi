@@ -8,7 +8,7 @@ import { TransactionRow } from '@/components/TransactionRow';
 import { CONTENT_COLUMN_CLASS, contentColumnStyle } from '@/components/layout/ContentColumn';
 import { FloatingButton } from '@/shared/ui/floating-button';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import {
   usePersonalStore,
   useFilteredTransactions,
@@ -119,7 +119,7 @@ export default function ExpensesScreen() {
             
             <View className="flex-row items-center gap-2 bg-secondary px-3 py-1.5 rounded-full">
               <Icon as={Calendar} size={14} className="text-muted-foreground" />
-              <Text className="font-semibold text-sm text-foreground">{formatMonth(currentMonth)}</Text>
+              <Text className="font-sans-semibold text-sm text-foreground">{formatMonth(currentMonth)}</Text>
             </View>
             
             <Pressable 
@@ -146,19 +146,19 @@ export default function ExpensesScreen() {
         {/* Stats — one card, hairline-divided columns */}
         <View className="flex-row bg-card rounded-2xl border border-border">
           <View className="flex-1 px-3 py-3">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.income')}</Text>
+            <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.income')}</Text>
             <Text className="font-mono text-[14px] tabular-nums text-success" numberOfLines={1} adjustsFontSizeToFit>
               +{format(stats.income)}
             </Text>
           </View>
           <View className="flex-1 px-3 py-3 border-l border-border">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.spent')}</Text>
+            <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.spent')}</Text>
             <Text className="font-mono text-[14px] tabular-nums text-foreground" numberOfLines={1} adjustsFontSizeToFit>
               -{format(stats.expenses)}
             </Text>
           </View>
           <View className="flex-1 px-3 py-3 border-l border-border">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.balance')}</Text>
+            <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.balance')}</Text>
             <Text className={`font-mono text-[14px] tabular-nums ${stats.balance >= 0 ? 'text-foreground' : 'text-expense'}`} numberOfLines={1} adjustsFontSizeToFit>
               {format(stats.balance)}
             </Text>
@@ -167,14 +167,14 @@ export default function ExpensesScreen() {
 
         {/* Search */}
         <View className="mt-3">
-          <View className="flex-row items-center bg-secondary rounded-xl px-3 h-10 gap-2">
+          <View className="flex-row items-center bg-secondary rounded-xl px-3 h-10 md:h-11 gap-2">
             <Icon as={Search} size={16} className="text-muted-foreground" />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder={t('personal.searchPlaceholder')}
               placeholderClassName="text-muted-foreground"
-              className="flex-1 text-sm text-foreground"
+              className="font-sans flex-1 text-sm text-foreground"
               returnKeyType="search"
               autoCorrect={false}
               autoCapitalize="none"
@@ -182,7 +182,7 @@ export default function ExpensesScreen() {
             {searchQuery.length > 0 && (
               <Pressable
                 onPress={() => setSearchQuery('')}
-                hitSlop={8}
+                hitSlop={14}
                 accessibilityRole="button"
                 accessibilityLabel={t('personal.clearSearch')}
               >
@@ -225,7 +225,7 @@ export default function ExpensesScreen() {
         )}
         renderSectionHeader={({ section: { date } }) => (
           <View className="bg-background px-5 pt-5 pb-1.5">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{formatSectionLabel(date)}</Text>
+            <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">{formatSectionLabel(date)}</Text>
           </View>
         )}
         // Clear the (inset-aware) tab bar plus the FAB
@@ -242,17 +242,17 @@ export default function ExpensesScreen() {
               <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
                 <Icon as={Wallet} size={28} className="text-muted-foreground" />
               </View>
-              <Text className="font-medium text-foreground mb-1">
+              <Text className="font-sans-medium text-foreground mb-1">
                 {t('personal.loadFailed')}
               </Text>
-              <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
+              <Text className="font-sans text-sm text-muted-foreground text-center px-10 mb-4">
                 {error}
               </Text>
               <Pressable
                 onPress={() => fetchAll()}
-                className="px-4 py-2 bg-primary rounded-full active:bg-primary/90"
+                className="px-4 py-2 md:min-h-11 md:justify-center bg-primary rounded-full active:bg-primary/90"
               >
-                <Text className="text-sm font-medium text-primary-foreground">
+                <Text className="text-sm font-sans-medium text-primary-foreground">
                   {t('common.tryAgain')}
                 </Text>
               </Pressable>
@@ -264,15 +264,15 @@ export default function ExpensesScreen() {
               </View>
               {searchQuery.trim() ? (
                 <>
-                  <Text className="font-medium text-foreground mb-1">{t('personal.noResults')}</Text>
-                  <Text className="text-sm text-muted-foreground text-center">
+                  <Text className="font-sans-medium text-foreground mb-1">{t('personal.noResults')}</Text>
+                  <Text className="font-sans text-sm text-muted-foreground text-center">
                     {t('personal.nothingMatches', { query: searchQuery.trim() })}
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text className="font-medium text-foreground mb-1">{t('personal.noTransactions')}</Text>
-                  <Text className="text-sm text-muted-foreground text-center">
+                  <Text className="font-sans-medium text-foreground mb-1">{t('personal.noTransactions')}</Text>
+                  <Text className="font-sans text-sm text-muted-foreground text-center">
                     {t('personal.emptyHint')}
                   </Text>
                 </>

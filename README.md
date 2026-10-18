@@ -154,4 +154,4 @@ The Supabase client also supports an MCP/proxy route via `EXPO_PUBLIC_SUPABASE_M
 ## Known issues
 
 - NativeWind v4 + Jest: UI component tests skipped due to `cssInterop` compatibility (utils/stores/hooks are fully tested)
-- `src/components/` and `src/lib/` exist for backward compatibility; prefer `src/shared/`
+- `src/components/` holds app-level composites only (layout, brand, keypad, add-transaction sheet); primitives live in `src/shared/ui`, utilities in `src/shared/utils` (the old `src/components/ui` and `src/lib` twins were removed)

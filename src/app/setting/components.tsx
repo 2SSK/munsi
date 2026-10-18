@@ -20,10 +20,10 @@ export default function ComponentsScreen() {
       >
         <SettingsSection title={t("settings.components.comingSoon")}>
           <View className="px-4 py-3.5 gap-1">
-            <Text className="text-[15px] font-medium text-foreground">
+            <Text className="text-[15px] font-sans-medium text-foreground">
               {t("settings.components.previewTitle")}
             </Text>
-            <Text className="text-[13px] text-muted-foreground">
+            <Text className="font-sans text-[13px] text-muted-foreground">
               {t("settings.components.previewBody")}
             </Text>
           </View>

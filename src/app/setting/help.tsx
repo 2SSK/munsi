@@ -2,7 +2,7 @@ import { View, ScrollView, Text } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { ExternalLink, FileText, Heart, Mail, MessageCircle } from "lucide-react-native";
 import { SettingsHeader, SettingsSection, SettingsRow } from "@/shared/components/settings";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
@@ -54,10 +54,10 @@ export default function HelpScreen() {
               key={id}
               className={cn("px-4 py-3.5", index > 0 && "border-t border-border")}
             >
-              <Text className="text-[15px] font-medium text-foreground">
+              <Text className="text-[15px] font-sans-medium text-foreground">
                 {t(`settings.help.faq${id}Q`)}
               </Text>
-              <Text className="text-[13px] text-muted-foreground mt-1">
+              <Text className="font-sans text-[13px] text-muted-foreground mt-1">
                 {t(`settings.help.faq${id}A`)}
               </Text>
             </View>
@@ -69,9 +69,9 @@ export default function HelpScreen() {
             {t("common.appVersion", { version: "1.0.0" })}
           </Text>
           <View className="flex-row items-center mt-1">
-            <Text className="text-xs text-muted-foreground">{t("common.madeWith")} </Text>
+            <Text className="font-sans text-xs text-muted-foreground">{t("common.madeWith")} </Text>
             <Heart color={heartColor} fill={heartColor} size={12} style={{ marginHorizontal: 4 }} />
-            <Text className="text-xs text-muted-foreground"> {t("common.forFinanceTracking")}</Text>
+            <Text className="font-sans text-xs text-muted-foreground"> {t("common.forFinanceTracking")}</Text>
           </View>
         </View>
       </ScrollView>

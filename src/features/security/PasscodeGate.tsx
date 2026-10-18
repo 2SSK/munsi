@@ -104,7 +104,7 @@ export function PasscodeGate({ children }: PasscodeGateProps) {
                   accessibilityRole="button"
                   className="h-11 items-center justify-center active:opacity-60"
                 >
-                  <Text className="text-[14px] text-muted-foreground">{t('passcode.forgot')}</Text>
+                  <Text className="font-sans text-[14px] text-muted-foreground">{t('passcode.forgot')}</Text>
                 </Pressable>
               }
             />

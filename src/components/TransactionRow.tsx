@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { ArrowLeftRight, Tag, type LucideIcon } from 'lucide-react-native';
 import type { Transaction } from '@/types';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { cn } from '@/shared/utils';
 import { useTranslation } from 'react-i18next';
 
@@ -75,10 +75,10 @@ export function TransactionRow({
       </View>
 
       <View className="flex-1">
-        <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+        <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
           {title}
         </Text>
-        <Text className="text-[13px] text-muted-foreground" numberOfLines={1}>
+        <Text className="font-sans text-[13px] text-muted-foreground" numberOfLines={1}>
           {subtitle}
         </Text>
       </View>

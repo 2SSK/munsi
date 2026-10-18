@@ -81,8 +81,7 @@ module.exports = {
     '!src/app/**/*',           // Expo Router files
     '!src/assets/**/*',        // Static assets
     '!src/data/mockData.ts',   // Legacy mock data
-    '!src/components/ui/**/*', // UI components (NativeWind blocker)
-    '!src/shared/ui/**/*',     // Shared UI components
+    '!src/shared/ui/**/*',     // UI primitives (NativeWind blocker)
     '!src/test-utils/**/*',    // Test utilities
   ],
 

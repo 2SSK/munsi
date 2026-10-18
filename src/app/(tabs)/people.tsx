@@ -13,12 +13,12 @@ import { Plus, ChevronRight, User, Search } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { FloatingButton } from "@/shared/ui/floating-button";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { useCurrency } from "@/features/settings";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 import { useTranslation } from "react-i18next";
 import { getColors } from "@/shared/theme";
 import { useTheme } from "@/providers";
@@ -126,7 +126,7 @@ export default function PeopleScreen() {
           CONTENT_COLUMN_CLASS
         )}
       >
-        <Text className="text-[28px] font-semibold tracking-tight text-foreground mb-3">
+        <Text className="text-[28px] font-sans-semibold tracking-tight text-foreground mb-3">
           {t("people.title")}
         </Text>
         <View className="relative">
@@ -139,7 +139,7 @@ export default function PeopleScreen() {
             placeholder={t("people.searchPlaceholder")}
             placeholderClassName="text-muted-foreground"
             {...inputColors}
-            className="w-full bg-secondary text-foreground rounded-xl pl-9 pr-4 h-10 text-[15px] border-0"
+            className="font-sans w-full bg-secondary text-foreground rounded-xl pl-9 pr-4 h-10 text-[15px] border-0"
           />
         </View>
       </View>
@@ -157,18 +157,18 @@ export default function PeopleScreen() {
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={User} size={28} className="text-muted-foreground" />
             </View>
-            <Text className="font-medium text-foreground mb-1">
+            <Text className="font-sans-medium text-foreground mb-1">
               {t("people.loadFailed")}
             </Text>
-            <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
+            <Text className="font-sans text-sm text-muted-foreground text-center px-10 mb-4">
               {error}
             </Text>
             <TouchableOpacity
               onPress={() => fetchPeople()}
               activeOpacity={0.8}
-              className="px-4 py-2 bg-primary rounded-full"
+              className="px-4 py-2 md:min-h-11 md:justify-center bg-primary rounded-full"
             >
-              <Text className="text-sm font-medium text-primary-foreground">
+              <Text className="text-sm font-sans-medium text-primary-foreground">
                 {t("common.tryAgain")}
               </Text>
             </TouchableOpacity>
@@ -189,7 +189,7 @@ export default function PeopleScreen() {
               >
                 {/* Avatar: initial, not a stock glyph */}
                 <View className="w-10 h-10 rounded-full bg-secondary items-center justify-center">
-                  <Text className="text-[15px] font-semibold text-secondary-foreground">
+                  <Text className="text-[15px] font-sans-semibold text-secondary-foreground">
                     {person.name.trim().charAt(0).toUpperCase()}
                   </Text>
                 </View>
@@ -197,12 +197,12 @@ export default function PeopleScreen() {
                 {/* Info */}
                 <View className="flex-1">
                   <Text
-                    className="text-[15px] font-medium text-foreground"
+                    className="text-[15px] font-sans-medium text-foreground"
                     numberOfLines={1}
                   >
                     {person.name}
                   </Text>
-                  <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
+                  <Text className="font-sans text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
                     {t("people.transactionCount", { count: person.transactionCount })}
                     {person.interestRate
                       ? ` · ${t("people.ratePerMonth", { rate: person.interestRate })}`
@@ -222,7 +222,7 @@ export default function PeopleScreen() {
                       {formatCurrency(net)}
                     </Text>
                   ) : null}
-                  <Text className="text-[12px] text-muted-foreground mt-0.5">
+                  <Text className="font-sans text-[12px] text-muted-foreground mt-0.5">
                     {net > 0
                       ? t("people.owesYou")
                       : net < 0
@@ -245,8 +245,8 @@ export default function PeopleScreen() {
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={Search} size={28} className="text-muted-foreground" />
             </View>
-            <Text className="font-medium text-foreground mb-1">{t("common.noResults")}</Text>
-            <Text className="text-sm text-muted-foreground text-center">
+            <Text className="font-sans-medium text-foreground mb-1">{t("common.noResults")}</Text>
+            <Text className="font-sans text-sm text-muted-foreground text-center">
               {t("people.nothingMatches", { query: searchQuery })}
             </Text>
           </View>
@@ -255,10 +255,10 @@ export default function PeopleScreen() {
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={User} size={28} className="text-muted-foreground" />
             </View>
-            <Text className="font-medium text-foreground mb-1">
+            <Text className="font-sans-medium text-foreground mb-1">
               {t("people.emptyTitle")}
             </Text>
-            <Text className="text-sm text-muted-foreground text-center px-10">
+            <Text className="font-sans text-sm text-muted-foreground text-center px-10">
               {t("people.emptyBody")}
             </Text>
           </View>
@@ -282,7 +282,7 @@ export default function PeopleScreen() {
       >
         <View className="px-5 gap-4">
           <View>
-            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">
               {t("common.name")}
             </Text>
             <TextInput
@@ -291,12 +291,12 @@ export default function PeopleScreen() {
               placeholder={t("people.form.namePlaceholder")}
               placeholderClassName="text-muted-foreground"
               {...inputColors}
-              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
+              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-sans-medium"
             />
           </View>
 
           <View>
-            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">
               {t("people.form.phone")}
             </Text>
             <TextInput
@@ -313,7 +313,7 @@ export default function PeopleScreen() {
           </View>
 
           <View>
-            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">
               {t("people.form.note")}
             </Text>
             <TextInput
@@ -322,12 +322,12 @@ export default function PeopleScreen() {
               placeholder={t("people.form.notePlaceholder")}
               placeholderClassName="text-muted-foreground"
               {...inputColors}
-              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
+              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-sans-medium"
             />
           </View>
 
           <View>
-            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">
               {t("people.form.rate")}
             </Text>
             <TextInput
@@ -337,13 +337,13 @@ export default function PeopleScreen() {
               placeholderClassName="text-muted-foreground"
               {...inputColors}
               keyboardType="decimal-pad"
-              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
+              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-sans-medium"
             />
           </View>
 
           <View className="mt-2">
             <Button size="lg" onPress={handleAddPerson} disabled={isSaving}>
-              <Text className="text-primary-foreground font-medium">
+              <Text className="text-primary-foreground font-sans-medium">
                 {isSaving ? t("common.adding") : t("people.addPerson")}
               </Text>
             </Button>

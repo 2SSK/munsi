@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { contentColumnStyle } from '@/components/layout/ContentColumn';
 import {
   Alert,
   Modal,
@@ -33,8 +34,8 @@ const ACCOUNT_TYPES: Account['type'][] = [
 ];
 
 const LABEL_CLASS =
-  'px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
-const INPUT_CLASS = 'bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground';
+  'px-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground';
+const INPUT_CLASS = 'font-sans bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground';
 
 interface ChipProps {
   label: string;
@@ -58,7 +59,7 @@ function Chip({ label, selected, mono, onPress }: ChipProps) {
     >
       <Text
         className={cn(
-          'text-[14px] font-medium',
+          'text-[14px] font-sans-medium',
           mono && 'font-mono',
           selected ? 'text-primary-foreground' : 'text-foreground',
         )}
@@ -165,13 +166,13 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
         />
         <Animated.View
           entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
-          className="bg-card rounded-t-3xl border-t border-border max-h-[90%]"
-          style={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}
+          className="bg-card rounded-t-3xl md:rounded-3xl border-t border-border md:border max-h-[90%]"
+          style={[contentColumnStyle, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}
         >
           <View className="items-center pt-2.5 pb-1">
             <View className="w-9 h-1 rounded-full bg-border" />
           </View>
-          <Text className="px-5 pt-1 pb-3 text-[17px] font-semibold text-foreground">
+          <Text className="px-5 pt-1 pb-3 text-[17px] font-sans-semibold text-foreground">
             {editing ? t('accounts.editor.editTitle') : t('accounts.editor.newTitle')}
           </Text>
 
@@ -259,7 +260,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
               accessibilityRole="button"
               className="flex-1 bg-secondary rounded-full h-12 items-center justify-center"
             >
-              <Text className="text-[15px] font-semibold text-foreground">{t('common.cancel')}</Text>
+              <Text className="text-[15px] font-sans-semibold text-foreground">{t('common.cancel')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSave}
@@ -272,7 +273,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
                 !canSave && 'opacity-50',
               )}
             >
-              <Text className="text-[15px] font-semibold text-primary-foreground">
+              <Text className="text-[15px] font-sans-semibold text-primary-foreground">
                 {editing ? t('common.save') : t('common.create')}
               </Text>
             </TouchableOpacity>

@@ -13,8 +13,8 @@ const { useRef, useEffect } = React;
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { LucideIcon } from 'lucide-react-native';
 
-import { cn } from '@/lib/utils';
-import { Icon } from '@/components/ui/icon';
+import { cn } from '@/shared/utils';
+import { Icon } from '@/shared/ui/icon';
 import { DURATION, EASE_OUT, PRESS_SCALE, RISE_DISTANCE } from '@/shared/theme/motion';
 
 /**

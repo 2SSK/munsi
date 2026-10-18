@@ -12,10 +12,10 @@ import { Plus, ChevronRight, Briefcase } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/shared/ui/button";
 import { FloatingButton } from "@/shared/ui/floating-button";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import {
   useBusinessStore,
   useBusinessesWithStats,
@@ -28,7 +28,7 @@ import { StatementExportButton } from "@/features/business/components/StatementE
 import { useStatementExport, type StatementPeriod } from "@/features/business/statement";
 import useCategoryStore from "@/features/categories/stores/useCategoryStore";
 import { useCurrency } from "@/features/settings";
-import { cn } from "@/lib/utils";
+import { cn } from "@/shared/utils";
 import { useTranslation } from "react-i18next";
 
 export default function BusinessScreen() {
@@ -129,7 +129,7 @@ export default function BusinessScreen() {
         <View className="px-5 pb-4 mt-4">
           <View className="flex-row bg-card rounded-2xl border border-border">
             <View className="flex-1 px-3 py-3">
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
                 {t("common.income")}
               </Text>
               <Text
@@ -141,7 +141,7 @@ export default function BusinessScreen() {
               </Text>
             </View>
             <View className="flex-1 px-3 py-3 border-l border-border">
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
                 {t("common.spent")}
               </Text>
               <Text
@@ -153,7 +153,7 @@ export default function BusinessScreen() {
               </Text>
             </View>
             <View className="flex-1 px-3 py-3 border-l border-border">
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
                 {t("common.net")}
               </Text>
               <Text
@@ -169,7 +169,7 @@ export default function BusinessScreen() {
               </Text>
             </View>
           </View>
-          <Text className="text-[13px] text-muted-foreground mt-2 px-1">
+          <Text className="font-sans text-[13px] text-muted-foreground mt-2 px-1">
             {t("hisaab.thisMonthSources", { count: businesses.length })}
           </Text>
         </View>
@@ -177,14 +177,15 @@ export default function BusinessScreen() {
         {/* Income Sources List */}
         <View className="px-5">
           <View className="flex-row items-center justify-between mb-2 px-1">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {t("hisaab.sources")}
             </Text>
             <TouchableOpacity
               onPress={() => setShowAddSheet(true)}
               activeOpacity={0.7}
+              hitSlop={12}
             >
-              <Text className="text-sm text-primary font-medium">
+              <Text className="text-sm text-primary font-sans-medium">
                 {t("common.add")}
               </Text>
             </TouchableOpacity>
@@ -193,7 +194,7 @@ export default function BusinessScreen() {
           {isLoading ? (
             <View className="py-20 items-center">
               <ActivityIndicator size="small" className="text-muted-foreground" />
-              <Text className="text-sm text-muted-foreground mt-3">
+              <Text className="font-sans text-sm text-muted-foreground mt-3">
                 {t("hisaab.loading")}
               </Text>
             </View>
@@ -206,18 +207,18 @@ export default function BusinessScreen() {
                   className="text-muted-foreground"
                 />
               </View>
-              <Text className="font-medium text-foreground mb-1">
+              <Text className="font-sans-medium text-foreground mb-1">
                 {t("hisaab.loadFailed")}
               </Text>
-              <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
+              <Text className="font-sans text-sm text-muted-foreground text-center px-10 mb-4">
                 {error}
               </Text>
               <TouchableOpacity
                 onPress={() => fetchAll()}
                 activeOpacity={0.8}
-                className="px-4 py-2 bg-primary rounded-full"
+                className="px-4 py-2 md:min-h-11 md:justify-center bg-primary rounded-full"
               >
-                <Text className="text-sm font-medium text-primary-foreground">
+                <Text className="text-sm font-sans-medium text-primary-foreground">
                   {t("common.tryAgain")}
                 </Text>
               </TouchableOpacity>
@@ -242,12 +243,12 @@ export default function BusinessScreen() {
                   {/* Info */}
                   <View className="flex-1">
                     <Text
-                      className="text-[15px] font-medium text-foreground"
+                      className="text-[15px] font-sans-medium text-foreground"
                       numberOfLines={1}
                     >
                       {source.name}
                     </Text>
-                    <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
+                    <Text className="font-sans text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
                       {getTypeLabel(source.type)} •{" "}
                       {formatLastActivity(source.lastActivity)}
                     </Text>
@@ -293,10 +294,10 @@ export default function BusinessScreen() {
                   className="text-muted-foreground"
                 />
               </View>
-              <Text className="font-medium text-foreground mb-1">
+              <Text className="font-sans-medium text-foreground mb-1">
                 {t("hisaab.emptyTitle")}
               </Text>
-              <Text className="text-sm text-muted-foreground text-center px-10">
+              <Text className="font-sans text-sm text-muted-foreground text-center px-10">
                 {t("hisaab.emptyBody")}
               </Text>
             </View>
@@ -321,7 +322,7 @@ export default function BusinessScreen() {
       >
         <View className="px-5 gap-4">
           <View>
-            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">
               {t("common.name")}
             </Text>
             <TextInput
@@ -329,12 +330,12 @@ export default function BusinessScreen() {
               onChangeText={setNewSourceName}
               placeholder={t("hisaab.namePlaceholder")}
               placeholderClassName="text-muted-foreground"
-              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
+              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-sans-medium"
             />
           </View>
 
           <View>
-            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">
               {t("common.type")}
             </Text>
             <View className="flex-row flex-wrap gap-2">
@@ -344,7 +345,7 @@ export default function BusinessScreen() {
                   onPress={() => setNewSourceType(type)}
                   activeOpacity={0.7}
                   className={cn(
-                    "px-4 py-2.5 rounded-xl border",
+                    "px-4 py-2.5 md:min-h-11 md:justify-center rounded-xl border",
                     newSourceType === type
                       ? "bg-primary border-primary"
                       : "bg-secondary border-transparent",
@@ -352,7 +353,7 @@ export default function BusinessScreen() {
                 >
                   <Text
                     className={cn(
-                      "font-medium text-sm",
+                      "font-sans-medium text-sm",
                       newSourceType === type
                         ? "text-primary-foreground"
                         : "text-foreground",
@@ -367,7 +368,7 @@ export default function BusinessScreen() {
 
           <View className="mt-2">
             <Button size="lg" onPress={handleAddSource} disabled={isSaving}>
-              <Text className="text-primary-foreground font-medium">
+              <Text className="text-primary-foreground font-sans-medium">
                 {isSaving ? t("common.adding") : t("hisaab.addSourceButton")}
               </Text>
             </Button>

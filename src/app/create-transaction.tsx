@@ -59,10 +59,10 @@ import {
 } from "lucide-react-native";
 
 import { cn } from "@/shared/utils/cn";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { contentColumnStyle } from "@/components/layout/ContentColumn";
 import { useTheme } from "@/providers/ThemeProvider";
-import { getColors } from "@/shared/theme";
+import { FONT_FAMILY, getColors } from "@/shared/theme";
 import { MAX_ATTACHMENTS, useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
 import { useCurrency } from "@/features/settings";
@@ -170,7 +170,7 @@ const AmountHeroSection = React.forwardRef<
         style={[
           {
             color: value ? color : `${color}66`,
-            fontFamily: "JetBrainsMono-Medium",
+            fontFamily: FONT_FAMILY.mono,
             fontSize: 44,
             fontVariant: ["tabular-nums"],
           },
@@ -183,7 +183,7 @@ const AmountHeroSection = React.forwardRef<
       </Animated.Text>
       <Text
         className={cn(
-          "text-[12px] mt-1",
+          "font-sans text-[12px] mt-1",
           error ? "text-expense" : "text-muted-foreground",
         )}
       >
@@ -252,13 +252,13 @@ function TypeSelector({ value, onChange }: TypeSelectorProps) {
             accessibilityRole="button"
             accessibilityState={{ selected }}
             className={cn(
-              "flex-1 h-9 rounded-full items-center justify-center",
+              "flex-1 h-9 md:h-11 rounded-full items-center justify-center",
               selected && "bg-card border border-border",
             )}
           >
             <Text
               className={cn(
-                "text-[14px] font-semibold",
+                "text-[14px] font-sans-semibold",
                 !selected && "text-muted-foreground",
                 selected && TYPE_TEXT[option.key],
               )}
@@ -315,7 +315,7 @@ function DateTimeRow({ date, time, isDark, onDateChange, onTimeChange }: DateTim
           className="flex-1 flex-row items-center gap-2.5 px-4 h-12"
         >
           <Icon as={Calendar} size={16} className="text-muted-foreground" />
-          <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+          <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
             {dateLabel}
           </Text>
         </Pressable>
@@ -918,11 +918,11 @@ export default function CreateTransactionScreen() {
             onPress={handleClose}
             accessibilityRole="button"
             accessibilityLabel={t("common.back")}
-            className="w-10 h-10 rounded-full items-center justify-center active:bg-secondary"
+            className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center active:bg-secondary"
           >
             <Icon as={ArrowLeft} size={20} className="text-foreground" />
           </Pressable>
-          <Text className="flex-1 text-[17px] font-semibold text-foreground ml-1">
+          <Text className="flex-1 text-[17px] font-sans-semibold text-foreground ml-1">
             {headerTitle}
           </Text>
           {isEditing ? (
@@ -930,7 +930,7 @@ export default function CreateTransactionScreen() {
               onPress={handleDelete}
               accessibilityRole="button"
               accessibilityLabel={t("transactionForm.deleteA11y")}
-              className="w-10 h-10 rounded-full items-center justify-center active:bg-secondary"
+              className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center active:bg-secondary"
             >
               <Icon as={Trash2} size={18} className="text-expense" />
             </Pressable>
@@ -947,7 +947,7 @@ export default function CreateTransactionScreen() {
             keyboardShouldPersistTaps="handled"
           >
             {isEditing ? (
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground text-center pt-1">
+              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground text-center pt-1">
                 {formState.type === "income" ? t("transactionForm.editingIncome") : t("transactionForm.editingExpense")}
               </Text>
             ) : (
@@ -1000,7 +1000,7 @@ export default function CreateTransactionScreen() {
                   onChangeText={setDescription}
                   placeholder={formState.type === "income" ? t("transactionForm.notePlaceholderIncome") : t("transactionForm.notePlaceholderExpense")}
                   placeholderClassName="text-muted-foreground"
-                  className="text-[15px] text-foreground p-0 mt-0.5"
+                  className="font-sans text-[15px] text-foreground p-0 mt-0.5"
                   returnKeyType="done"
                 />
               </FormRow>
@@ -1020,18 +1020,18 @@ export default function CreateTransactionScreen() {
                 onPress={handleSwapAccounts}
                 accessibilityRole="button"
                 accessibilityLabel={t("transactionForm.swapA11y")}
-                className="self-center flex-row items-center gap-1.5 h-8 px-3 rounded-full bg-secondary"
+                className="self-center flex-row items-center gap-1.5 h-8 md:h-11 px-3 rounded-full bg-secondary"
               >
                 <Icon as={ArrowDownUp} size={14} className="text-secondary-foreground" />
-                <Text className="text-[13px] font-medium text-secondary-foreground">{t("transactionForm.swap")}</Text>
+                <Text className="text-[13px] font-sans-medium text-secondary-foreground">{t("transactionForm.swap")}</Text>
               </Pressable>
             ) : null}
 
             {categoryErrorVisible && errors.categoryId ? (
-              <Text className="text-[12px] text-expense px-1">{errors.categoryId}</Text>
+              <Text className="font-sans text-[12px] text-expense px-1">{errors.categoryId}</Text>
             ) : null}
             {accountErrorVisible ? (
-              <Text className="text-[12px] text-expense px-1">
+              <Text className="font-sans text-[12px] text-expense px-1">
                 {errors.sameAccount ?? errors.accountId ?? errors.fromAccountId ?? errors.toAccountId}
               </Text>
             ) : null}
@@ -1039,10 +1039,10 @@ export default function CreateTransactionScreen() {
             {suggestedCategory && suggestedCategory.id !== formState.categoryId ? (
               <Pressable
                 onPress={() => setCategory(suggestedCategory.id)}
-                className="self-start flex-row items-center gap-1.5 h-8 px-3 rounded-full bg-secondary"
+                className="self-start flex-row items-center gap-1.5 h-8 md:h-11 px-3 rounded-full bg-secondary"
               >
-                <Text className="text-[13px] text-muted-foreground">{t("transactionForm.use")}</Text>
-                <Text className="text-[13px] font-medium text-foreground">
+                <Text className="font-sans text-[13px] text-muted-foreground">{t("transactionForm.use")}</Text>
+                <Text className="text-[13px] font-sans-medium text-foreground">
                   {suggestedCategory.name}
                 </Text>
               </Pressable>
@@ -1070,7 +1070,7 @@ export default function CreateTransactionScreen() {
                 <ActivityIndicator color={colors[TYPE_BUTTON[formState.type].text]} />
               ) : (
                 <Text
-                  className="text-[15px] font-semibold"
+                  className="text-[15px] font-sans-semibold"
                   style={{ color: colors[TYPE_BUTTON[formState.type].text] }}
                 >
                   {ctaLabel}
@@ -1134,7 +1134,7 @@ export default function CreateTransactionScreen() {
             />
           ) : null}
           <View className="mt-6 h-10 px-5 rounded-full bg-card items-center justify-center">
-            <Text className="text-[14px] font-semibold text-foreground">{t("common.close")}</Text>
+            <Text className="text-[14px] font-sans-semibold text-foreground">{t("common.close")}</Text>
           </View>
         </Pressable>
       </Modal>

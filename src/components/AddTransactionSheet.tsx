@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Modal, Pressable, Platform, KeyboardAvoidingView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
-import { Icon } from '@/components/ui/icon';
+import { Icon } from '@/shared/ui/icon';
 import { contentColumnStyle } from '@/components/layout/ContentColumn';
 
 interface AddTransactionSheetProps {
@@ -48,7 +48,7 @@ export function AddTransactionSheet({ isOpen, onClose, title, children }: AddTra
 
           {/* Header */}
           <View className="flex-row items-center justify-between px-5 pt-3 pb-4">
-            <Text className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
+            <Text className="text-[17px] font-sans-semibold text-foreground" numberOfLines={1}>
               {title || 'Add Transaction'}
             </Text>
             <Pressable

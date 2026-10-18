@@ -30,7 +30,7 @@ import {
 } from "lucide-react-native";
 
 import { SettingsHeader } from "@/shared/components/settings";
-import { Icon } from "@/components/ui/icon";
+import { Icon } from "@/shared/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
@@ -301,11 +301,11 @@ export default function CategoriesSettingsScreen() {
             <ItemIcon size={18} color={itemColor} />
           </View>
           <View className="flex-1">
-            <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
+            <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
               {item.name}
             </Text>
             {hasChildren ? (
-              <Text className="text-[13px] text-muted-foreground mt-0.5">
+              <Text className="font-sans text-[13px] text-muted-foreground mt-0.5">
                 <Text className="font-mono tabular-nums">{children.length}</Text>
                 {" "}
                 {t("settings.categories.subcategoryNoun", { count: children.length })}
@@ -341,7 +341,7 @@ export default function CategoriesSettingsScreen() {
                   className="w-full pr-2 py-2.5 flex-row items-center gap-3 border-t border-border"
                 >
                   <ChildIcon size={16} color={child.color || colors["muted-foreground"]} />
-                  <Text className="flex-1 text-[15px] text-foreground" numberOfLines={1}>
+                  <Text className="font-sans flex-1 text-[15px] text-foreground" numberOfLines={1}>
                     {child.name}
                   </Text>
                   {renderActions(child, true)}
@@ -357,7 +357,7 @@ export default function CategoriesSettingsScreen() {
               className="w-full h-11 flex-row items-center gap-3 border-t border-border"
             >
               <Icon as={Plus} size={16} className="text-primary" />
-              <Text className="text-[15px] text-primary">
+              <Text className="font-sans text-[15px] text-primary">
                 {t("settings.categories.addSubcategory")}
               </Text>
             </TouchableOpacity>
@@ -392,10 +392,10 @@ export default function CategoriesSettingsScreen() {
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={Tag} size={28} className="text-muted-foreground" />
             </View>
-            <Text className="text-[15px] font-medium text-foreground mb-1">
+            <Text className="text-[15px] font-sans-medium text-foreground mb-1">
               {t("settings.categories.emptyTitle")}
             </Text>
-            <Text className="text-[13px] text-muted-foreground text-center mb-4">
+            <Text className="font-sans text-[13px] text-muted-foreground text-center mb-4">
               {t("settings.categories.emptyBody")}
             </Text>
             <TouchableOpacity
@@ -404,7 +404,7 @@ export default function CategoriesSettingsScreen() {
               className="flex-row items-center gap-2 px-5 h-11 bg-primary rounded-full"
             >
               <Icon as={Plus} size={18} className="text-primary-foreground" />
-              <Text className="text-[15px] text-primary-foreground font-semibold">
+              <Text className="text-[15px] text-primary-foreground font-sans-semibold">
                 {t("settings.categories.createCategory")}
               </Text>
             </TouchableOpacity>
@@ -418,7 +418,7 @@ export default function CategoriesSettingsScreen() {
           >
             {parentGroups.map((group) => (
               <View key={group.type} className="gap-2">
-                <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                <Text className="px-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   {t(`transactionTypes.${group.type}`)}
                 </Text>
                 <View className="bg-card rounded-2xl border border-border overflow-hidden">
@@ -434,11 +434,11 @@ export default function CategoriesSettingsScreen() {
                 className="bg-secondary rounded-full h-12 flex-row items-center justify-center gap-2"
               >
                 <Icon as={Plus} size={18} className="text-foreground" />
-                <Text className="text-[15px] font-semibold text-foreground">
+                <Text className="text-[15px] font-sans-semibold text-foreground">
                   {t("settings.categories.addCategory")}
                 </Text>
               </TouchableOpacity>
-              <Text className="text-[13px] text-muted-foreground text-center">
+              <Text className="font-sans text-[13px] text-muted-foreground text-center">
                 {t("settings.categories.longPressHint")}
               </Text>
             </View>

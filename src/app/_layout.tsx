@@ -1,4 +1,4 @@
-import { Loader } from "@/components/Loader";
+import { Loader } from "@/shared/components/Loader";
 import { Stack, useSegments, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { cssInterop } from "nativewind";
@@ -8,7 +8,11 @@ import * as WebBrowser from "expo-web-browser";
 import { useFonts } from "expo-font";
 import { cn } from "@/shared/utils";
 import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from "@react-navigation/native";
-import { tokens } from "@/shared/theme";
+import { FONT_FAMILY, tokens } from "@/shared/theme";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { Inter_500Medium } from "@expo-google-fonts/inter/500Medium";
+import { Inter_600SemiBold } from "@expo-google-fonts/inter/600SemiBold";
+import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/providers/AuthProvider";
 import { PasscodeGate } from "@/features/security";
@@ -121,12 +125,19 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
-  // Native builds embed this via the expo-font config plugin; web has no such
-  // step, so register it at runtime too (font-mono would fall back to serif).
-  // Non-blocking: text renders in the fallback until the face arrives.
-  useFonts({
-    "JetBrainsMono-Medium": require("../assets/fonts/JetBrainsMono-Medium.ttf"),
+  // Inter (UI text, one family per weight — see src/shared/theme/fonts.ts) is
+  // loaded at runtime from the bundled TTFs, so no native rebuild is needed.
+  // Per-weight subpath imports keep the other 14 Inter faces out of the bundle.
+  // JetBrains Mono is embedded natively by the expo-font config plugin; web has
+  // no such step, so it is registered here too.
+  const [fontsLoaded, fontError] = useFonts({
+    [FONT_FAMILY.sans]: Inter_400Regular,
+    [FONT_FAMILY["sans-medium"]]: Inter_500Medium,
+    [FONT_FAMILY["sans-semibold"]]: Inter_600SemiBold,
+    [FONT_FAMILY["sans-bold"]]: Inter_700Bold,
+    [FONT_FAMILY.mono]: require("../assets/fonts/JetBrainsMono-Medium.ttf"),
   });
+  if (fontError) console.error("[RootLayout] Font loading failed:", fontError);
 
   useEffect(() => {
     // Web only: closes the auth popup once it navigates back with the OAuth
@@ -149,7 +160,10 @@ export default function RootLayout() {
     void hydrateLanguage().finally(() => setLanguageReady(true));
   }, []);
 
-  if (!languageReady) return null;
+  // Fonts load from local assets in a few ms; holding the first paint for them
+  // (as for the language) means UI text never flashes the system font. On a
+  // load error, render anyway with the platform fallback.
+  if (!languageReady || (!fontsLoaded && !fontError)) return null;
 
   return (
     <Providers>
