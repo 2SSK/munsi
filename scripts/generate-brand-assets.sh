@@ -15,7 +15,7 @@ trap 'rm -rf "$TMP"' EXIT
 DARK_TILE="#1a1b26"; DARK_INK="#c0caf5"; DARK_ACCENT="#7aa2f7"
 LIGHT_TILE="#ffffff"; LIGHT_INK="#1a1b26"; LIGHT_ACCENT="#2a6fdb"
 
-# Munsi ji, line art on a 1024 grid: topi + fold, spectacles, handlebar
+# Munsi ji, line art on a 1024 grid: topi + fold, spectacles, gull-wing
 # mustache. One stroke weight, round caps — like the app's lucide icons.
 mark() { # ink accent
   cat <<EOF
@@ -25,8 +25,7 @@ mark() { # ink accent
   <circle stroke="$2" cx="390.5" cy="591.4" r="86.8"/>
   <circle stroke="$2" cx="633.5" cy="591.4" r="86.8"/>
   <path stroke="$2" d="M 477.3 583.9 Q 512 556.6 546.7 583.9"/>
-  <path stroke="$1" d="M 512 737.7 C 474.8 707.9 420.2 705.4 385.5 730.2 C 358.2 750.1 326 752.6 313.6 727.8 C 306.2 710.4 318.6 693 338.4 698"/>
-  <path stroke="$1" d="M 512 737.7 C 549.2 707.9 603.8 705.4 638.5 730.2 C 665.8 750.1 698 752.6 710.4 727.8 C 717.8 710.4 705.4 693 685.6 698"/>
+  <path stroke="$1" d="M 363.2 740.2 Q 437.6 688.1 512 725.3 Q 586.4 688.1 660.8 740.2"/>
 </g>
 EOF
 }

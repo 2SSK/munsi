@@ -21,7 +21,7 @@ interface MunsiLogoProps {
 
 /**
  * Munsi ji — the munshi who keeps the books — as line art: Gandhi topi,
- * reading spectacles in the accent (the eyes on the ledger), handlebar
+ * reading spectacles in the accent (the eyes on the ledger), a gull-wing
  * mustache. One stroke weight with round caps, like the app's lucide icons.
  *
  * Reads the scheme from NativeWind (which ThemeProvider drives) rather than
@@ -51,9 +51,8 @@ export function MunsiLogo({ size = 72, tile = true, scheme }: MunsiLogoProps) {
         <Circle stroke={accent} cx={390.5} cy={591.4} r={86.8} />
         <Circle stroke={accent} cx={633.5} cy={591.4} r={86.8} />
         <Path stroke={accent} d="M 477.3 583.9 Q 512 556.6 546.7 583.9" />
-        {/* Handlebar mustache, tips curled */}
-        <Path stroke={ink} d="M 512 737.7 C 474.8 707.9 420.2 705.4 385.5 730.2 C 358.2 750.1 326 752.6 313.6 727.8 C 306.2 710.4 318.6 693 338.4 698" />
-        <Path stroke={ink} d="M 512 737.7 C 549.2 707.9 603.8 705.4 638.5 730.2 C 665.8 750.1 698 752.6 710.4 727.8 C 717.8 710.4 705.4 693 685.6 698" />
+        {/* Mustache: one gull-wing stroke */}
+        <Path stroke={ink} d="M 363.2 740.2 Q 437.6 688.1 512 725.3 Q 586.4 688.1 660.8 740.2" />
       </G>
     </Svg>
   );
