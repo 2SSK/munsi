@@ -1,5 +1,9 @@
 import { useCallback } from "react";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { MunsiLogo } from "@/components/brand/MunsiLogo";
+import { DURATION, EASE_OUT_WORKLET } from "@/shared/theme/motion";
 import { useAuth } from "@/providers/AuthProvider";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
@@ -27,63 +31,70 @@ export default function LoginScreen() {
   }, [signInWithGoogle]);
 
   return (
-    // Capped, but for one concrete reason rather than for consistency: the CTA
-    // below is `w-full`, so uncapped it stretches to the full window minus
-    // `px-8` — a ~704pt-wide button on a 10.5" iPad, with a short centred
-    // label marooned in the middle of it. The hero itself is `items-center`, so
-    // the logo and wordmark stay optically centred either way.
-    <View
-      className={cn(
-        "flex-1 bg-background items-center justify-center px-8",
-        CONTENT_COLUMN_CLASS
-      )}
-    >
-      {/* Branding */}
-      <View className="items-center mb-12">
-        <View className="h-16 w-16 rounded-2xl bg-primary items-center justify-center mb-5">
-          <Text className="text-[28px] font-semibold text-primary-foreground">
-            M
-          </Text>
-        </View>
-        <Text className="text-[28px] font-semibold tracking-tight text-foreground">
-          Munsi
-        </Text>
-        <Text className="text-[15px] text-muted-foreground mt-1.5 text-center">
-          Money, business and people — in one place.
-        </Text>
-      </View>
-
-      {/* Google sign-in */}
-      <Pressable
-        onPress={handleGoogleLogin}
-        disabled={isAuthenticating}
-        accessibilityRole="button"
-        accessibilityState={{ disabled: isAuthenticating, busy: isAuthenticating }}
+    // Brand fills the space above; the sign-in action sits at the bottom where
+    // the thumb is. Both halves are capped (CONTENT_COLUMN_CLASS) so the
+    // full-width button doesn't stretch across a tablet.
+    <SafeAreaView className="flex-1 bg-background" edges={["top", "bottom"]}>
+      {/* Layout lives on the plain View: NativeWind classes are not applied
+          to Reanimated's Animated.View, which only carries the entrance. */}
+      <View
         className={cn(
-          "flex-row items-center justify-center gap-3 w-full h-12 rounded-full border border-border bg-card active:opacity-60",
-          isAuthenticating && "opacity-50"
+          "flex-1 items-center justify-center px-8",
+          CONTENT_COLUMN_CLASS,
         )}
       >
-        {isAuthenticating ? (
-          <ActivityIndicator size="small" className="text-muted-foreground" />
-        ) : (
-          // Google's brand blue: the one sanctioned exception to tokens.
-          <Text className="text-[17px] font-bold text-[#4285F4]">G</Text>
-        )}
-        <Text className="text-[15px] font-medium text-foreground">
-          {isAuthenticating ? "Signing in…" : "Continue with Google"}
-        </Text>
-      </Pressable>
+        <Animated.View
+          entering={FadeInDown.duration(DURATION.slow).easing(EASE_OUT_WORKLET)}
+          style={{ alignItems: "center" }}
+        >
+          {/* Hairline keeps the navy tile's edge visible on the navy dark theme. */}
+          <View className="rounded-[20px] border border-border overflow-hidden">
+            <MunsiLogo size={88} />
+          </View>
+          <Text className="text-[32px] font-semibold tracking-tight text-foreground mt-7">
+            Munsi
+          </Text>
+          <Text className="text-[15px] text-muted-foreground mt-2 text-center">
+            Money, business and people — in one place.
+          </Text>
+        </Animated.View>
+      </View>
 
-      {authError ? (
-        <Text className="text-[13px] text-expense mt-4 text-center">
-          {authError}
-        </Text>
-      ) : null}
+      <View className={cn("px-6 pb-4", CONTENT_COLUMN_CLASS)}>
+        {authError ? (
+          <Text className="text-[13px] text-expense mb-3 text-center">
+            {authError}
+          </Text>
+        ) : null}
 
-      <Text className="text-[12px] text-muted-foreground mt-8 text-center">
-        Private to your Google account. Synced securely to the cloud.
-      </Text>
-    </View>
+        <Pressable
+          onPress={handleGoogleLogin}
+          disabled={isAuthenticating}
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled: isAuthenticating,
+            busy: isAuthenticating,
+          }}
+          className={cn(
+            "flex-row items-center justify-center gap-3 w-full h-14 rounded-full border border-border bg-card active:opacity-60",
+            isAuthenticating && "opacity-50",
+          )}
+        >
+          {isAuthenticating ? (
+            <ActivityIndicator size="small" className="text-muted-foreground" />
+          ) : (
+            // Google's brand blue: the one sanctioned exception to tokens.
+            <Text className="text-[18px] font-bold text-[#4285F4]">G</Text>
+          )}
+          <Text className="text-[16px] font-medium text-foreground">
+            {isAuthenticating ? "Signing in…" : "Continue with Google"}
+          </Text>
+        </Pressable>
+
+        <Text className="text-[12px] text-muted-foreground mt-4 text-center">
+          Private to your Google account. Synced securely to the cloud.
+        </Text>
+      </View>
+    </SafeAreaView>
   );
 }

@@ -53,3 +53,6 @@ coverage/
 # example files (development reference)
 *.examples.tsx
 examples.tsx
+
+# Playwright MCP screenshots/logs
+.playwright-mcp/
