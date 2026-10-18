@@ -186,10 +186,10 @@ describe('toCreateInputs', () => {
     if (!parsed.ok) throw new Error('should parse');
     const inputs = toCreateInputs(parsed.rows, () => 'tid-1');
     expect(inputs).toEqual([
-      { type: 'income', amount: 50000, category: SYS_SALARY, description: 'October salary', date: '2026-10-01T12:00:00.000Z', accountId: ACC_BANK },
-      { type: 'expense', amount: 20, category: CAT_FOOD_CHAI, description: 'Morning chai', date: '2026-10-02T12:00:00.000Z', accountId: ACC_CASH },
-      { type: 'transfer', transferDirection: 'out', transferId: 'tid-1', amount: 2000, category: '', description: 'ATM', date: '2026-10-05T12:00:00.000Z', accountId: ACC_BANK },
-      { type: 'transfer', transferDirection: 'in', transferId: 'tid-1', amount: 2000, category: '', description: 'ATM', date: '2026-10-05T12:00:00.000Z', accountId: ACC_CASH },
+      { type: 'income', amount: 50000, category: SYS_SALARY, description: 'October salary', date: new Date(2026, 9, 1, 12).toISOString(), accountId: ACC_BANK },
+      { type: 'expense', amount: 20, category: CAT_FOOD_CHAI, description: 'Morning chai', date: new Date(2026, 9, 2, 12).toISOString(), accountId: ACC_CASH },
+      { type: 'transfer', transferDirection: 'out', transferId: 'tid-1', amount: 2000, category: '', description: 'ATM', date: new Date(2026, 9, 5, 12).toISOString(), accountId: ACC_BANK },
+      { type: 'transfer', transferDirection: 'in', transferId: 'tid-1', amount: 2000, category: '', description: 'ATM', date: new Date(2026, 9, 5, 12).toISOString(), accountId: ACC_CASH },
     ]);
   });
 });

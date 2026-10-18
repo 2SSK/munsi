@@ -12,6 +12,7 @@
 
 import * as XLSX from 'xlsx';
 import { isCalendarMonth } from '@/shared/utils/periods';
+import { localDateKey } from '@/shared/utils/occurredAt';
 import type { BackupSnapshot, BackupTransaction, CategoryRef } from '../types';
 import {
   ACCOUNT_HEADERS,
@@ -49,7 +50,7 @@ export interface ExportTables {
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
-const dateKey = (iso: string): string => iso.slice(0, 10);
+const dateKey = localDateKey;
 const yesNo = (value: boolean): string => (value ? 'Yes' : 'No');
 
 function inPeriod(iso: string, period: ExportPeriod): boolean {

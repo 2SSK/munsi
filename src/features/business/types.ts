@@ -86,8 +86,10 @@ export interface BusinessTransaction {
   amount: number;
   /** Transaction type (income or expense) */
   type: 'income' | 'expense';
-  /** Transaction date (ISO format) */
+  /** Local calendar day ('YYYY-MM-DD') of `occurredAt` */
   date: string;
+  /** Full occurred_at instant */
+  occurredAt?: string;
   /** Shared categories tree reference (id from the category feature) */
   categoryId?: string;
   /** Optional notes */

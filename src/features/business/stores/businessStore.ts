@@ -17,6 +17,8 @@
  * ```
  */
 
+import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
+import { toDateKey } from '@/shared/utils/periods';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import i18n from '@/i18n';
@@ -242,8 +244,8 @@ export const useBusinessStore = create<BusinessState>()(
           monthlyIncome: data.monthlyIncome || 0,
           totalIncome: 0,
           transactionCount: 0,
-          lastActivity: new Date().toISOString().split('T')[0],
-          createdAt: new Date().toISOString().split('T')[0],
+          lastActivity: toDateKey(new Date()),
+          createdAt: toDateKey(new Date()),
           isActive: true,
         };
 
@@ -404,10 +406,11 @@ export const useBusinessStore = create<BusinessState>()(
           description: data.description,
           amount: data.amount,
           type: data.type,
-          date: data.date,
+          date: localDateKey(data.date),
+          occurredAt: toOccurredAt(data.date),
           categoryId: data.categoryId,
           notes: data.notes,
-          createdAt: new Date().toISOString(),
+          createdAt: toDateKey(new Date()),
         };
 
         // Add to beginning of array

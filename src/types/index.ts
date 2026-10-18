@@ -34,7 +34,10 @@ export interface Transaction {
   accountId: string;
   /** Account display name (denormalized from the join; never used for matching). */
   account: string;
-  date: string; // ISO date string (YYYY-MM-DD)
+  /** Local calendar day of `occurredAt` ('YYYY-MM-DD'); used for bucketing. */
+  date: string;
+  /** Full `occurred_at` instant (absent on rows built before a fetch). */
+  occurredAt?: string;
 }
 
 // ==================== Account Types ====================
@@ -101,8 +104,10 @@ export interface PersonTransaction {
   description: string;
   amount: number;
   type: 'credit' | 'debit'; // credit = they gave you, debit = you gave them
+  /** Local calendar day ('YYYY-MM-DD') of `occurredAt`. */
   date: string;
-  category?: 'principal' | 'interest'; // mock-only; Supabase column TBD
+  occurredAt?: string;
+  category?: 'principal' | 'interest';
 }
 
 // ==================== Income Source Types ====================

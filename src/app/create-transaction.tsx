@@ -10,6 +10,7 @@
  * @module app/create-transaction
  */
 
+import { occurredDate } from "@/shared/utils/occurredAt";
 import React, {
   useCallback,
   useEffect,
@@ -498,7 +499,9 @@ export default function CreateTransactionScreen() {
       return;
     }
 
-    const date = new Date(existing.date);
+    // The full instant keeps the entry's time; the bare date key is only a
+    // fallback for rows that never round-tripped through the server.
+    const date = occurredDate(existing.occurredAt ?? existing.date);
     const initial = {
       type: existing.type,
       amount: String(existing.amount),

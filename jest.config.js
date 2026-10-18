@@ -10,6 +10,11 @@
  * - Coverage thresholds set for production quality
  */
 
+// Dates bucket by the device's local day (shared/utils/occurredAt); pin the
+// zone so fixtures stored as UTC instants land on the same day everywhere.
+// Set here (not per test) so the workers inherit it before any Date is made.
+process.env.TZ = 'Asia/Kolkata';
+
 module.exports = {
   // Expo preset for React Native
   preset: 'jest-expo',

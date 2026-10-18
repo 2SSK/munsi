@@ -463,7 +463,8 @@ export interface PersonTransactionEntity {
   description: string;
   amount: number;
   type: 'credit' | 'debit';
-  date: string; // YYYY-MM-DD (occurred_at)
+  date: string; // local YYYY-MM-DD of occurred_at
+  occurredAt?: string;
   /** Ledger entry kind; undefined when the row predates the column */
   category?: PersonTransactionCategory;
 }
@@ -592,7 +593,8 @@ export interface BusinessTransactionEntity {
   description: string;
   amount: number;
   type: 'income' | 'expense';
-  date: string; // YYYY-MM-DD (occurred_at)
+  date: string; // local YYYY-MM-DD of occurred_at
+  occurredAt?: string;
   /** Shared categories tree reference (user_id NULL rows are system defaults). */
   categoryId?: string | null;
   notes?: string | null;

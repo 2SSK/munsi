@@ -19,7 +19,7 @@
  *   flips a module-level flag and the write is retried without it. A write
  *   that had to drop a number returns the entity with `phoneNotSaved: true`
  *   so the UI can tell the user (never a silent drop).
- * - date = occurred_at.slice(0, 10).
+ * - date = local calendar day of occurred_at; occurredAt = the instant.
  * - Interest (ByajKhata) is persisted: people.interest_rate holds the monthly
  *   percentage, and people_transactions.category marks a ledger entry as a
  *   principal movement or an interest accrual. Both columns are nullable, and
@@ -46,6 +46,7 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { requireUserId, toServiceError, escapeLike, fetchAllPages, isMissingRpcError } from './supabaseUtils';
 
 /** Set once `person_net_balances()` is known to be missing (migration 018). */
@@ -165,7 +166,8 @@ export function toPersonTransaction(row: PersonTransactionRow): PersonTransactio
     description: row.description,
     amount: Number(row.amount),
     type: row.type === 'debit' ? 'debit' : 'credit',
-    date: row.occurred_at.slice(0, 10),
+    date: localDateKey(row.occurred_at),
+    occurredAt: row.occurred_at,
     category: PERSON_TRANSACTION_CATEGORIES.includes(row.category as PersonTransactionCategory)
       ? (row.category as PersonTransactionCategory)
       : undefined,
@@ -406,7 +408,7 @@ export class ApiPeopleService implements IPeopleService {
         description: data.description,
         amount: data.amount,
         type: data.type,
-        occurred_at: data.date,
+        occurred_at: toOccurredAt(data.date),
         category: data.category ?? null,
       })
       .select('*')
@@ -435,7 +437,7 @@ export class ApiPeopleService implements IPeopleService {
     if (data.description !== undefined) patch.description = data.description;
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;
-    if (data.date !== undefined) patch.occurred_at = data.date;
+    if (data.date !== undefined) patch.occurred_at = toOccurredAt(data.date);
     if (data.category !== undefined) patch.category = data.category;
 
     const { data: row, error } = await supabase

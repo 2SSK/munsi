@@ -223,7 +223,7 @@ describe('toBusiness', () => {
 });
 
 describe('toBusinessTransaction', () => {
-  it('maps income/expense rows and slices dates', () => {
+  it('maps income/expense rows to local date keys', () => {
     const income = toBusinessTransaction({
       id: 'bt-1',
       business_id: 'b1',
@@ -240,6 +240,8 @@ describe('toBusinessTransaction', () => {
       amount: 2500,
       type: 'income',
       date: '2026-02-05',
+      occurredAt: '2026-02-05T10:00:00+00:00',
+      categoryId: undefined,
       createdAt: '2026-02-05',
     });
   });

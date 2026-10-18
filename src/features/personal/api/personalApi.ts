@@ -138,7 +138,7 @@ const transactionApi = {
   /**
    * Transactions in the month range `[fromMonth, toMonth)` (`YYYY-MM` keys;
    * `toMonth = null` → open-ended, so future-dated rows are included).
-   * Boundaries are UTC midnights to match `Transaction.date` — see
+   * Boundaries are local midnights to match `Transaction.date` — see
    * utils/transactionWindow for why.
    */
   async listRange(fromMonth: string, toMonth: string | null): Promise<Transaction[]> {

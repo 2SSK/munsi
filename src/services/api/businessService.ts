@@ -7,7 +7,7 @@
  * - businesses.total_income = SUM(business_transactions.amount) where
  *   type = 'income' only; transaction_count counts ALL rows; last_activity =
  *   MAX(occurred_at). This matches the mock create() mutation.
- * - dates are surfaced as YYYY-MM-DD strings (occurred_at / created_at slices).
+ * - dates are surfaced as local YYYY-MM-DD keys (shared/utils/occurredAt).
  *
  * @module services/api/businessService
  */
@@ -26,6 +26,7 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { requireUserId, toServiceError, escapeLike, fetchAllPages } from './supabaseUtils';
 
 /** Only the columns toBusiness() maps (lists). */
@@ -75,8 +76,8 @@ export function toBusiness(row: BusinessRow): BusinessEntity {
     monthlyIncome: Number(row.monthly_income),
     totalIncome: Number(row.total_income),
     transactionCount: row.transaction_count,
-    lastActivity: row.last_activity ? row.last_activity.slice(0, 10) : null,
-    createdAt: row.created_at.slice(0, 10),
+    lastActivity: row.last_activity ? localDateKey(row.last_activity) : null,
+    createdAt: localDateKey(row.created_at),
     isActive: row.is_active,
   };
 }
@@ -89,9 +90,10 @@ export function toBusinessTransaction(row: BusinessTransactionRow): BusinessTran
     description: row.description,
     amount: Number(row.amount),
     type: row.type === 'expense' ? 'expense' : 'income',
-    date: row.occurred_at.slice(0, 10),
+    date: localDateKey(row.occurred_at),
+    occurredAt: row.occurred_at,
     categoryId: row.category_id ?? undefined,
-    createdAt: row.created_at.slice(0, 10),
+    createdAt: localDateKey(row.created_at),
   };
 }
 
@@ -291,7 +293,7 @@ export class ApiBusinessService implements IBusinessService {
         amount: data.amount,
         type: data.type,
         category_id: data.categoryId ?? null,
-        occurred_at: data.date,
+        occurred_at: toOccurredAt(data.date),
         notes: data.notes ?? null,
       })
       .select('*')
@@ -320,7 +322,7 @@ export class ApiBusinessService implements IBusinessService {
     if (data.description !== undefined) patch.description = data.description;
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;
-    if (data.date !== undefined) patch.occurred_at = data.date;
+    if (data.date !== undefined) patch.occurred_at = toOccurredAt(data.date);
     // An empty string clears the category (the column is a nullable uuid).
     if (data.categoryId !== undefined) patch.category_id = data.categoryId || null;
     if (data.notes !== undefined) patch.notes = data.notes;

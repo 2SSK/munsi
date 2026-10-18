@@ -17,6 +17,7 @@
  * ```
  */
 
+import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { create } from 'zustand';
 import i18n from '@/i18n';
 import { devtools } from 'zustand/middleware';
@@ -639,7 +640,8 @@ export const usePeopleStore = create<PeopleState>()(
           description: data.description,
           amount: data.amount,
           type: data.type,
-          date: data.date,
+          date: localDateKey(data.date),
+          occurredAt: toOccurredAt(data.date),
           category: data.category,
         };
 
@@ -732,7 +734,9 @@ export const usePeopleStore = create<PeopleState>()(
           ...(data.description !== undefined ? { description: data.description } : {}),
           ...(data.amount !== undefined ? { amount: data.amount } : {}),
           ...(data.type !== undefined ? { type: data.type } : {}),
-          ...(data.date !== undefined ? { date: data.date } : {}),
+          ...(data.date !== undefined
+            ? { date: localDateKey(data.date), occurredAt: toOccurredAt(data.date) }
+            : {}),
           ...(data.category !== undefined ? { category: data.category } : {}),
         };
         const balanceShift =

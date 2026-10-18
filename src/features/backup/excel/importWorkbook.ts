@@ -14,6 +14,7 @@
  */
 
 import * as XLSX from 'xlsx';
+import { toOccurredAt } from '@/shared/utils/occurredAt';
 import type { CategoryRef } from '../types';
 import {
   CATEGORY_PATH_SEPARATOR,
@@ -290,12 +291,6 @@ export interface ImportCreateInput {
   transferDirection?: 'in' | 'out';
   transferId?: string;
 }
-
-/**
- * Midday UTC keeps the calendar date the same after `occurred_at.slice(0, 10)`
- * (how the app buckets dates) in every timezone from UTC−11 to UTC+11.
- */
-const toOccurredAt = (date: string): string => `${date}T12:00:00.000Z`;
 
 /** One input per row; a transfer becomes two legs sharing `makeTransferId()`. */
 export function toCreateInputs(

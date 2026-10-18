@@ -43,7 +43,7 @@ describe('month keys', () => {
   });
 
   it('starts a month at UTC midnight, matching Transaction.date (occurred_at UTC slice)', () => {
-    expect(monthStartIso('2026-03')).toBe('2026-03-01T00:00:00.000Z');
+    expect(monthStartIso('2026-03')).toBe(new Date(2026, 2, 1).toISOString());
   });
 
   it('head window = current month plus the previous two', () => {

@@ -17,6 +17,7 @@
  * ```
  */
 
+import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import i18n from '@/i18n';
@@ -652,7 +653,8 @@ export const usePersonalStore = create<PersonalState>()(
           amount: data.amount,
           category: data.category,
           description: data.description || '',
-          date: data.date,
+          date: localDateKey(data.date),
+          occurredAt: toOccurredAt(data.date),
           accountId: data.accountId,
           account: accounts.find((a) => a.id === data.accountId)?.name ?? '',
           ...(data.type === 'transfer' && {
@@ -721,6 +723,10 @@ export const usePersonalStore = create<PersonalState>()(
         const updatedTransaction: Transaction = {
           ...previousTransaction,
           ...data,
+          ...(data.date !== undefined && {
+            date: localDateKey(data.date),
+            occurredAt: toOccurredAt(data.date),
+          }),
         };
 
         const epoch = beginWrite();

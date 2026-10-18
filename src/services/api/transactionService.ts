@@ -8,7 +8,7 @@
  *   strings resolved via joins (categories.name / accounts.name).
  * - The DB supports type 'transfer'; the app model only knows income/expense,
  *   so 'transfer' rows are surfaced as 'expense' (lossy, documented).
- * - date = occurred_at.slice(0, 10).
+ * - date = local calendar day of occurred_at; occurredAt = the instant.
  *
  * @module services/api/transactionService
  */
@@ -22,6 +22,7 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { requireUserId, toServiceError, fetchAllPages, isMissingRpcError } from './supabaseUtils';
 
 /**
@@ -101,7 +102,8 @@ export function toTransaction(row: TransactionRow): Transaction {
     category: row.category_id ?? '',
     accountId: row.account_id ?? '',
     account: row.accounts?.name ?? '',
-    date: row.occurred_at.slice(0, 10),
+    date: localDateKey(row.occurred_at),
+    occurredAt: row.occurred_at,
   };
 }
 
@@ -256,7 +258,7 @@ export class ApiTransactionService implements ITransactionService {
         type: data.type,
         category_id: data.category,
         account_id: accountId,
-        occurred_at: data.date,
+        occurred_at: toOccurredAt(data.date),
         ...(data.type === 'transfer' && {
           metadata: { transfer_id: data.transferId, transfer_direction: data.transferDirection },
         }),
@@ -284,7 +286,7 @@ export class ApiTransactionService implements ITransactionService {
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;
     if (data.category !== undefined) patch.category_id = data.category;
-    if (data.date !== undefined) patch.occurred_at = data.date;
+    if (data.date !== undefined) patch.occurred_at = toOccurredAt(data.date);
     if (data.accountId !== undefined) {
       patch.account_id = await this.resolveAccountId(userId, data.accountId);
     }

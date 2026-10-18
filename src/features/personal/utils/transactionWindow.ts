@@ -9,9 +9,9 @@
  * - every fetched range replaces exactly the cached rows inside it
  *   (`mergeRange`), so server-side deletes/edits converge.
  *
- * Range boundaries are UTC midnights because `Transaction.date` is the UTC
- * slice of `occurred_at` (see services/api/transactionService.toTransaction):
- * a row's `date >= 'YYYY-MM-01'` exactly when `occurred_at >= monthStartIso`.
+ * Range boundaries are local midnights because `Transaction.date` is the
+ * local calendar day of `occurred_at` (shared/utils/occurredAt): a row's
+ * `date >= 'YYYY-MM-01'` exactly when `occurred_at >= monthStartIso`.
  *
  * Account balances need all-time data, which the window doesn't hold. They
  * come from `accountNet` — Σ signed amounts per account, served by the
@@ -39,9 +39,10 @@ export function addMonths(key: string, delta: number): string {
   return `${y}-${String(m).padStart(2, '0')}`;
 }
 
-/** First instant of a month in UTC (see module note on boundaries). */
+/** First instant of a month in local time (see module note on boundaries). */
 export function monthStartIso(key: string): string {
-  return `${key}-01T00:00:00.000Z`;
+  const [year, month] = key.split('-').map(Number);
+  return new Date(year, month - 1, 1).toISOString();
 }
 
 /** Oldest month of the head window for `now`. */
