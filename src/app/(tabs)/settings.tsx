@@ -18,6 +18,7 @@ import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { useAuth } from "@/providers";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useTranslation } from "react-i18next";
 
 
 // Account section shown in the Settings screen after the menu.
@@ -30,12 +31,13 @@ function SignOutRow({
   email?: string;
   onPress: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   return (
     <View className="bg-card rounded-2xl border border-border/50 overflow-hidden">
       <SettingsRow
         icon={LogOut}
-        title="Sign out"
-        description={email ? `Signed in as ${email}` : "End your session"}
+        title={t("settings.signOut")}
+        description={email ? t("settings.signedInAs", { email }) : t("settings.endSession")}
         onPress={onPress}
         isLast
       />
@@ -60,43 +62,32 @@ function AccountSection() {
   );
 }
 
-// Settings menu configuration
+// Settings menu configuration. Labels come from `settings.menu.<id>` and
+// `settings.menu.<id>Description` in the locale files.
 const menuItems = [
   {
     id: "configuration" as const,
     icon: Settings,
-    label: "Configuration",
-    description: "Theme, language, notifications",
   },
   {
     id: "accounts" as const,
     icon: Wallet,
-    label: "Accounts",
-    description: "Manage your accounts",
   },
   {
     id: "passcode" as const,
     icon: Lock,
-    label: "Passcode",
-    description: "Security & authentication",
   },
   {
     id: "backup" as const,
     icon: Cloud,
-    label: "Backup",
-    description: "Backup & restore data",
   },
   {
     id: "feedback" as const,
     icon: MessageSquare,
-    label: "Feedback",
-    description: "Rate and review",
   },
   {
     id: "help" as const,
     icon: HelpCircle,
-    label: "Help",
-    description: "Support & FAQs",
   },
 ];
 
@@ -109,6 +100,8 @@ export default function SettingsScreen() {
   const { isDark } = useTheme();
   // Raw lucide icon: className is ignored on native, so pass the colour.
   const heartColor = getColors(isDark).expense;
+
+  const { t } = useTranslation();
 
   const handleNavigate = (screen: (typeof menuItems)[number]["id"]) => {
     console.log(`Navigating to: /setting/${screen}`);
@@ -132,8 +125,8 @@ export default function SettingsScreen() {
             <SettingsRow
               key={item.id}
               icon={item.icon}
-              title={item.label}
-              description={item.description}
+              title={t(`settings.menu.${item.id}`)}
+              description={t(`settings.menu.${item.id}Description`)}
               onPress={() => handleNavigate(item.id)}
               isLast={index === menuItems.length - 1}
             />
@@ -145,13 +138,15 @@ export default function SettingsScreen() {
 
         {/* App Info */}
         <View className="items-center py-4">
-          <Text className="text-sm text-muted-foreground">Munsi v1.0.0</Text>
+          <Text className="text-sm text-muted-foreground">
+            {t("common.appVersion", { version: "1.0.0" })}
+          </Text>
           <View className="flex-row items-center mt-1">
-            <Text className="text-xs text-muted-foreground">Made with </Text>
+            <Text className="text-xs text-muted-foreground">{t("common.madeWith")} </Text>
             <Heart color={heartColor} fill={heartColor} size={12} style={{ marginHorizontal: 4 }} />
             <Text className="text-xs text-muted-foreground">
               {" "}
-              for finance tracking
+              {t("common.forFinanceTracking")}
             </Text>
           </View>
         </View>

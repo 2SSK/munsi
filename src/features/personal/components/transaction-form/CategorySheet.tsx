@@ -8,6 +8,7 @@ import { cn } from "@/shared/utils/cn";
 import { buildCategoryTree, resolveCategorySelection } from "../../utils";
 import type { CategoryTreeNode } from "../../utils";
 import type { CategoryWithIcon } from "../../stores/personalStore";
+import { useTranslation } from "react-i18next";
 import { Sheet } from "./Sheet";
 
 interface CategorySheetProps {
@@ -37,6 +38,7 @@ export function CategorySheet({
   value,
   onChange,
 }: CategorySheetProps) {
+  const { t } = useTranslation();
   const roots = useMemo(
     () =>
       buildCategoryTree(
@@ -82,12 +84,14 @@ export function CategorySheet({
   return (
     <Sheet
       visible={visible}
-      title="Category"
+      title={t("transactionForm.category")}
       onClose={onClose}
       heightClassName="h-[72%]"
       action={
         <Pressable onPress={onManage} hitSlop={8} accessibilityRole="button">
-          <Text className="text-[14px] font-medium text-primary">Manage</Text>
+          <Text className="text-[14px] font-medium text-primary">
+            {t("transactionForm.categorySheet.manage")}
+          </Text>
         </Pressable>
       }
     >
@@ -127,7 +131,7 @@ export function CategorySheet({
 
       {roots.length === 0 ? (
         <Text className="text-[14px] text-muted-foreground text-center px-8 py-10">
-          No categories yet. Add some with Manage.
+          {t("transactionForm.categorySheet.empty")}
         </Text>
       ) : (
         <View className="flex-1 flex-row border-t border-border">
@@ -172,7 +176,7 @@ export function CategorySheet({
           {/* Subcategories of the active parent */}
           <ScrollView className="flex-1" contentContainerClassName="flex-row flex-wrap p-2">
             {active ? (
-              [{ id: active.id, name: "All", isParent: true }, ...active.children.map((c) => ({ id: c.id, name: c.name, isParent: false }))].map(
+              [{ id: active.id, name: t("transactionForm.categorySheet.all"), isParent: true }, ...active.children.map((c) => ({ id: c.id, name: c.name, isParent: false }))].map(
                 (item) => {
                   const cat = byId.get(item.id);
                   const selected = item.id === value;
@@ -181,7 +185,11 @@ export function CategorySheet({
                       key={item.id}
                       onPress={() => choose(item.id)}
                       accessibilityRole="button"
-                      accessibilityLabel={item.isParent ? `All ${active.name}` : item.name}
+                      accessibilityLabel={
+                        item.isParent
+                          ? t("transactionForm.categorySheet.allA11y", { name: active.name })
+                          : item.name
+                      }
                       accessibilityState={{ selected }}
                       className="w-1/3 items-center py-2.5 px-1"
                     >

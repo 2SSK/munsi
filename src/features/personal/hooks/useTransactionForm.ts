@@ -42,6 +42,7 @@ import {
 } from '../types/transactionForm';
 import { usePersonalStore } from '../stores/personalStore';
 import type { CreateTransactionInput, UpdateTransactionInput } from '../types';
+import i18n from '@/i18n';
 
 // ==========================================
 // Reducer
@@ -295,9 +296,9 @@ export function useTransactionForm(
     
     if (status !== 'granted') {
       Alert.alert(
-        'Permission Required',
-        'Please grant access to your photo library to attach images.',
-        [{ text: 'OK' }]
+        i18n.t('transactionForm.attachment.permissionTitle'),
+        i18n.t('transactionForm.attachment.photoPermission'),
+        [{ text: i18n.t('common.ok') }]
       );
       return false;
     }
@@ -324,13 +325,13 @@ export function useTransactionForm(
       }
     } catch (error) {
       console.error('[TransactionForm] Image picker error:', error);
-      Alert.alert('Error', 'Failed to pick image. Please try again.');
+      Alert.alert(i18n.t('common.error'), i18n.t('transactionForm.attachment.pickFailed'));
     }
   }, [requestPermissions, formState.attachments.length]);
 
   const takePhoto = useCallback(async () => {
     if (Platform.OS === 'web') {
-      Alert.alert('Not Available', 'Camera is not available on web.');
+      Alert.alert(i18n.t('transactionForm.attachment.notAvailableTitle'), i18n.t('transactionForm.attachment.cameraWebUnavailable'));
       return;
     }
 
@@ -338,9 +339,9 @@ export function useTransactionForm(
     
     if (status !== 'granted') {
       Alert.alert(
-        'Permission Required',
-        'Please grant access to your camera to take photos.',
-        [{ text: 'OK' }]
+        i18n.t('transactionForm.attachment.permissionTitle'),
+        i18n.t('transactionForm.attachment.cameraPermission'),
+        [{ text: i18n.t('common.ok') }]
       );
       return;
     }
@@ -356,7 +357,7 @@ export function useTransactionForm(
       }
     } catch (error) {
       console.error('[TransactionForm] Camera error:', error);
-      Alert.alert('Error', 'Failed to take photo. Please try again.');
+      Alert.alert(i18n.t('common.error'), i18n.t('transactionForm.attachment.cameraFailed'));
     }
   }, []);
 

@@ -6,6 +6,7 @@ import { View, Text, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { TabIcon } from "@/components/layout/TabIcon";
+import { useTranslation } from "react-i18next";
 
 export default function TabsLayout() {
   const { isDark } = useTheme();
@@ -13,6 +14,8 @@ export default function TabsLayout() {
   // React Navigation's own inset handling, so add the system nav bar back in.
   const insets = useSafeAreaInsets();
   const { isAuthenticated } = useAuth();
+  // Re-renders the navigator (titles, a11y labels) when the language changes.
+  const { t } = useTranslation();
 
   // Get colors based on current theme from our single source of truth
   const colors = isDark ? themeColors.dark : themeColors.light;
@@ -53,7 +56,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Personal",
+          title: t("tabs.personal"),
+          tabBarAccessibilityLabel: t("tabs.personal"),
           headerShown: false,
           tabBarIcon: ({ color, focused }) => (
             <TabIcon icon={Wallet} color={color} focused={focused} />
@@ -64,7 +68,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="people"
         options={{
-          title: "People",
+          title: t("tabs.people"),
+          tabBarAccessibilityLabel: t("tabs.people"),
           headerShown: false,
           tabBarIcon: ({ color, focused }) => (
             <TabIcon icon={Users} color={color} focused={focused} />
@@ -75,14 +80,15 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="business"
         options={{
-          title: "Hisaab",
+          title: t("tabs.hisaab"),
+          tabBarAccessibilityLabel: t("tabs.hisaab"),
           headerTitle: () => (
             <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
               <Text className="text-[28px] font-semibold tracking-tight text-foreground">
-                Hisaab
+                {t("tabs.hisaab")}
               </Text>
               <Text className="text-sm text-muted-foreground">
-                Income sources, business & more
+                {t("tabs.hisaabSubtitle")}
               </Text>
             </View>
           ),
@@ -95,11 +101,12 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: "Settings",
+          title: t("tabs.settings"),
+          tabBarAccessibilityLabel: t("tabs.settings"),
           headerTitle: () => (
             <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
               <Text className="text-[28px] font-semibold tracking-tight text-foreground">
-                Settings
+                {t("tabs.settings")}
               </Text>
             </View>
           ),

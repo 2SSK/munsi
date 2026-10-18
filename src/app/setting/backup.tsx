@@ -19,72 +19,74 @@ import {
 import { Icon } from "@/components/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
+import { useTranslation } from "react-i18next";
 
 export default function BackupScreen() {
   const insets = useSafeAreaInsets();
   const [autoBackup, setAutoBackup] = useState(true);
+  const { t } = useTranslation();
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-      <SettingsHeader title="Backup & Restore" className={CONTENT_COLUMN_CLASS} />
+      <SettingsHeader title={t("settings.backup.title")} className={CONTENT_COLUMN_CLASS} />
 
       <ScrollView
         className={cn("flex-1", CONTENT_COLUMN_CLASS)}
         contentContainerClassName="px-5 pt-2 gap-6"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <SettingsSection title="Status">
+        <SettingsSection title={t("settings.backup.status")}>
           <SettingsRow
             icon={CheckCircle}
             iconColor="text-success"
-            title="Last backup"
+            title={t("settings.backup.lastBackup")}
             isLast
             rightElement={
               <Text className="font-mono text-[13px] tabular-nums text-muted-foreground">
-                Today, 10:30
+                {t("settings.backup.lastBackupValue")}
               </Text>
             }
           />
         </SettingsSection>
 
-        <SettingsSection title="Cloud backup">
+        <SettingsSection title={t("settings.backup.cloudBackup")}>
           <SettingsToggle
             icon={Cloud}
-            title="Auto backup"
-            description="Back up daily to cloud"
+            title={t("settings.backup.autoBackup")}
+            description={t("settings.backup.autoBackupDescription")}
             value={autoBackup}
             onValueChange={setAutoBackup}
           />
           <SettingsRow
             icon={Upload}
             iconColor="text-primary"
-            title="Back up now"
+            title={t("settings.backup.backUpNow")}
             showChevron={false}
             onPress={() => console.log("Backup now")}
             isLast
           />
         </SettingsSection>
 
-        <SettingsSection title="Export">
+        <SettingsSection title={t("settings.backup.export")}>
           <SettingsRow
             icon={FileSpreadsheet}
-            title="Export as CSV"
+            title={t("settings.backup.exportCsv")}
             onPress={() => console.log("Export CSV")}
             rightElement={<Icon as={Download} size={18} className="text-muted-foreground" />}
           />
           <SettingsRow
             icon={FileJson}
-            title="Export as JSON"
+            title={t("settings.backup.exportJson")}
             onPress={() => console.log("Export JSON")}
             rightElement={<Icon as={Download} size={18} className="text-muted-foreground" />}
             isLast
           />
         </SettingsSection>
 
-        <SettingsSection title="Restore">
+        <SettingsSection title={t("settings.backup.restore")}>
           <SettingsRow
             icon={RotateCcw}
-            title="Restore from backup"
+            title={t("settings.backup.restoreFromBackup")}
             showChevron={false}
             onPress={() => console.log("Restore from backup")}
             isLast

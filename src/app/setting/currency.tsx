@@ -6,24 +6,26 @@ import { SettingsHeader, SettingsSection } from "@/shared/components/settings";
 import { Icon } from "@/components/ui/icon";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
+import { useTranslation } from "react-i18next";
 import { CURRENCIES } from "@/features/settings/constants";
 import { useSettingsStore } from "@/features/settings/stores/settingsStore";
 
 export default function CurrencyScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const currency = useSettingsStore((state) => state.currency);
   const setCurrency = useSettingsStore((state) => state.setCurrency);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-      <SettingsHeader title="Currency" className={CONTENT_COLUMN_CLASS} />
+      <SettingsHeader title={t("settings.currency.title")} className={CONTENT_COLUMN_CLASS} />
 
       <ScrollView
         className={cn("flex-1", CONTENT_COLUMN_CLASS)}
         contentContainerClassName="px-5 pt-2 gap-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        <SettingsSection title="Display currency">
+        <SettingsSection title={t("settings.currency.section")}>
           {CURRENCIES.map((option, index) => {
             const isSelected = option.code === currency;
             return (
@@ -60,8 +62,7 @@ export default function CurrencyScreen() {
         </SettingsSection>
 
         <Text className="px-1 pt-1 text-[13px] text-muted-foreground">
-          Amounts across Munsi are shown in this currency. Saved on this device
-          and applied immediately.
+          {t("settings.currency.footer")}
         </Text>
       </ScrollView>
     </SafeAreaView>

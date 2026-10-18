@@ -45,6 +45,9 @@ import Animated, {
 import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { format, isToday, isYesterday } from "date-fns";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
+import { getDateLocale, getLanguageInfo } from "@/i18n";
 import {
   ArrowDownUp,
   ArrowLeft,
@@ -84,6 +87,26 @@ const STORAGE_KEYS = {
 };
 
 const MAX_ATTACHMENTS = 5;
+
+/**
+ * useTransactionForm reports validation errors as English strings; map the
+ * known ones to locale keys (unknown messages pass through unchanged).
+ */
+const FORM_ERROR_KEYS = {
+  "Amount is required": "transactionForm.errors.amountRequired",
+  "Amount must be greater than 0": "transactionForm.errors.amountPositive",
+  "Category is required": "transactionForm.errors.categoryRequired",
+  "Source account is required": "transactionForm.errors.fromRequired",
+  "Destination account is required": "transactionForm.errors.toRequired",
+  "Source and destination accounts must be different": "transactionForm.errors.sameAccount",
+  "Account is required": "transactionForm.errors.accountRequired",
+} as const;
+
+function translateFormError(t: TFunction, message: string | undefined): string | undefined {
+  if (!message) return message;
+  const key = FORM_ERROR_KEYS[message as keyof typeof FORM_ERROR_KEYS];
+  return key ? t(key) : message;
+}
 
 type AccountSheetMode = "account" | "from" | "to";
 
@@ -134,6 +157,7 @@ const AmountHeroSection = React.forwardRef<
 >(({ value, color, onChange, onSubmitEditing, error, currencyFormatter }, ref) => {
   const inputRef = useRef<TextInput>(null);
   const translateX = useSharedValue(0);
+  const { t } = useTranslation();
 
   React.useImperativeHandle(ref, () => ({
     focus: () => inputRef.current?.focus(),
@@ -159,7 +183,7 @@ const AmountHeroSection = React.forwardRef<
     <Pressable
       onPress={() => inputRef.current?.focus()}
       accessibilityRole="button"
-      accessibilityLabel="Transaction amount"
+      accessibilityLabel={t("transactionForm.amountA11y")}
       accessibilityValue={{ text: formattedValue }}
       className="items-center py-6"
     >
@@ -184,7 +208,7 @@ const AmountHeroSection = React.forwardRef<
           error ? "text-expense" : "text-muted-foreground",
         )}
       >
-        {error ?? (value ? "Tap to edit" : "Tap to enter amount")}
+        {error ?? (value ? t("transactionForm.tapToEdit") : t("transactionForm.tapToEnter"))}
       </Text>
       <TextInput
         ref={inputRef}
@@ -224,14 +248,16 @@ const TYPE_BUTTON = {
   transfer: { bg: "primary", text: "primary-foreground" },
 } as const;
 
+/** Labels are `transactionTypes.<key>`. */
 const TYPE_OPTIONS = [
-  { key: "expense", label: "Expense" },
-  { key: "income", label: "Income" },
-  { key: "transfer", label: "Transfer" },
+  { key: "expense" },
+  { key: "income" },
+  { key: "transfer" },
 ] as const;
 
 /** Segmented switch: neutral track, the active segment lifts to the card. */
 function TypeSelector({ value, onChange }: TypeSelectorProps) {
+  const { t } = useTranslation();
   return (
     <View className="flex-row bg-secondary rounded-full p-1">
       {TYPE_OPTIONS.map((option) => {
@@ -258,7 +284,7 @@ function TypeSelector({ value, onChange }: TypeSelectorProps) {
                 selected && TYPE_TEXT[option.key],
               )}
             >
-              {option.label}
+              {t(`transactionTypes.${option.key}`)}
             </Text>
           </Pressable>
         );
@@ -282,12 +308,14 @@ interface DateTimeRowProps {
 function DateTimeRow({ date, time, isDark, onDateChange, onTimeChange }: DateTimeRowProps) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const { t, i18n } = useTranslation();
 
+  // Worded dates follow the UI language (i18n.language keys the memo).
   const dateLabel = useMemo(() => {
-    if (isToday(date)) return "Today";
-    if (isYesterday(date)) return "Yesterday";
-    return format(date, "EEE, d MMM yyyy");
-  }, [date]);
+    if (isToday(date)) return t("common.today");
+    if (isYesterday(date)) return t("common.yesterday");
+    return format(date, "EEE, d MMM yyyy", { locale: getDateLocale() });
+  }, [date, t, i18n.language]);
 
   const timeLabel = useMemo(() => format(time, "hh:mm a"), [time]);
 
@@ -304,7 +332,7 @@ function DateTimeRow({ date, time, isDark, onDateChange, onTimeChange }: DateTim
         <Pressable
           onPress={() => setShowDatePicker(true)}
           accessibilityRole="button"
-          accessibilityLabel={`Date, ${dateLabel}`}
+          accessibilityLabel={t("transactionForm.dateA11y", { date: dateLabel })}
           className="flex-1 flex-row items-center gap-2.5 px-4 h-12"
         >
           <Icon as={Calendar} size={16} className="text-muted-foreground" />
@@ -316,7 +344,7 @@ function DateTimeRow({ date, time, isDark, onDateChange, onTimeChange }: DateTim
         <Pressable
           onPress={() => setShowTimePicker(true)}
           accessibilityRole="button"
-          accessibilityLabel={`Time, ${timeLabel}`}
+          accessibilityLabel={t("transactionForm.timeA11y", { time: timeLabel })}
           className="flex-row items-center gap-2.5 px-4 h-12"
         >
           <Icon as={Clock} size={16} className="text-muted-foreground" />
@@ -329,6 +357,9 @@ function DateTimeRow({ date, time, isDark, onDateChange, onTimeChange }: DateTim
       <DateTimePickerModal
         isVisible={showDatePicker}
         mode="date"
+        locale={getLanguageInfo().intlLocale}
+        confirmTextIOS={t("common.confirm")}
+        cancelTextIOS={t("common.cancel")}
         date={datePickerValue}
         isDarkModeEnabled={isDark}
         display={Platform.OS === "ios" ? "inline" : "default"}
@@ -341,6 +372,9 @@ function DateTimeRow({ date, time, isDark, onDateChange, onTimeChange }: DateTim
       <DateTimePickerModal
         isVisible={showTimePicker}
         mode="time"
+        locale={getLanguageInfo().intlLocale}
+        confirmTextIOS={t("common.confirm")}
+        cancelTextIOS={t("common.cancel")}
         date={time}
         is24Hour={false}
         isDarkModeEnabled={isDark}
@@ -408,6 +442,7 @@ export default function CreateTransactionScreen() {
   const descriptionInputRef = useRef<TextInput>(null!);
 
   const { currency, format: formatMoney } = useCurrency();
+  const { t } = useTranslation();
 
   const currencyFormatter = useMemo(
     () =>
@@ -445,9 +480,9 @@ export default function CreateTransactionScreen() {
       .transactions.find((t) => t.id === transactionId);
     if (!existing) {
       Alert.alert(
-        "Transaction not found",
-        "It may have been deleted.",
-        [{ text: "OK", onPress: () => router.back() }],
+        t("transactionForm.notFoundTitle"),
+        t("transactionForm.notFoundBody"),
+        [{ text: t("common.ok"), onPress: () => router.back() }],
       );
       return;
     }
@@ -460,17 +495,17 @@ export default function CreateTransactionScreen() {
         .getState()
         .transactions.filter((t) => t.transferId && t.transferId === existing.transferId);
       Alert.alert(
-        "Transfer",
-        "Transfers can't be edited. Delete it and add a new one instead.",
+        t("transactionForm.transferTitle"),
+        t("transactionForm.transferNotEditable"),
         [
-          { text: "Close", style: "cancel", onPress: () => router.back() },
+          { text: t("common.close"), style: "cancel", onPress: () => router.back() },
           {
-            text: "Delete transfer",
+            text: t("transactionForm.deleteTransfer"),
             style: "destructive",
             onPress: () => {
               router.back();
               Promise.all(legs.map((leg) => deleteTransaction(leg.id))).catch((error) =>
-                Alert.alert("Not deleted", error instanceof Error ? error.message : String(error)),
+                Alert.alert(t("transactionForm.notDeleted"), error instanceof Error ? error.message : String(error)),
               );
             },
           },
@@ -491,7 +526,7 @@ export default function CreateTransactionScreen() {
     };
     initialSnapshot.current = formSnapshot({ ...initial, attachments: [] });
     initializeForm(initial);
-  }, [deleteTransaction, initializeForm, isEditing, router, transactionId]);
+  }, [deleteTransaction, initializeForm, isEditing, router, t, transactionId]);
 
   // Restore the last-used type for NEW entries only: in edit mode it would
   // overwrite the loaded transaction's type (and make the form look edited).
@@ -685,11 +720,11 @@ export default function CreateTransactionScreen() {
         computeAccountBalance(source, transactions) + refund - Number(formState.amount);
       if (after < 0) {
         Alert.alert(
-          `${source.name} will go negative`,
-          `This leaves ${source.name} at ${formatMoney(after)}. Save anyway?`,
+          t("transactionForm.goesNegativeTitle", { account: source.name }),
+          t("transactionForm.goesNegativeBody", { account: source.name, amount: formatMoney(after) }),
           [
-            { text: "Cancel", style: "cancel" },
-            { text: "Save", onPress: () => void commit() },
+            { text: t("common.cancel"), style: "cancel" },
+            { text: t("common.save"), onPress: () => void commit() },
           ],
         );
         return;
@@ -710,6 +745,7 @@ export default function CreateTransactionScreen() {
     isSaving,
     isValid,
     router,
+    t,
     transactionId,
     transactions,
   ]);
@@ -718,38 +754,38 @@ export default function CreateTransactionScreen() {
     if (isEditing) {
       switch (formState.type) {
         case "income":
-          return "Edit Income";
+          return t("transactionForm.titleEditIncome");
         case "transfer":
-          return "Edit Transfer";
+          return t("transactionForm.titleEditTransfer");
         default:
-          return "Edit Expense";
+          return t("transactionForm.titleEditExpense");
       }
     }
     switch (formState.type) {
       case "expense":
-        return "Add Expense";
+        return t("transactionForm.titleAddExpense");
       case "income":
-        return "Add Income";
+        return t("transactionForm.titleAddIncome");
       case "transfer":
-        return "Transfer Funds";
+        return t("transactionForm.titleTransfer");
       default:
-        return "New Transaction";
+        return t("transactionForm.titleNew");
     }
-  }, [formState.type, isEditing]);
+  }, [formState.type, isEditing, t]);
 
   const ctaLabel = useMemo(() => {
-    if (isEditing) return "Save Changes";
+    if (isEditing) return t("transactionForm.saveChanges");
     switch (formState.type) {
       case "expense":
-        return "Add Expense";
+        return t("transactionForm.titleAddExpense");
       case "income":
-        return "Add Income";
+        return t("transactionForm.titleAddIncome");
       case "transfer":
-        return "Transfer Funds";
+        return t("transactionForm.titleTransfer");
       default:
-        return "Save Transaction";
+        return t("transactionForm.saveTransaction");
     }
-  }, [formState.type, isEditing]);
+  }, [formState.type, isEditing, t]);
 
   // Edit: dirty only when something differs from what was loaded.
   // New: dirty once the user has entered anything.
@@ -763,27 +799,27 @@ export default function CreateTransactionScreen() {
       return;
     }
     Alert.alert(
-      isEditing ? "Save changes?" : "Discard this entry?",
-      isEditing ? "You edited this transaction." : "It hasn't been saved.",
+      isEditing ? t("transactionForm.saveChangesPrompt") : t("transactionForm.discardEntryPrompt"),
+      isEditing ? t("transactionForm.editedBody") : t("transactionForm.unsavedBody"),
       isEditing
         ? [
-            { text: "Keep editing", style: "cancel" },
-            { text: "Discard", style: "destructive", onPress: () => router.back() },
-            { text: "Save", onPress: () => void handleSave() },
+            { text: t("common.keepEditing"), style: "cancel" },
+            { text: t("common.discard"), style: "destructive", onPress: () => router.back() },
+            { text: t("common.save"), onPress: () => void handleSave() },
           ]
         : [
-            { text: "Keep editing", style: "cancel" },
-            { text: "Discard", style: "destructive", onPress: () => router.back() },
+            { text: t("common.keepEditing"), style: "cancel" },
+            { text: t("common.discard"), style: "destructive", onPress: () => router.back() },
           ],
     );
-  }, [handleSave, isDirty, isEditing, router]);
+  }, [handleSave, isDirty, isEditing, router, t]);
 
   const handleDelete = useCallback(() => {
     if (!transactionId) return;
-    Alert.alert("Delete transaction?", "This action cannot be undone.", [
-      { text: "Cancel", style: "cancel" },
+    Alert.alert(t("transactionForm.deleteTitle"), t("transactionForm.deleteBody"), [
+      { text: t("common.cancel"), style: "cancel" },
       {
-        text: "Delete",
+        text: t("common.delete"),
         style: "destructive",
         onPress: () => {
           // Optimistic: the store drops the row now; restore + alert on failure.
@@ -792,16 +828,16 @@ export default function CreateTransactionScreen() {
             .catch((error) => {
               console.error("[CreateTransaction] Delete failed:", error);
               Alert.alert(
-                "Error",
+                t("common.error"),
                 error instanceof Error
                   ? error.message
-                  : "Failed to delete transaction",
+                  : t("transactionForm.deleteFailed"),
               );
             });
         },
       },
     ]);
-  }, [deleteTransaction, router, transactionId]);
+  }, [deleteTransaction, router, t, transactionId]);
 
   const amountErrorVisible = !!errors.amount && hasAttemptedSubmit;
   const categoryErrorVisible = !!errors.categoryId && hasAttemptedSubmit;
@@ -817,9 +853,20 @@ export default function CreateTransactionScreen() {
   const colors = getColors(isDark);
   // The sheet shows live balances (opening balance ± transactions), not the
   // stored opening balance.
+  // Inactive accounts are not offered — except one this form already uses
+  // (e.g. editing an old transaction), so the current choice stays visible.
   const accountsWithBalance = useMemo(
-    () => accounts.map((a) => ({ ...a, balance: computeAccountBalance(a, transactions) })),
-    [accounts, transactions],
+    () =>
+      accounts
+        .filter(
+          (a) =>
+            a.isActive !== false ||
+            a.id === formState.accountId ||
+            a.id === formState.fromAccountId ||
+            a.id === formState.toAccountId,
+        )
+        .map((a) => ({ ...a, balance: computeAccountBalance(a, transactions) })),
+    [accounts, transactions, formState.accountId, formState.fromAccountId, formState.toAccountId],
   );
   const accountById = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
@@ -855,7 +902,7 @@ export default function CreateTransactionScreen() {
         icon={Wallet}
         label={label}
         value={account?.name}
-        placeholder="Choose account"
+        placeholder={t("transactionForm.chooseAccount")}
         meta={account ? formatMoney(computeAccountBalance(account, transactions)) : undefined}
         onPress={() => setAccountSheet(mode)}
       />
@@ -881,7 +928,7 @@ export default function CreateTransactionScreen() {
           <Pressable
             onPress={handleClose}
             accessibilityRole="button"
-            accessibilityLabel="Back"
+            accessibilityLabel={t("common.back")}
             className="w-10 h-10 rounded-full items-center justify-center active:bg-secondary"
           >
             <Icon as={ArrowLeft} size={20} className="text-foreground" />
@@ -893,7 +940,7 @@ export default function CreateTransactionScreen() {
             <Pressable
               onPress={handleDelete}
               accessibilityRole="button"
-              accessibilityLabel="Delete transaction"
+              accessibilityLabel={t("transactionForm.deleteA11y")}
               className="w-10 h-10 rounded-full items-center justify-center active:bg-secondary"
             >
               <Icon as={Trash2} size={18} className="text-expense" />
@@ -912,7 +959,7 @@ export default function CreateTransactionScreen() {
           >
             {isEditing ? (
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground text-center pt-1">
-                Editing {formState.type === "income" ? "income" : "expense"} · type is fixed
+                {formState.type === "income" ? t("transactionForm.editingIncome") : t("transactionForm.editingExpense")}
               </Text>
             ) : (
               <TypeSelector value={formState.type} onChange={handleTypeChange} />
@@ -924,7 +971,7 @@ export default function CreateTransactionScreen() {
               color={amountColor}
               onChange={setAmount}
               onSubmitEditing={() => descriptionInputRef.current?.focus()}
-              error={amountErrorVisible ? errors.amount : undefined}
+              error={amountErrorVisible ? translateFormError(t, errors.amount) : undefined}
               currencyFormatter={currencyFormatter}
             />
 
@@ -940,8 +987,8 @@ export default function CreateTransactionScreen() {
             <View className="bg-card rounded-2xl border border-border overflow-hidden">
               {formState.type === "transfer" ? (
                 <>
-                  {accountRow("from", "From", formState.fromAccountId, true)}
-                  {accountRow("to", "To", formState.toAccountId)}
+                  {accountRow("from", t("transactionForm.from"), formState.fromAccountId, true)}
+                  {accountRow("to", t("transactionForm.to"), formState.toAccountId)}
                 </>
               ) : (
                 <>
@@ -949,20 +996,20 @@ export default function CreateTransactionScreen() {
                     first
                     icon={selectedCategory?.icon ?? Tag}
                     tint={selectedCategory?.color}
-                    label="Category"
+                    label={t("transactionForm.category")}
                     value={categoryLabel}
-                    placeholder="Choose category"
+                    placeholder={t("transactionForm.chooseCategory")}
                     onPress={() => setCategorySheetOpen(true)}
                   />
-                  {accountRow("account", "Account", formState.accountId)}
+                  {accountRow("account", t("transactionForm.account"), formState.accountId)}
                 </>
               )}
-              <FormRow icon={FileText} label="Note">
+              <FormRow icon={FileText} label={t("transactionForm.note")}>
                 <TextInput
                   ref={descriptionInputRef}
                   value={formState.description}
                   onChangeText={setDescription}
-                  placeholder={formState.type === "income" ? "Where's it from?" : "What was it for?"}
+                  placeholder={formState.type === "income" ? t("transactionForm.notePlaceholderIncome") : t("transactionForm.notePlaceholderExpense")}
                   placeholderClassName="text-muted-foreground"
                   className="text-[15px] text-foreground p-0 mt-0.5"
                   returnKeyType="done"
@@ -982,20 +1029,20 @@ export default function CreateTransactionScreen() {
               <Pressable
                 onPress={handleSwapAccounts}
                 accessibilityRole="button"
-                accessibilityLabel="Swap accounts"
+                accessibilityLabel={t("transactionForm.swapA11y")}
                 className="self-center flex-row items-center gap-1.5 h-8 px-3 rounded-full bg-secondary"
               >
                 <Icon as={ArrowDownUp} size={14} className="text-secondary-foreground" />
-                <Text className="text-[13px] font-medium text-secondary-foreground">Swap</Text>
+                <Text className="text-[13px] font-medium text-secondary-foreground">{t("transactionForm.swap")}</Text>
               </Pressable>
             ) : null}
 
             {categoryErrorVisible && errors.categoryId ? (
-              <Text className="text-[12px] text-expense px-1">{errors.categoryId}</Text>
+              <Text className="text-[12px] text-expense px-1">{translateFormError(t, errors.categoryId)}</Text>
             ) : null}
             {accountErrorVisible ? (
               <Text className="text-[12px] text-expense px-1">
-                {errors.sameAccount ?? errors.accountId ?? errors.fromAccountId ?? errors.toAccountId}
+                {translateFormError(t, errors.sameAccount ?? errors.accountId ?? errors.fromAccountId ?? errors.toAccountId)}
               </Text>
             ) : null}
 
@@ -1004,7 +1051,7 @@ export default function CreateTransactionScreen() {
                 onPress={() => setCategory(suggestedCategory.id)}
                 className="self-start flex-row items-center gap-1.5 h-8 px-3 rounded-full bg-secondary"
               >
-                <Text className="text-[13px] text-muted-foreground">Use</Text>
+                <Text className="text-[13px] text-muted-foreground">{t("transactionForm.use")}</Text>
                 <Text className="text-[13px] font-medium text-foreground">
                   {suggestedCategory.name}
                 </Text>
@@ -1021,7 +1068,7 @@ export default function CreateTransactionScreen() {
               onPress={handleSave}
               disabled={!canSave}
               accessibilityRole="button"
-              accessibilityLabel="Save transaction"
+              accessibilityLabel={t("transactionForm.saveA11y")}
               accessibilityState={{ disabled: !canSave }}
               className={cn(
                 "h-12 rounded-full items-center justify-center",
@@ -1060,7 +1107,7 @@ export default function CreateTransactionScreen() {
 
       <AccountSheet
         visible={accountSheet !== null}
-        title={accountSheet === "from" ? "From account" : accountSheet === "to" ? "To account" : "Account"}
+        title={accountSheet === "from" ? t("transactionForm.fromAccount") : accountSheet === "to" ? t("transactionForm.toAccount") : t("transactionForm.account")}
         onClose={() => setAccountSheet(null)}
         accounts={accountsWithBalance}
         value={sheetAccountValue}
@@ -1097,7 +1144,7 @@ export default function CreateTransactionScreen() {
             />
           ) : null}
           <View className="mt-6 h-10 px-5 rounded-full bg-card items-center justify-center">
-            <Text className="text-[14px] font-semibold text-foreground">Close</Text>
+            <Text className="text-[14px] font-semibold text-foreground">{t("common.close")}</Text>
           </View>
         </Pressable>
       </Modal>

@@ -3,6 +3,7 @@ import { ArrowLeftRight, Tag, type LucideIcon } from 'lucide-react-native';
 import type { Transaction } from '@/types';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/shared/utils';
+import { useTranslation } from 'react-i18next';
 
 /** The category as the store resolves it (icon component + hex colour). */
 export interface RowCategory {
@@ -35,6 +36,7 @@ export function TransactionRow({
   formatAmount,
   onPress,
 }: TransactionRowProps) {
+  const { t } = useTranslation();
   const isTransfer = transaction.type === 'transfer';
   const categoryLabel = category
     ? parentName
@@ -42,7 +44,10 @@ export function TransactionRow({
       : category.name
     : undefined;
 
-  const title = transaction.description || (isTransfer ? 'Transfer' : categoryLabel) || 'Transaction';
+  const title =
+    transaction.description ||
+    (isTransfer ? t('transaction.transfer') : categoryLabel) ||
+    t('transaction.untitled');
   const subtitle = isTransfer
     ? transaction.transferDirection === 'in'
       ? `${counterpartAccount ?? '…'} → ${transaction.account}`

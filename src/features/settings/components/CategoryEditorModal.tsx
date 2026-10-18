@@ -18,6 +18,7 @@ import { cn } from '@/shared/utils/cn';
 import { getColors } from '@/shared/theme';
 import { DURATION, EASE_OUT_WORKLET } from '@/shared/theme/motion';
 import { useTheme } from '@/providers';
+import { useTranslation } from 'react-i18next';
 import {
   CATEGORY_ICON_OPTIONS,
   DEFAULT_CATEGORY_ICON,
@@ -88,6 +89,7 @@ export default function CategoryEditorModal({
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
+  const { t } = useTranslation();
   const categories = usePersonalStore((s) => s.categories);
   const createCategory = usePersonalStore((s) => s.createCategory);
   const updateCategory = usePersonalStore((s) => s.updateCategory);
@@ -159,7 +161,7 @@ export default function CategoryEditorModal({
           style={{ backgroundColor: colors.overlay }}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={t('common.close')}
         />
         <Animated.View
           entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
@@ -170,7 +172,7 @@ export default function CategoryEditorModal({
             <View className="w-9 h-1 rounded-full bg-border" />
           </View>
           <Text className="px-5 pt-1 pb-3 text-[17px] font-semibold text-foreground">
-            {editing ? 'Edit category' : 'New category'}
+            {editing ? t('settings.categories.editor.editTitle') : t('settings.categories.editor.newTitle')}
           </Text>
 
           <ScrollView
@@ -181,29 +183,29 @@ export default function CategoryEditorModal({
           >
             {/* Name */}
             <View className="gap-2">
-              <Text className={LABEL_CLASS}>Name</Text>
+              <Text className={LABEL_CLASS}>{t('settings.categories.editor.name')}</Text>
               <TextInput
                 value={name}
                 onChangeText={setName}
                 className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
-                placeholder="e.g. Groceries"
+                placeholder={t('settings.categories.editor.namePlaceholder')}
                 placeholderClassName="text-muted-foreground"
               />
             </View>
 
             {/* Type */}
             <View className="gap-2">
-              <Text className={LABEL_CLASS}>Type</Text>
+              <Text className={LABEL_CLASS}>{t('settings.categories.editor.type')}</Text>
               <View className="flex-row gap-2">
-                {(['expense', 'income'] as const).map((t) => (
-                  <Chip key={t} label={t === 'income' ? 'Income' : 'Expense'} selected={type === t} onPress={() => setType(t)} />
+                {(['expense', 'income'] as const).map((option) => (
+                  <Chip key={option} label={t(`transactionTypes.${option}`)} selected={type === option} onPress={() => setType(option)} />
                 ))}
               </View>
             </View>
 
             {/* Icon palette: calm grid of tiles, selected = primary border */}
             <View className="gap-2">
-              <Text className={LABEL_CLASS}>Icon</Text>
+              <Text className={LABEL_CLASS}>{t('settings.categories.editor.icon')}</Text>
               <View className="flex-row flex-wrap gap-2">
                 {CATEGORY_ICON_OPTIONS.map(({ name: iconId, icon: IconComponent }) => {
                   const selected = iconName === iconId;
@@ -217,7 +219,7 @@ export default function CategoryEditorModal({
                         selected ? 'border-primary' : 'border-transparent'
                       )}
                       accessibilityRole="button"
-                      accessibilityLabel={`${iconId} icon`}
+                      accessibilityLabel={t('settings.categories.editor.iconA11y', { name: iconId })}
                       accessibilityState={{ selected }}
                     >
                       <Icon
@@ -233,7 +235,7 @@ export default function CategoryEditorModal({
 
             {/* Colour palette: category colours are data, applied via style */}
             <View className="gap-2">
-              <Text className={LABEL_CLASS}>Color</Text>
+              <Text className={LABEL_CLASS}>{t('settings.categories.editor.color')}</Text>
               <View className="flex-row flex-wrap gap-2">
                 {CATEGORY_COLORS.map((c) => {
                   const selected = color.toUpperCase() === c.toUpperCase();
@@ -247,7 +249,7 @@ export default function CategoryEditorModal({
                         selected ? 'border-primary' : 'border-transparent'
                       )}
                       accessibilityRole="button"
-                      accessibilityLabel={`color ${c}`}
+                      accessibilityLabel={t('settings.categories.editor.colorA11y', { color: c })}
                       accessibilityState={{ selected }}
                     >
                       <View className="w-8 h-8 rounded-full" style={{ backgroundColor: c }} />
@@ -260,9 +262,9 @@ export default function CategoryEditorModal({
             {/* Parent selector (only when options exist) */}
             {parentOptions.length > 0 && (
               <View className="gap-2">
-                <Text className={LABEL_CLASS}>Parent</Text>
+                <Text className={LABEL_CLASS}>{t('settings.categories.editor.parent')}</Text>
                 <View className="flex-row flex-wrap gap-2">
-                  <Chip label="None" selected={parentId == null} onPress={() => setParentId(null)} />
+                  <Chip label={t('settings.categories.editor.none')} selected={parentId == null} onPress={() => setParentId(null)} />
                   {parentOptions.map((p) => (
                     <Chip
                       key={p.id}
@@ -283,7 +285,7 @@ export default function CategoryEditorModal({
               accessibilityRole="button"
               className="flex-1 bg-secondary rounded-full h-12 items-center justify-center"
             >
-              <Text className="text-[15px] font-semibold text-foreground">Cancel</Text>
+              <Text className="text-[15px] font-semibold text-foreground">{t('common.cancel')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSave}
@@ -292,7 +294,7 @@ export default function CategoryEditorModal({
               className="flex-1 bg-primary rounded-full h-12 items-center justify-center"
             >
               <Text className="text-[15px] font-semibold text-primary-foreground">
-                {editing ? 'Save' : 'Create'}
+                {editing ? t('common.save') : t('settings.categories.editor.create')}
               </Text>
             </TouchableOpacity>
           </View>

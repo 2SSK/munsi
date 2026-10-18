@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
 import { Icon } from "@/shared/ui/icon";
 import { cn } from "@/shared/utils";
+import { useTranslation } from "react-i18next";
 
 /**
  * SettingsHeader Component
@@ -38,6 +39,7 @@ export function SettingsHeader({
   className,
 }: SettingsHeaderProps) {
   const router = useRouter();
+  const { t } = useTranslation();
 
   return (
     <View
@@ -52,7 +54,7 @@ export function SettingsHeader({
           activeOpacity={0.6}
           className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
           accessibilityRole="button"
-          accessibilityLabel="Back"
+          accessibilityLabel={t("common.back")}
         >
           <Icon as={ChevronLeft} size={22} className="text-foreground" />
         </TouchableOpacity>

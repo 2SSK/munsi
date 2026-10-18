@@ -6,6 +6,7 @@ import { X } from "lucide-react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { DURATION, EASE_OUT_WORKLET } from "@/shared/theme/motion";
+import { useTranslation } from "react-i18next";
 
 interface SheetProps {
   visible: boolean;
@@ -31,6 +32,7 @@ export function Sheet({
   children,
 }: SheetProps) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
 
   return (
     <Modal
@@ -45,7 +47,7 @@ export function Sheet({
           className="absolute inset-0 bg-black/50"
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={t("common.close")}
         />
         <Animated.View
           entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
@@ -64,7 +66,7 @@ export function Sheet({
               onPress={onClose}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={t("common.close")}
               className="ml-3 w-8 h-8 rounded-full bg-secondary items-center justify-center"
             >
               <Icon as={X} size={16} className="text-muted-foreground" />

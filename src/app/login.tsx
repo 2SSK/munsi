@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { View, Text, Pressable, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Animated, { FadeInDown } from "react-native-reanimated";
@@ -16,7 +17,8 @@ import { cn } from "@/shared/utils";
  * survive this screen being unmounted by the router guard, and so the redirect
  * target stays the bare `munsi://` scheme rather than a path owned by a screen.
  *
- * Note there are deliberately no hooks here beyond `useCallback`: the flow
+ * Note there are deliberately no *flow* hooks here (only `useCallback`, plus
+ * `useTranslation` for copy, which holds no flow state): the flow
  * registers its `Linking` listener from module scope, before the browser is
  * opened, which is what makes a warm OAuth return impossible to miss. (That is
  * also why the spinner takes its colour from `className` rather than from
@@ -24,6 +26,7 @@ import { cn } from "@/shared/utils";
  */
 export default function LoginScreen() {
   const { signInWithGoogle, isAuthenticating, authError } = useAuth();
+  const { t } = useTranslation();
 
   const handleGoogleLogin = useCallback(() => {
     // The flow reports failures through `authError`; it never rejects here.
@@ -55,7 +58,7 @@ export default function LoginScreen() {
             Munsi
           </Text>
           <Text className="text-[15px] text-muted-foreground mt-2 text-center">
-            Your munshi ji for money, business and people.
+            {t("login.tagline")}
           </Text>
         </Animated.View>
       </View>
@@ -87,12 +90,12 @@ export default function LoginScreen() {
             <Text className="text-[18px] font-bold text-[#4285F4]">G</Text>
           )}
           <Text className="text-[16px] font-medium text-foreground">
-            {isAuthenticating ? "Signing in…" : "Continue with Google"}
+            {isAuthenticating ? t("login.signingIn") : t("login.continueWithGoogle")}
           </Text>
         </Pressable>
 
         <Text className="text-[12px] text-muted-foreground mt-4 text-center">
-          Private to your Google account. Synced securely to the cloud.
+          {t("login.privacyNote")}
         </Text>
       </View>
     </SafeAreaView>

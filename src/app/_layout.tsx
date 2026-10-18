@@ -9,11 +9,12 @@ import { useFonts } from "expo-font";
 import { cn } from "@/shared/utils";
 import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from "@react-navigation/native";
 import { tokens } from "@/shared/theme";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/providers/AuthProvider";
 import { resolveAuthRedirect } from "@/services/auth";
 
 import { Providers, useTheme } from "@/providers";
+import { hydrateLanguage } from "@/i18n";
 import "../../global.css";
 
 cssInterop(Text, { className: "style" });
@@ -131,6 +132,17 @@ export default function RootLayout() {
       console.error('[RootLayout] maybeCompleteAuthSession failed:', err);
     }
   }, []);
+
+  // i18n initialises synchronously (device language) on import; this applies
+  // the language saved in Settings before the first screen paints, so a saved
+  // choice never flashes the device language. AsyncStorage answers in a few
+  // ms; until then the native splash/background shows.
+  const [languageReady, setLanguageReady] = useState(false);
+  useEffect(() => {
+    void hydrateLanguage().finally(() => setLanguageReady(true));
+  }, []);
+
+  if (!languageReady) return null;
 
   return (
     <Providers>

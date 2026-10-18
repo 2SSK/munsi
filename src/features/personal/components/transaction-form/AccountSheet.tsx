@@ -5,6 +5,7 @@ import { Check, Wallet } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
 import { cn } from "@/shared/utils/cn";
 import type { Account } from "@/types";
+import { useTranslation } from "react-i18next";
 import { Sheet } from "./Sheet";
 
 interface AccountSheetProps {
@@ -30,6 +31,7 @@ export function AccountSheet({
   formatAmount,
   onChange,
 }: AccountSheetProps) {
+  const { t } = useTranslation();
   return (
     <Sheet visible={visible} title={title} onClose={onClose}>
       <ScrollView className="max-h-[420px]" contentContainerClassName="px-4 pb-2">
@@ -61,8 +63,8 @@ export function AccountSheet({
                   <Text className="text-[15px] font-medium text-foreground" numberOfLines={1}>
                     {account.name}
                   </Text>
-                  <Text className="text-[13px] text-muted-foreground capitalize">
-                    {account.type}
+                  <Text className="text-[13px] text-muted-foreground">
+                    {t(`accountTypes.${account.type}`, { defaultValue: account.type })}
                   </Text>
                 </View>
                 <Text

@@ -42,6 +42,7 @@ import {
 } from "@/features/personal/constants/categoryIcons";
 import CategoryEditorModal from "@/features/settings/components/CategoryEditorModal";
 import type { CategoryType } from "@/types/category";
+import { useTranslation } from "react-i18next";
 
 type CategoryItem = {
   id: string;
@@ -52,10 +53,11 @@ type CategoryItem = {
   parentId?: string | null;
 };
 
-const TYPE_GROUPS: { type: CategoryType; label: string }[] = [
-  { type: "expense", label: "Expense" },
-  { type: "income", label: "Income" },
-  { type: "transfer", label: "Transfer" },
+/** Section order; labels are `transactionTypes.<type>`. */
+const TYPE_GROUPS: { type: CategoryType }[] = [
+  { type: "expense" },
+  { type: "income" },
+  { type: "transfer" },
 ];
 
 /**
@@ -71,6 +73,7 @@ export default function CategoriesSettingsScreen() {
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
+  const { t } = useTranslation();
 
   const categories = usePersonalStore((s) => s.categories);
   const fetchCategories = usePersonalStore((s) => s.fetchCategories);
@@ -176,11 +179,11 @@ export default function CategoriesSettingsScreen() {
       if (Platform.OS === "ios") {
         ActionSheetIOS.showActionSheetWithOptions(
           {
-            title: `Delete "${category.name}"?`,
+            title: t("settings.categories.deleteTitle", { name: category.name }),
             message: hasChildren
-              ? "Subcategories will be kept and moved to the top level."
+              ? t("settings.categories.deleteKeepsChildren")
               : undefined,
-            options: ["Cancel", "Delete"],
+            options: [t("common.cancel"), t("common.delete")],
             destructiveButtonIndex: 1,
             cancelButtonIndex: 0,
           },
@@ -190,18 +193,18 @@ export default function CategoriesSettingsScreen() {
         );
       } else {
         Alert.alert(
-          `Delete "${category.name}"?`,
+          t("settings.categories.deleteTitle", { name: category.name }),
           hasChildren
-            ? "Subcategories will be kept and moved to the top level."
+            ? t("settings.categories.deleteKeepsChildren")
             : undefined,
           [
-            { text: "Cancel", style: "cancel" },
-            { text: "Delete", style: "destructive", onPress: doDelete },
+            { text: t("common.cancel"), style: "cancel" },
+            { text: t("common.delete"), style: "destructive", onPress: doDelete },
           ]
         );
       }
     },
-    [childrenMap, deleteCategory]
+    [childrenMap, deleteCategory, t]
   );
 
   const handleLongPress = useCallback(
@@ -218,7 +221,7 @@ export default function CategoriesSettingsScreen() {
       if (Platform.OS === "ios") {
         ActionSheetIOS.showActionSheetWithOptions(
           {
-            options: ["Cancel", "Edit", "Delete"],
+            options: [t("common.cancel"), t("common.edit"), t("common.delete")],
             destructiveButtonIndex: 2,
             cancelButtonIndex: 0,
           },
@@ -228,18 +231,18 @@ export default function CategoriesSettingsScreen() {
           }
         );
       } else {
-        Alert.alert(category.name, "Choose an action", [
-          { text: "Edit", onPress: () => handleEdit(category) },
+        Alert.alert(category.name, t("settings.categories.chooseAction"), [
+          { text: t("common.edit"), onPress: () => handleEdit(category) },
           {
-            text: "Delete",
+            text: t("common.delete"),
             style: "destructive",
             onPress: () => handleDelete(category),
           },
-          { text: "Cancel", style: "cancel" },
+          { text: t("common.cancel"), style: "cancel" },
         ]);
       }
     },
-    [handleDelete, handleEdit]
+    [handleDelete, handleEdit, t]
   );
 
   const renderActions = (item: CategoryItem, compact = false) => (
@@ -250,7 +253,7 @@ export default function CategoriesSettingsScreen() {
         hitSlop={4}
         className="w-9 h-9 rounded-full items-center justify-center"
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${item.name}`}
+        accessibilityLabel={t("settings.categories.editA11y", { name: item.name })}
       >
         <Icon as={Pencil} size={compact ? 14 : 16} className="text-muted-foreground" />
       </TouchableOpacity>
@@ -260,7 +263,7 @@ export default function CategoriesSettingsScreen() {
         hitSlop={4}
         className="w-9 h-9 rounded-full items-center justify-center"
         accessibilityRole="button"
-        accessibilityLabel={`Delete ${item.name}`}
+        accessibilityLabel={t("settings.categories.deleteA11y", { name: item.name })}
       >
         <Icon as={Trash2} size={compact ? 14 : 16} className="text-expense" />
       </TouchableOpacity>
@@ -285,7 +288,11 @@ export default function CategoriesSettingsScreen() {
           activeOpacity={0.6}
           className="w-full pl-4 pr-2 py-3.5 flex-row items-center gap-3"
           accessibilityRole="button"
-          accessibilityLabel={`${item.name} category${hasChildren ? `, ${children.length} subcategories` : ""}`}
+          accessibilityLabel={
+            hasChildren
+              ? t("settings.categories.categoryWithChildrenA11y", { name: item.name, count: children.length })
+              : t("settings.categories.categoryA11y", { name: item.name })
+          }
         >
           <View
             className="w-10 h-10 rounded-xl items-center justify-center"
@@ -300,7 +307,8 @@ export default function CategoriesSettingsScreen() {
             {hasChildren ? (
               <Text className="text-[13px] text-muted-foreground mt-0.5">
                 <Text className="font-mono tabular-nums">{children.length}</Text>
-                {children.length === 1 ? " subcategory" : " subcategories"}
+                {" "}
+                {t("settings.categories.subcategoryNoun", { count: children.length })}
               </Text>
             ) : null}
           </View>
@@ -349,7 +357,9 @@ export default function CategoriesSettingsScreen() {
               className="w-full h-11 flex-row items-center gap-3 border-t border-border"
             >
               <Icon as={Plus} size={16} className="text-primary" />
-              <Text className="text-[15px] text-primary">Add subcategory</Text>
+              <Text className="text-[15px] text-primary">
+                {t("settings.categories.addSubcategory")}
+              </Text>
             </TouchableOpacity>
           </View>
         )}
@@ -362,7 +372,7 @@ export default function CategoriesSettingsScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
         <SettingsHeader
-          title="Categories"
+          title={t("settings.categories.title")}
           className={CONTENT_COLUMN_CLASS}
           rightElement={
             <TouchableOpacity
@@ -370,7 +380,7 @@ export default function CategoriesSettingsScreen() {
               activeOpacity={0.6}
               className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
               accessibilityRole="button"
-              accessibilityLabel="Add category"
+              accessibilityLabel={t("settings.categories.addCategory")}
             >
               <Icon as={Plus} size={22} className="text-foreground" />
             </TouchableOpacity>
@@ -383,10 +393,10 @@ export default function CategoriesSettingsScreen() {
               <Icon as={Tag} size={28} className="text-muted-foreground" />
             </View>
             <Text className="text-[15px] font-medium text-foreground mb-1">
-              No categories yet
+              {t("settings.categories.emptyTitle")}
             </Text>
             <Text className="text-[13px] text-muted-foreground text-center mb-4">
-              Create categories to organize your transactions
+              {t("settings.categories.emptyBody")}
             </Text>
             <TouchableOpacity
               onPress={() => openNew()}
@@ -395,7 +405,7 @@ export default function CategoriesSettingsScreen() {
             >
               <Icon as={Plus} size={18} className="text-primary-foreground" />
               <Text className="text-[15px] text-primary-foreground font-semibold">
-                Create category
+                {t("settings.categories.createCategory")}
               </Text>
             </TouchableOpacity>
           </View>
@@ -409,7 +419,7 @@ export default function CategoriesSettingsScreen() {
             {parentGroups.map((group) => (
               <View key={group.type} className="gap-2">
                 <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                  {group.label}
+                  {t(`transactionTypes.${group.type}`)}
                 </Text>
                 <View className="bg-card rounded-2xl border border-border overflow-hidden">
                   {group.items.map((item, index) => renderParent(item, index === 0))}
@@ -424,10 +434,12 @@ export default function CategoriesSettingsScreen() {
                 className="bg-secondary rounded-full h-12 flex-row items-center justify-center gap-2"
               >
                 <Icon as={Plus} size={18} className="text-foreground" />
-                <Text className="text-[15px] font-semibold text-foreground">Add category</Text>
+                <Text className="text-[15px] font-semibold text-foreground">
+                  {t("settings.categories.addCategory")}
+                </Text>
               </TouchableOpacity>
               <Text className="text-[13px] text-muted-foreground text-center">
-                Long-press a category for more options
+                {t("settings.categories.longPressHint")}
               </Text>
             </View>
           </ScrollView>

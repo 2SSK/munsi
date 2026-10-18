@@ -342,3 +342,12 @@ console.error = (...args) => {
   }
   originalError.call(console, ...args);
 };
+
+// ==========================================
+// i18n
+// ==========================================
+
+// Real i18next init with the bundled locale files (not a mock), pinned to
+// English so assertions on English copy hold whatever the machine locale is.
+// Tests that exercise Hindi switch with `setLanguage('hi')` and switch back.
+require('./src/i18n').default.changeLanguage('en');

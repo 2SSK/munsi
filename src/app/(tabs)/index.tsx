@@ -16,6 +16,9 @@ import {
 } from '@/features/personal/stores/personalStore';
 import { groupTransactionsByDate } from '@/features/personal/utils';
 import { useCurrency } from '@/features/settings';
+import { useTranslation } from 'react-i18next';
+import { format as formatDate, isToday, isYesterday, parseISO } from 'date-fns';
+import { getDateLocale } from '@/i18n';
 
 export default function ExpensesScreen() {
   const router = useRouter();
@@ -65,9 +68,20 @@ export default function ExpensesScreen() {
   );
 
   const { format } = useCurrency();
-    
-  const formatMonth = (date: Date) => 
-    date.toLocaleDateString('en-US', { month: 'short', year: '2-digit' });
+  const { t } = useTranslation();
+
+  // Worded dates follow the UI language (date-fns locale); patterns live in
+  // the locale files so word order can differ per language.
+  const formatMonth = (date: Date) =>
+    formatDate(date, t('personal.monthPillFormat'), { locale: getDateLocale() });
+
+  const formatSectionLabel = (date: string) => {
+    const day = parseISO(date);
+    if (Number.isNaN(day.getTime())) return date;
+    if (isToday(day)) return t('common.today');
+    if (isYesterday(day)) return t('common.yesterday');
+    return formatDate(day, t('personal.sectionDateFormat'), { locale: getDateLocale() });
+  };
 
   // Selected month as a Date (store keeps it as "YYYY-MM")
   const [year, month] = selectedMonth.split('-').map(Number);
@@ -96,6 +110,8 @@ export default function ExpensesScreen() {
           <View className="flex-row items-center gap-1">
             <Pressable 
               onPress={() => changeMonth('prev')}
+              accessibilityRole="button"
+              accessibilityLabel={t('personal.previousMonth')}
               className="p-2 rounded-full active:bg-muted md:p-3.5"
             >
               <Icon as={ChevronLeft} size={20} className="text-foreground" />
@@ -108,6 +124,8 @@ export default function ExpensesScreen() {
             
             <Pressable 
               onPress={() => changeMonth('next')}
+              accessibilityRole="button"
+              accessibilityLabel={t('personal.nextMonth')}
               className={`p-2 rounded-full active:bg-muted md:p-3.5 ${isCurrentMonth ? 'opacity-30' : ''}`}
               disabled={isCurrentMonth}
             >
@@ -117,6 +135,8 @@ export default function ExpensesScreen() {
           
           <Pressable 
             onPress={() => router.push('/stats' as any)}
+            accessibilityRole="button"
+            accessibilityLabel={t('personal.openStats')}
             className="p-2 rounded-full active:bg-muted md:p-3.5"
           >
             <Icon as={BarChart3} size={20} className="text-foreground" />
@@ -126,19 +146,19 @@ export default function ExpensesScreen() {
         {/* Stats — one card, hairline-divided columns */}
         <View className="flex-row bg-card rounded-2xl border border-border">
           <View className="flex-1 px-3 py-3">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Income</Text>
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.income')}</Text>
             <Text className="font-mono text-[14px] tabular-nums text-success" numberOfLines={1} adjustsFontSizeToFit>
               +{format(stats.income)}
             </Text>
           </View>
           <View className="flex-1 px-3 py-3 border-l border-border">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Spent</Text>
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.spent')}</Text>
             <Text className="font-mono text-[14px] tabular-nums text-foreground" numberOfLines={1} adjustsFontSizeToFit>
               -{format(stats.expenses)}
             </Text>
           </View>
           <View className="flex-1 px-3 py-3 border-l border-border">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">Balance</Text>
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('personal.balance')}</Text>
             <Text className={`font-mono text-[14px] tabular-nums ${stats.balance >= 0 ? 'text-foreground' : 'text-expense'}`} numberOfLines={1} adjustsFontSizeToFit>
               {format(stats.balance)}
             </Text>
@@ -152,7 +172,7 @@ export default function ExpensesScreen() {
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="Search transactions..."
+              placeholder={t('personal.searchPlaceholder')}
               placeholderClassName="text-muted-foreground"
               className="flex-1 text-sm text-foreground"
               returnKeyType="search"
@@ -160,7 +180,12 @@ export default function ExpensesScreen() {
               autoCapitalize="none"
             />
             {searchQuery.length > 0 && (
-              <Pressable onPress={() => setSearchQuery('')} hitSlop={8}>
+              <Pressable
+                onPress={() => setSearchQuery('')}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={t('personal.clearSearch')}
+              >
                 <Icon as={X} size={16} className="text-muted-foreground" />
               </Pressable>
             )}
@@ -198,9 +223,9 @@ export default function ExpensesScreen() {
             }
           />
         )}
-        renderSectionHeader={({ section: { label } }) => (
+        renderSectionHeader={({ section: { date } }) => (
           <View className="bg-background px-5 pt-5 pb-1.5">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{label}</Text>
+            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{formatSectionLabel(date)}</Text>
           </View>
         )}
         // Clear the (inset-aware) tab bar plus the FAB
@@ -218,7 +243,7 @@ export default function ExpensesScreen() {
                 <Icon as={Wallet} size={28} className="text-muted-foreground" />
               </View>
               <Text className="font-medium text-foreground mb-1">
-                Couldn't load transactions
+                {t('personal.loadFailed')}
               </Text>
               <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
                 {error}
@@ -228,7 +253,7 @@ export default function ExpensesScreen() {
                 className="px-4 py-2 bg-primary rounded-full active:bg-primary/90"
               >
                 <Text className="text-sm font-medium text-primary-foreground">
-                  Try again
+                  {t('common.tryAgain')}
                 </Text>
               </Pressable>
             </View>
@@ -239,16 +264,16 @@ export default function ExpensesScreen() {
               </View>
               {searchQuery.trim() ? (
                 <>
-                  <Text className="font-medium text-foreground mb-1">No results</Text>
+                  <Text className="font-medium text-foreground mb-1">{t('personal.noResults')}</Text>
                   <Text className="text-sm text-muted-foreground text-center">
-                    Nothing matches "{searchQuery.trim()}"
+                    {t('personal.nothingMatches', { query: searchQuery.trim() })}
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text className="font-medium text-foreground mb-1">No transactions</Text>
+                  <Text className="font-medium text-foreground mb-1">{t('personal.noTransactions')}</Text>
                   <Text className="text-sm text-muted-foreground text-center">
-                    Tap the + button to add your first transaction
+                    {t('personal.emptyHint')}
                   </Text>
                 </>
               )}
@@ -262,7 +287,7 @@ export default function ExpensesScreen() {
         bottomOffset={tabBarHeight + 16}
         icon={Plus}
         onPress={() => router.push('/create-transaction' as any)}
-        accessibilityLabel="Add transaction"
+        accessibilityLabel={t('personal.addTransaction')}
         className="z-50"
       />
     </SafeAreaView>

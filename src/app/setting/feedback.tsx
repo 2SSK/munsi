@@ -8,14 +8,15 @@ import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
 import { useTheme } from "@/providers";
+import { useTranslation } from "react-i18next";
 
 type FeedbackType = "general" | "bug" | "suggestion";
 
-const feedbackTypes: { id: FeedbackType; icon: typeof MessageSquare; label: string }[] = [
-  { id: "general", icon: MessageSquare, label: "General" },
-  { id: "bug", icon: Bug, label: "Bug report" },
-  { id: "suggestion", icon: Lightbulb, label: "Suggestion" },
-];
+const feedbackTypes = [
+  { id: "general", icon: MessageSquare, labelKey: "settings.feedback.typeGeneral" },
+  { id: "bug", icon: Bug, labelKey: "settings.feedback.typeBug" },
+  { id: "suggestion", icon: Lightbulb, labelKey: "settings.feedback.typeSuggestion" },
+] as const satisfies readonly { id: FeedbackType; icon: typeof MessageSquare; labelKey: string }[];
 
 export default function FeedbackScreen() {
   const insets = useSafeAreaInsets();
@@ -25,6 +26,7 @@ export default function FeedbackScreen() {
   const [rating, setRating] = useState(0);
   const [feedbackType, setFeedbackType] = useState<FeedbackType>("general");
   const [message, setMessage] = useState("");
+  const { t } = useTranslation();
 
   const handleSubmit = () => {
     console.log("Submit feedback:", { rating, feedbackType, message });
@@ -33,7 +35,7 @@ export default function FeedbackScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
-      <SettingsHeader title="Feedback" className={CONTENT_COLUMN_CLASS} />
+      <SettingsHeader title={t("settings.feedback.title")} className={CONTENT_COLUMN_CLASS} />
 
       <ScrollView
         className={cn("flex-1", CONTENT_COLUMN_CLASS)}
@@ -41,10 +43,10 @@ export default function FeedbackScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
         keyboardShouldPersistTaps="handled"
       >
-        <SettingsSection title="Rating">
+        <SettingsSection title={t("settings.feedback.rating")}>
           <View className="px-4 py-5 items-center gap-3">
             <Text className="text-[15px] font-medium text-foreground">
-              How would you rate Munsi?
+              {t("settings.feedback.ratingPrompt")}
             </Text>
             <View className="flex-row gap-1">
               {[1, 2, 3, 4, 5].map((star) => {
@@ -56,7 +58,7 @@ export default function FeedbackScreen() {
                     activeOpacity={0.6}
                     className="w-11 h-11 items-center justify-center"
                     accessibilityRole="button"
-                    accessibilityLabel={`${star} star${star > 1 ? "s" : ""}`}
+                    accessibilityLabel={t("settings.feedback.stars", { count: star })}
                   >
                     <Icon
                       as={Star}
@@ -71,12 +73,12 @@ export default function FeedbackScreen() {
           </View>
         </SettingsSection>
 
-        <SettingsSection title="Type">
-          {feedbackTypes.map(({ id, icon, label }, index) => (
+        <SettingsSection title={t("settings.feedback.type")}>
+          {feedbackTypes.map(({ id, icon, labelKey }, index) => (
             <SettingsRow
               key={id}
               icon={icon}
-              title={label}
+              title={t(labelKey)}
               onPress={() => setFeedbackType(id)}
               showChevron={false}
               isLast={index === feedbackTypes.length - 1}
@@ -91,12 +93,12 @@ export default function FeedbackScreen() {
 
         <View className="gap-2">
           <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-            Message
+            {t("settings.feedback.message")}
           </Text>
           <TextInput
             value={message}
             onChangeText={setMessage}
-            placeholder="Tell us what you think…"
+            placeholder={t("settings.feedback.messagePlaceholder")}
             placeholderClassName="text-muted-foreground"
             multiline
             numberOfLines={4}
@@ -111,7 +113,9 @@ export default function FeedbackScreen() {
           accessibilityRole="button"
           className="bg-primary rounded-full h-12 items-center justify-center"
         >
-          <Text className="text-[15px] font-semibold text-primary-foreground">Submit feedback</Text>
+          <Text className="text-[15px] font-semibold text-primary-foreground">
+            {t("settings.feedback.submit")}
+          </Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
