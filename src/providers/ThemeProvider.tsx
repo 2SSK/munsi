@@ -92,11 +92,14 @@ function getSystemSchemeObservable(): SchemeObservable | null {
  * the cleared override asynchronously.
  */
 function syncNativeWindScheme(mode: ThemeMode): void {
-  if (Platform.OS === 'web') return;
+  // Web follows the class; under Jest css-interop's colorScheme.set already
+  // updates its own observable (NODE_ENV=test), and a pending timer would
+  // outlive the test environment.
+  if (Platform.OS === 'web' || process.env.NODE_ENV === 'test') return;
   const observable = getSystemSchemeObservable();
   if (!observable) return;
   const resolve = (): 'light' | 'dark' =>
-    mode === 'system' ? (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light') : mode;
+    mode === 'system' ? (Appearance.getColorScheme?.() === 'dark' ? 'dark' : 'light') : mode;
   observable.set(resolve());
   if (mode === 'system') {
     setTimeout(() => observable.set(resolve()), 150);
