@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 
 import { Icon } from "@/shared/ui/icon";
-import { contentColumnStyle } from "@/components/layout/ContentColumn";
+import { contentColumnStyle } from "@/shared/components/layout/ContentColumn";
 import { DURATION, EASE_OUT_WORKLET } from "@/shared/theme/motion";
 import { useTranslation } from "react-i18next";
 

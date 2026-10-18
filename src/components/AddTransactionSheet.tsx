@@ -3,7 +3,7 @@ import { View, Text, Modal, Pressable, Platform, KeyboardAvoidingView } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { Icon } from '@/shared/ui/icon';
-import { contentColumnStyle } from '@/components/layout/ContentColumn';
+import { contentColumnStyle } from '@/shared/components/layout/ContentColumn';
 
 interface AddTransactionSheetProps {
   isOpen: boolean;

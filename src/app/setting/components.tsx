@@ -1,7 +1,7 @@
 import { ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { SettingsHeader, SettingsSection } from "@/shared/components/settings";
-import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { useTranslation } from "react-i18next";
 

@@ -12,7 +12,7 @@ import {
 } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { SettingsHeader, SettingsSection, SettingsRow } from "@/shared/components/settings";
-import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
 import { useTheme, type ThemeMode } from "@/providers";

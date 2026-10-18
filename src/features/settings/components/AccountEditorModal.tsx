@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { contentColumnStyle } from '@/components/layout/ContentColumn';
+import { contentColumnStyle } from '@/shared/components/layout/ContentColumn';
 import {
   Alert,
   Modal,

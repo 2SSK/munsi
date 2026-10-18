@@ -21,7 +21,7 @@ import {
   SettingsToggle,
 } from "@/shared/components/settings";
 import { Icon } from "@/shared/ui/icon";
-import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@/features/settings";

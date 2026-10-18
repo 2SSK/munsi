@@ -27,7 +27,7 @@ import {
 } from 'lucide-react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
-import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
+import { CONTENT_COLUMN_CLASS } from '@/shared/components/layout/ContentColumn';
 import { Icon } from '@/shared/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/shared/utils';

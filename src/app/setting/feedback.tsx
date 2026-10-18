@@ -4,7 +4,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { Star, MessageSquare, Bug, Lightbulb, Check } from "lucide-react-native";
 import { SettingsHeader, SettingsSection, SettingsRow } from "@/shared/components/settings";
 import { Icon } from "@/shared/ui/icon";
-import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
 import { useTheme } from "@/providers";

@@ -60,7 +60,7 @@ import {
 
 import { cn } from "@/shared/utils/cn";
 import { Icon } from "@/shared/ui/icon";
-import { contentColumnStyle } from "@/components/layout/ContentColumn";
+import { contentColumnStyle } from "@/shared/components/layout/ContentColumn";
 import { useTheme } from "@/providers/ThemeProvider";
 import { FONT_FAMILY, getColors } from "@/shared/theme";
 import { MAX_ATTACHMENTS, useTransactionForm } from "@/features/personal/hooks/useTransactionForm";

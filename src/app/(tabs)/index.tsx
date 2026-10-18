@@ -5,7 +5,7 @@ import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet, Search, X
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TransactionRow } from '@/components/TransactionRow';
-import { CONTENT_COLUMN_CLASS, contentColumnStyle } from '@/components/layout/ContentColumn';
+import { CONTENT_COLUMN_CLASS, contentColumnStyle } from '@/shared/components/layout/ContentColumn';
 import { FloatingButton } from '@/shared/ui/floating-button';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { Icon } from '@/shared/ui/icon';

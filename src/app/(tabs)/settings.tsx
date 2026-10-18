@@ -14,7 +14,7 @@ import {
   LogOut,
 } from "lucide-react-native";
 import { SettingsRow } from "@/shared/components/settings";
-import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 import { useAuth } from "@/providers";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";

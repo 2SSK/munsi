@@ -6,7 +6,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { MunsiLogo } from "@/components/brand/MunsiLogo";
 import { DURATION, EASE_OUT_WORKLET } from "@/shared/theme/motion";
 import { useAuth } from "@/providers/AuthProvider";
-import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import { cn } from "@/shared/utils";
 
 /**

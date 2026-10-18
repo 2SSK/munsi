@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { MunsiLogo } from '@/components/brand/MunsiLogo';
-import { CONTENT_COLUMN_CLASS } from '@/components/layout/ContentColumn';
+import { CONTENT_COLUMN_CLASS } from '@/shared/components/layout/ContentColumn';
 import { cn } from '@/shared/utils';
 import { PinDots } from './PinDots';
 import { PinPad } from './PinPad';

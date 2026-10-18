@@ -12,7 +12,7 @@ import { useRouter } from "expo-router";
 import { Plus, ChevronRight, User, Search } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
-import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import { Button } from "@/shared/ui/button";
 import { FloatingButton } from "@/shared/ui/floating-button";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
