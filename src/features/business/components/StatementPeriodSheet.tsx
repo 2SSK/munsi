@@ -41,6 +41,8 @@ interface StatementPeriodSheetProps {
   /** Called once with the chosen period; the sheet has already closed. */
   onSelect: (period: StatementPeriod) => void;
   extraOptions?: StatementPeriodOption[];
+  /** Sheet title; defaults to "Download statement". */
+  title?: string;
 }
 
 interface PresetRow {
@@ -61,6 +63,7 @@ export function StatementPeriodSheet({
   onClose,
   onSelect,
   extraOptions,
+  title,
 }: StatementPeriodSheetProps) {
   const { isDark } = useTheme();
   const { t, i18n } = useTranslation();
@@ -100,7 +103,7 @@ export function StatementPeriodSheet({
   };
 
   return (
-    <Sheet visible={visible} title={t('hisaab.period.sheetTitle')} onClose={onClose}>
+    <Sheet visible={visible} title={title ?? t('hisaab.period.sheetTitle')} onClose={onClose}>
       <View className="px-4 pb-2 gap-3">
         <View className="bg-background rounded-2xl border border-border overflow-hidden">
           {presets.map((row, index) => (

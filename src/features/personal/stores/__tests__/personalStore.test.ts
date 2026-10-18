@@ -241,6 +241,25 @@ describe('personalStore', () => {
   // ==========================================
 
   describe('createTransaction', () => {
+    it('skips the per-write refetch when asked (bulk import refetches once)', async () => {
+      const created: Transaction = {
+        id: 'bulk-1', type: 'expense', amount: 5, category: 'food', description: 'x',
+        date: '2026-02-17', accountId: 'cash', account: 'Cash',
+      };
+      (personalApi.transactions.create as jest.Mock).mockResolvedValueOnce(created);
+      (personalApi.transactions.list as jest.Mock).mockClear();
+
+      await act(async () => {
+        await usePersonalStore.getState().createTransaction(
+          { type: 'expense', amount: 5, category: 'food', date: '2026-02-17', accountId: 'cash' },
+          { refetch: false },
+        );
+      });
+
+      expect(personalApi.transactions.list).not.toHaveBeenCalled();
+      expect(usePersonalStore.getState().transactions.some((t) => t.id === 'bulk-1')).toBe(true);
+    });
+
     it('should create transaction with optimistic update', async () => {
       const newTransaction: Transaction = {
         id: 'new-1',

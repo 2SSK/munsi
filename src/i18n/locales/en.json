@@ -757,6 +757,8 @@
     "importDoneTitle": "Import complete",
     "importDoneBody_one": "{{count}} row imported.",
     "importDoneBody_other": "{{count}} rows imported.",
-    "importPartialBody": "{{done}} entries added, {{failed}} failed. Check your transactions before importing again."
+    "importPartialBody": "{{done}} entries added, {{failed}} failed. Check your transactions before importing again.",
+    "verifyRestoreTitle": "Enter passcode to restore",
+    "verifyRestoreBody": "Restoring replaces data in your account."
   }
 }

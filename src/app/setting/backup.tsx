@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { format } from "date-fns";
 import {
@@ -23,6 +23,7 @@ import { usePeopleStore } from "@/features/people";
 import { useBusinessStore } from "@/features/business";
 import { StatementPeriodSheet } from "@/features/business/components/StatementPeriodSheet";
 import type { StatementPeriod } from "@/shared/utils/periods";
+import { VerifyPasscode, isPasscodeEnabled } from "@/features/security";
 import {
   ImportPreviewSheet,
   RestorePreviewSheet,
@@ -87,7 +88,8 @@ export default function BackupScreen() {
   }, []);
 
   const createFromImport = useCallback(
-    (input: ImportCreateInput) => createTransaction(input),
+    // One refetch at the end (refreshAll), not one per imported row.
+    (input: ImportCreateInput) => createTransaction(input, { refetch: false }),
     [createTransaction]
   );
 
@@ -99,6 +101,16 @@ export default function BackupScreen() {
     accounts: importAccounts,
     currency,
   });
+
+  // A restore rewrites data: when an app passcode is set, ask for it first.
+  const [verifyRestoreOpen, setVerifyRestoreOpen] = useState(false);
+  const handleConfirmRestore = useCallback(async () => {
+    if (await isPasscodeEnabled()) {
+      setVerifyRestoreOpen(true);
+      return;
+    }
+    void backup.confirmRestore();
+  }, [backup]);
 
   const handlePeriod = useCallback(
     (period: StatementPeriod) => {
@@ -188,15 +200,42 @@ export default function BackupScreen() {
       </ScrollView>
 
       <StatementPeriodSheet
+        title={t('backup.exportExcel')}
         visible={periodSheetOpen}
         onClose={() => setPeriodSheetOpen(false)}
         onSelect={handlePeriod}
       />
 
+      <Modal
+        visible={verifyRestoreOpen}
+        animationType="fade"
+        onRequestClose={() => setVerifyRestoreOpen(false)}
+      >
+        <View className="flex-1 bg-background">
+          <VerifyPasscode
+            title={t("backup.verifyRestoreTitle")}
+            body={t("backup.verifyRestoreBody")}
+            onVerified={() => {
+              setVerifyRestoreOpen(false);
+              void backup.confirmRestore();
+            }}
+            footer={
+              <Pressable
+                onPress={() => setVerifyRestoreOpen(false)}
+                accessibilityRole="button"
+                className="h-11 px-5 items-center justify-center"
+              >
+                <Text className="text-[15px] font-medium text-primary">{t("common.cancel")}</Text>
+              </Pressable>
+            }
+          />
+        </View>
+      </Modal>
+
       <RestorePreviewSheet
         preview={backup.restorePreview}
         isRestoring={backup.busy === "restore"}
-        onConfirm={backup.confirmRestore}
+        onConfirm={handleConfirmRestore}
         onClose={backup.cancelRestore}
       />
 

@@ -757,6 +757,8 @@
     "importDoneTitle": "आयात पूरा हुआ",
     "importDoneBody_one": "{{count}} पंक्ति आयात हुई।",
     "importDoneBody_other": "{{count}} पंक्तियाँ आयात हुईं।",
-    "importPartialBody": "{{done}} एंट्री जुड़ीं, {{failed}} नहीं जुड़ीं। दोबारा आयात से पहले अपने लेन-देन देख लें।"
+    "importPartialBody": "{{done}} एंट्री जुड़ीं, {{failed}} नहीं जुड़ीं। दोबारा आयात से पहले अपने लेन-देन देख लें।",
+    "verifyRestoreTitle": "बहाल करने के लिए पासकोड डालें",
+    "verifyRestoreBody": "बहाल करने से आपके खाते का डेटा बदल जाएगा।"
   }
 }

@@ -331,8 +331,9 @@ export function useBackup(deps: UseBackupDeps): UseBackupReturn {
     let done = 0;
     let failed = 0;
     setImportProgress({ done, total });
-    // Sequential on purpose: the store is optimistic and refetches after each
-    // write, so parallel writes would race each other's refetches.
+    // Sequential: keeps optimistic ordering simple and the server load light.
+    // The screen's createTransaction skips the per-row refetch; refreshAll
+    // below converges once at the end.
     for (const input of preview.inputs) {
       try {
         await depsRef.current.createTransaction(input);

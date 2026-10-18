@@ -95,7 +95,14 @@ export interface PersonalState {
   deleteCategory: (id: string) => Promise<void>;
 
   // Actions - CRUD
-  createTransaction: (data: CreateTransactionInput) => Promise<Transaction>;
+  /**
+   * Optimistic create. `refetch: false` skips the post-write list refetch —
+   * for bulk writers (Excel import) that refetch once at the end.
+   */
+  createTransaction: (
+    data: CreateTransactionInput,
+    options?: { refetch?: boolean },
+  ) => Promise<Transaction>;
   updateTransaction: (id: string, data: UpdateTransactionInput) => Promise<Transaction>;
   deleteTransaction: (id: string) => Promise<void>;
 
@@ -497,7 +504,7 @@ export const usePersonalStore = create<PersonalState>()(
       // CRUD Actions with Optimistic Updates
       // ==========================================
 
-      createTransaction: async (data: CreateTransactionInput) => {
+      createTransaction: async (data: CreateTransactionInput, options?: { refetch?: boolean }) => {
         const { transactions, accounts } = get();
 
         // Optimistic update - create temporary transaction. The random suffix
@@ -541,7 +548,9 @@ export const usePersonalStore = create<PersonalState>()(
 
           // The server is the single source of truth — re-fetch the
           // full list instead of assuming the returned row is the whole list.
-          await get().fetchTransactions();
+          if (options?.refetch !== false) {
+            await get().fetchTransactions();
+          }
 
           return newTransaction;
         } catch (error) {
