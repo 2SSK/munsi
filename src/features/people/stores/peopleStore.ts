@@ -30,6 +30,7 @@ import type {
   PersonStats,
   PeopleByType,
   InterestSummary,
+  PersonSaveResult,
 } from '../types';
 import { peopleApi } from '../api/peopleApi';
 import {
@@ -40,6 +41,7 @@ import {
   sortPeople,
   personTransactionDelta,
   computeNetBalance,
+  computeNetByPerson,
 } from '../utils';
 
 // ==========================================
@@ -54,6 +56,13 @@ export interface PeopleState {
   people: Person[];
   selectedPersonId: string | null;
   personTransactions: Record<string, PersonTransaction[]>;
+  /**
+   * Net balance per person id (positive = they owe you), netted client-side
+   * from every ledger row. The People list reads this instead of
+   * person.balance, which the live DB trigger leaves stale until migration
+   * 014. A missing entry means no ledger rows (settled).
+   */
+  netByPerson: Record<string, number>;
 
   // Loading states
   isLoading: boolean;
@@ -67,8 +76,8 @@ export interface PeopleState {
   fetchTransactions: (personId: string) => Promise<void>;
 
   // Actions - CRUD
-  createPerson: (data: CreatePersonInput) => Promise<Person>;
-  updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
+  createPerson: (data: CreatePersonInput) => Promise<PersonSaveResult>;
+  updatePerson: (id: string, data: UpdatePersonInput) => Promise<PersonSaveResult>;
   deletePerson: (id: string) => Promise<void>;
 
   // Actions - Interest (ByajKhata pattern)
@@ -103,6 +112,7 @@ const initialState = {
   people: [],
   selectedPersonId: null,
   personTransactions: {},
+  netByPerson: {},
   isLoading: false,
   isLoadingPeople: false,
   isLoadingTransactions: false,
@@ -145,6 +155,21 @@ function currentBalance(
   return ledger ? computeNetBalance(ledger) : person.balance;
 }
 
+/** Drop the write-only phoneNotSaved flag before a person goes into state. */
+function stripSaveSignal(result: PersonSaveResult): Person {
+  const { phoneNotSaved: _phoneNotSaved, ...person } = result;
+  return person;
+}
+
+/** netByPerson with `delta` added to one person's entry. */
+function shiftNet(
+  net: Record<string, number>,
+  personId: string,
+  delta: number
+): Record<string, number> {
+  return { ...net, [personId]: 0 + roundMoney((net[personId] ?? 0) + delta) };
+}
+
 /**
  * After any ledger write: reload the ledger, the person (so person.balance
  * converges with the sync_person_balance trigger) and the people list.
@@ -178,8 +203,22 @@ export const usePeopleStore = create<PeopleState>()(
         try {
           // Filters pass through to the api layer, applied server-side
           // (type/search as params to list()).
-          const people = await peopleApi.list(filters);
-          set({ people, isLoadingPeople: false }, false, 'fetchPeople/success');
+          // One extra query for every ledger row, netted per person. Its
+          // failure must not hide the list, so it is caught on its own.
+          const [people, ledgerRows] = await Promise.all([
+            peopleApi.list(filters),
+            peopleApi.listLedgerRows().catch((ledgerError: unknown) => {
+              console.error('[People] Fetch ledger rows failed:', ledgerError);
+              return null;
+            }),
+          ]);
+          set(
+            ledgerRows
+              ? { people, netByPerson: computeNetByPerson(ledgerRows), isLoadingPeople: false }
+              : { people, isLoadingPeople: false },
+            false,
+            'fetchPeople/success'
+          );
         } catch (error) {
           console.error('[People] Fetch people failed:', error);
           const errorMessage = getErrorMessage(error);
@@ -236,6 +275,11 @@ export const usePeopleStore = create<PeopleState>()(
                 ...state.personTransactions,
                 [personId]: transactions,
               },
+              // A freshly loaded ledger is the most precise net for this person.
+              netByPerson: {
+                ...state.netByPerson,
+                [personId]: computeNetBalance(transactions),
+              },
               isLoadingTransactions: false,
             }),
             false,
@@ -278,7 +322,8 @@ export const usePeopleStore = create<PeopleState>()(
         );
 
         try {
-          const newPerson = await peopleApi.create(data);
+          const result = await peopleApi.create(data);
+          const newPerson = stripSaveSignal(result);
 
           // Replace temp with real person
           set(
@@ -294,7 +339,8 @@ export const usePeopleStore = create<PeopleState>()(
           // server is the source of truth — re-fetch the people list.
           await get().fetchPeople();
 
-          return newPerson;
+          // Caller shows phoneNotSaved (PHONE_NOT_SAVED_MESSAGE) if set.
+          return result;
         } catch (error) {
           console.error('[People] Create person failed:', error);
 
@@ -343,11 +389,12 @@ export const usePeopleStore = create<PeopleState>()(
 
         try {
           const result = await peopleApi.update(id, data);
+          const saved = stripSaveSignal(result);
 
           // Update with server response
           set(
             (state) => ({
-              people: state.people.map((p) => (p.id === id ? result : p)),
+              people: state.people.map((p) => (p.id === id ? saved : p)),
             }),
             false,
             'updatePerson/success'
@@ -377,7 +424,7 @@ export const usePeopleStore = create<PeopleState>()(
       },
 
       deletePerson: async (id: string) => {
-        const { people, personTransactions } = get();
+        const { people, personTransactions, netByPerson } = get();
 
         // Store previous state for rollback
         const previousPerson = people.find((p) => p.id === id);
@@ -393,6 +440,9 @@ export const usePeopleStore = create<PeopleState>()(
               Object.entries(state.personTransactions).filter(
                 ([pid]) => pid !== id
               )
+            ),
+            netByPerson: Object.fromEntries(
+              Object.entries(state.netByPerson).filter(([pid]) => pid !== id)
             ),
           }),
           false,
@@ -416,6 +466,10 @@ export const usePeopleStore = create<PeopleState>()(
                 personTransactions: previousTransactions
                   ? { ...state.personTransactions, [id]: previousTransactions }
                   : state.personTransactions,
+                netByPerson:
+                  id in netByPerson
+                    ? { ...state.netByPerson, [id]: netByPerson[id] }
+                    : state.netByPerson,
                 error: getErrorMessage(error),
               }),
               false,
@@ -489,6 +543,10 @@ export const usePeopleStore = create<PeopleState>()(
                   }
                 : p
             ),
+            netByPerson: {
+              ...state.netByPerson,
+              [personId]: 0 + roundMoney(balance + personTransactionDelta({ type, amount })),
+            },
           }),
           false,
           'recomputeInterest/success'
@@ -507,8 +565,7 @@ export const usePeopleStore = create<PeopleState>()(
       createPersonTransaction: async (
         data: CreatePersonTransactionInput
       ) => {
-        const { people, personTransactions } = get();
-        const person = people.find((p) => p.id === data.personId);
+        const { people, personTransactions, netByPerson } = get();
 
         // Optimistic entry (temp id until the API confirms)
         const tempId = `temp_ptxn_${Date.now()}`;
@@ -541,6 +598,11 @@ export const usePeopleStore = create<PeopleState>()(
                     transactionCount: p.transactionCount + 1,
                   }
                 : p
+            ),
+            netByPerson: shiftNet(
+              state.netByPerson,
+              data.personId,
+              personTransactionDelta(data)
             ),
           }),
           false,
@@ -577,6 +639,7 @@ export const usePeopleStore = create<PeopleState>()(
             {
               personTransactions,
               people,
+              netByPerson,
               error: getErrorMessage(error),
             } as Partial<PeopleState>,
             false,
@@ -592,7 +655,7 @@ export const usePeopleStore = create<PeopleState>()(
         transactionId: string,
         data: UpdatePersonTransactionInput
       ) => {
-        const { people, personTransactions } = get();
+        const { people, personTransactions, netByPerson } = get();
         const previous = (personTransactions[personId] || []).find(
           (t) => t.id === transactionId
         );
@@ -625,6 +688,7 @@ export const usePeopleStore = create<PeopleState>()(
                 ? { ...p, balance: roundMoney(p.balance + balanceShift) }
                 : p
             ),
+            netByPerson: shiftNet(state.netByPerson, personId, balanceShift),
           }),
           false,
           'updatePersonTransaction/optimistic'
@@ -657,6 +721,7 @@ export const usePeopleStore = create<PeopleState>()(
             {
               personTransactions,
               people,
+              netByPerson,
               error: getErrorMessage(error),
             } as Partial<PeopleState>,
             false,
@@ -671,7 +736,7 @@ export const usePeopleStore = create<PeopleState>()(
         personId: string,
         transactionId: string
       ) => {
-        const { people, personTransactions } = get();
+        const { people, personTransactions, netByPerson } = get();
         const previous = (personTransactions[personId] || []).find(
           (t) => t.id === transactionId
         );
@@ -697,6 +762,13 @@ export const usePeopleStore = create<PeopleState>()(
                     : p
                 )
               : state.people,
+            netByPerson: previous
+              ? shiftNet(
+                  state.netByPerson,
+                  personId,
+                  -personTransactionDelta(previous)
+                )
+              : state.netByPerson,
           }),
           false,
           'deletePersonTransaction/optimistic'
@@ -714,6 +786,7 @@ export const usePeopleStore = create<PeopleState>()(
             {
               personTransactions,
               people,
+              netByPerson,
               error: getErrorMessage(error),
             } as Partial<PeopleState>,
             false,

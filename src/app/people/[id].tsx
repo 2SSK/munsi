@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Linking,
   Platform,
+  ActionSheetIOS,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
@@ -22,6 +23,7 @@ import {
   StickyNote,
   Phone,
   Pencil,
+  BellRing,
 } from 'lucide-react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
@@ -36,6 +38,10 @@ import {
   usePeopleStore,
   useInterestSummary,
   computeNetBalance,
+  buildReminderMessage,
+  buildWhatsAppUrl,
+  buildSmsUrl,
+  PHONE_NOT_SAVED_MESSAGE,
   type UpdatePersonTransactionInput,
 } from '@/features/people';
 import type { PersonTransaction } from '@/types';
@@ -83,6 +89,17 @@ export default function PersonDetailScreen() {
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
+  // Explicit input colours (NativeWind's scheme can disagree with the app
+  // theme — ROADMAP "Theme: two sources of truth").
+  const inputColors = useMemo(
+    () => ({
+      style: { color: colors.foreground },
+      placeholderTextColor: colors['muted-foreground'],
+      cursorColor: colors.primary,
+      selectionColor: colors.primary,
+    }),
+    [colors]
+  );
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const person = usePeopleStore(
@@ -199,6 +216,64 @@ export default function PersonDetailScreen() {
     }
   }, [person?.phone]);
 
+  /** Open a reminder deep link; no canOpenURL gate (false negatives). */
+  const openReminderUrl = useCallback(
+    async (url: string | null, channel: 'WhatsApp' | 'SMS') => {
+      const phone = person?.phone?.trim() ?? '';
+      if (!url) {
+        Alert.alert(`Can't open ${channel}`, `"${phone}" isn't a phone number.`);
+        return;
+      }
+      try {
+        await Linking.openURL(url);
+      } catch (error) {
+        console.error(`[People] ${channel} reminder failed:`, error);
+        Alert.alert(
+          `Can't open ${channel}`,
+          channel === 'WhatsApp'
+            ? 'WhatsApp could not be opened on this device.'
+            : 'No messaging app could be opened on this device.'
+        );
+      }
+    },
+    [person?.phone]
+  );
+
+  const handleRemind = useCallback(() => {
+    const phone = person?.phone?.trim();
+    if (!person || !phone) return;
+    const message = buildReminderMessage(person.name, currentBalance, (value) =>
+      format(Math.abs(value))
+    );
+    const sendWhatsApp = () => openReminderUrl(buildWhatsAppUrl(phone, message), 'WhatsApp');
+    const sendSms = () =>
+      openReminderUrl(
+        buildSmsUrl(phone, message, Platform.select({ ios: 'ios', default: 'android' })),
+        'SMS'
+      );
+
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title: `Remind ${person.name}`,
+          options: ['Call', 'WhatsApp', 'SMS', 'Cancel'],
+          cancelButtonIndex: 3,
+        },
+        (index) => {
+          if (index === 0) handleCall();
+          else if (index === 1) sendWhatsApp();
+          else if (index === 2) sendSms();
+        }
+      );
+      return;
+    }
+    Alert.alert(`Remind ${person.name}`, message, [
+      { text: 'WhatsApp', onPress: sendWhatsApp },
+      { text: 'SMS', onPress: sendSms },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }, [person, currentBalance, format, openReminderUrl, handleCall]);
+
   const handleOpenEdit = useCallback(() => {
     if (!person) return;
     setEditName(person.name);
@@ -232,7 +307,12 @@ export default function PersonDetailScreen() {
       phone: editPhone.trim() || null,
       interestRate,
     })
-      .then(() => setShowEditSheet(false))
+      .then((result) => {
+        setShowEditSheet(false);
+        if (result.phoneNotSaved) {
+          Alert.alert('Phone not saved', PHONE_NOT_SAVED_MESSAGE);
+        }
+      })
       .catch((error) => {
         console.error('[People] Update person failed:', error);
         Alert.alert(
@@ -490,6 +570,17 @@ export default function PersonDetailScreen() {
             className="w-10 h-10 rounded-full bg-secondary items-center justify-center"
           >
             <Icon as={Phone} size={18} className="text-secondary-foreground" />
+          </TouchableOpacity>
+        ) : null}
+        {person.phone ? (
+          <TouchableOpacity
+            onPress={handleRemind}
+            activeOpacity={0.6}
+            accessibilityRole="button"
+            accessibilityLabel={`Send ${person.name} a reminder`}
+            className="w-10 h-10 rounded-full bg-secondary items-center justify-center"
+          >
+            <Icon as={BellRing} size={18} className="text-secondary-foreground" />
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity
@@ -914,6 +1005,7 @@ export default function PersonDetailScreen() {
                 onChangeText={setEditName}
                 placeholder="Enter name"
                 placeholderClassName="text-muted-foreground"
+                {...inputColors}
                 className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
               />
             </View>
@@ -926,6 +1018,7 @@ export default function PersonDetailScreen() {
                 onChangeText={setEditPhone}
                 placeholder="e.g., +91 98765 43210"
                 placeholderClassName="text-muted-foreground"
+                {...inputColors}
                 keyboardType="phone-pad"
                 textContentType="telephoneNumber"
                 autoComplete="tel"
@@ -941,6 +1034,7 @@ export default function PersonDetailScreen() {
                 onChangeText={setEditNote}
                 placeholder="e.g., Roommate, Friend"
                 placeholderClassName="text-muted-foreground"
+                {...inputColors}
                 className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
               />
             </View>
@@ -953,6 +1047,7 @@ export default function PersonDetailScreen() {
                 onChangeText={setEditRate}
                 placeholder="e.g., 2 for 2% per month"
                 placeholderClassName="text-muted-foreground"
+                {...inputColors}
                 keyboardType="decimal-pad"
                 className="bg-secondary rounded-xl h-11 px-4 font-mono text-[15px] text-foreground"
               />

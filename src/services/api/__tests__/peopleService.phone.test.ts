@@ -71,6 +71,38 @@ describe('ApiPeopleService phone column fallback', () => {
     expect(failing.insert).toHaveBeenCalledWith(expect.objectContaining({ phone: '12345' }));
     expect(ok.insert).toHaveBeenCalledWith(expect.not.objectContaining({ phone: expect.anything() }));
     expect(person.name).toBe('Ravi');
+    // The caller must be told the number was not stored (no silent drop).
+    expect(person.phoneNotSaved).toBe(true);
+  });
+
+  it('should flag phoneNotSaved on later writes that drop phone without a probe', async () => {
+    const failing = makeBuilder({ data: null, error: missingPhone });
+    const ok = makeBuilder({ data: row, error: null });
+    supabase.from.mockReturnValueOnce(failing).mockReturnValue(ok);
+
+    await service.create({ name: 'Ravi', phone: '12345' });
+    const updated = await service.update(undefined, 'p1', { phone: '999' });
+
+    expect(updated.phoneNotSaved).toBe(true);
+  });
+
+  it('should not flag phoneNotSaved when phone was stored', async () => {
+    const builder = makeBuilder({ data: { ...row, phone: '12345' }, error: null });
+    supabase.from.mockReturnValue(builder);
+
+    const person = await service.create({ name: 'Ravi', phone: '12345' });
+
+    expect(person.phoneNotSaved).toBeUndefined();
+  });
+
+  it('should not flag phoneNotSaved when clearing a phone on a missing column', async () => {
+    const failing = makeBuilder({ data: null, error: missingPhone });
+    const ok = makeBuilder({ data: row, error: null });
+    supabase.from.mockReturnValueOnce(failing).mockReturnValueOnce(ok);
+
+    const updated = await service.update(undefined, 'p1', { name: 'Ravi', phone: null });
+
+    expect(updated.phoneNotSaved).toBeUndefined();
   });
 
   it('should only probe once: later writes omit phone without a failing round-trip', async () => {

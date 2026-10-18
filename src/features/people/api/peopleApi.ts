@@ -30,10 +30,18 @@ import type {
   UpdatePersonTransactionInput,
   PersonFilters,
   PersonWithStats,
+  PersonSaveResult,
 } from '../types';
 import { apiPeopleService } from '@/services/api';
 import type { PersonEntity } from '@/services/types';
-import { calculatePersonStats } from '../utils';
+import { calculatePersonStats, type PersonLedgerRow } from '../utils';
+
+/** Person plus the service's phone-not-saved write signal. */
+function toSaveResult(person: PersonEntity): PersonSaveResult {
+  const result: PersonSaveResult = toPersonFromEntity(person);
+  if (person.phoneNotSaved) result.phoneNotSaved = true;
+  return result;
+}
 
 /**
  * Map a DB-backed PersonEntity onto the app Person shape (note is never null
@@ -120,14 +128,14 @@ const peopleApi = {
    * });
    * ```
    */
-  async create(data: CreatePersonInput): Promise<Person> {
+  async create(data: CreatePersonInput): Promise<PersonSaveResult> {
     const created = await apiPeopleService.create({
       name: data.name,
       note: data.note ?? null,
       interestRate: data.interestRate ?? null,
       phone: data.phone ?? null,
     });
-    return toPersonFromEntity(created);
+    return toSaveResult(created);
   },
 
   /**
@@ -137,14 +145,14 @@ const peopleApi = {
    * @param data - Partial person data to update
    * @returns Promise resolving to updated person
    */
-  async update(id: string, data: UpdatePersonInput): Promise<Person> {
+  async update(id: string, data: UpdatePersonInput): Promise<PersonSaveResult> {
     const updated = await apiPeopleService.update(undefined, id, {
       name: data.name,
       note: data.note,
       interestRate: data.interestRate,
       phone: data.phone,
     });
-    return toPersonFromEntity(updated);
+    return toSaveResult(updated);
   },
 
   /**
@@ -165,6 +173,14 @@ const peopleApi = {
    */
   async getTransactions(personId: string): Promise<PersonTransaction[]> {
     return apiPeopleService.getTransactions(undefined, personId);
+  },
+
+  /**
+   * Every ledger row of the user (person/type/amount), one query — the
+   * People list nets these per person (see computeNetByPerson).
+   */
+  async listLedgerRows(): Promise<PersonLedgerRow[]> {
+    return apiPeopleService.listLedgerRows();
   },
 
   /**

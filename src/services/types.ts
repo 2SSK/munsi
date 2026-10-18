@@ -432,6 +432,19 @@ export interface PersonEntity {
   interestRate?: number;
   /** Phone number (people.phone, migration 013); absent when unset */
   phone?: string;
+  /**
+   * Write-result signal, set only by create()/update(): a phone number was
+   * given but could not be stored because people.phone does not exist yet
+   * (migration 013 not applied). The rest of the row was saved.
+   */
+  phoneNotSaved?: true;
+}
+
+/** Minimal ledger row (people_transactions) for netting balances per person. */
+export interface PersonLedgerRowEntity {
+  personId: string;
+  type: 'credit' | 'debit';
+  amount: number;
 }
 
 /**
@@ -474,7 +487,7 @@ export interface CreatePersonData {
   note?: string | null;
   /** Monthly interest percentage; null/undefined leaves the column NULL */
   interestRate?: number | null;
-  /** Phone number; dropped silently if migration 013 is not applied yet */
+  /** Phone number; if migration 013 is not applied yet it is dropped and the result carries phoneNotSaved */
   phone?: string | null;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
@@ -487,7 +500,7 @@ export interface UpdatePersonData {
   name?: string;
   note?: string | null;
   interestRate?: number | null;
-  /** Pass null to clear; dropped if migration 013 is not applied yet */
+  /** Pass null to clear; dropped (result.phoneNotSaved) if migration 013 is not applied yet */
   phone?: string | null;
 }
 
@@ -527,6 +540,8 @@ export interface IPeopleService {
   update(userId: string | undefined, id: string, data: UpdatePersonData): Promise<PersonEntity>;
   delete(userId: string | undefined, id: string): Promise<void>;
   getTransactions(userId: string | undefined, personId: string): Promise<PersonTransactionEntity[]>;
+  /** Every ledger row of the user (person_id/type/amount) in one query */
+  listLedgerRows(userId?: string): Promise<PersonLedgerRowEntity[]>;
   createTransaction(data: CreatePersonTransactionData): Promise<PersonTransactionEntity>;
   updateTransaction(
     userId: string | undefined,

@@ -19,7 +19,13 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Icon } from "@/components/ui/icon";
 import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils";
-import { usePeopleStore, useFilteredPeople } from "@/features/people";
+import { getColors } from "@/shared/theme";
+import { useTheme } from "@/providers";
+import {
+  usePeopleStore,
+  useFilteredPeople,
+  PHONE_NOT_SAVED_MESSAGE,
+} from "@/features/people";
 
 export default function PeopleScreen() {
   const router = useRouter();
@@ -36,6 +42,23 @@ export default function PeopleScreen() {
   const createPerson = usePeopleStore((state) => state.createPerson);
   const isLoadingPeople = usePeopleStore((state) => state.isLoadingPeople);
   const error = usePeopleStore((state) => state.error);
+  // Net per person from the ledger (positive = they owe you); people.balance
+  // is not trusted (the live trigger leaves it at 0 until migration 014).
+  const netByPerson = usePeopleStore((state) => state.netByPerson);
+
+  // Explicit colours: NativeWind's scheme can disagree with the app theme
+  // (ROADMAP "Theme: two sources of truth"), which left typed text unreadable.
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
+  const inputColors = useMemo(
+    () => ({
+      style: { color: colors.foreground },
+      placeholderTextColor: colors["muted-foreground"],
+      cursorColor: colors.primary,
+      selectionColor: colors.primary,
+    }),
+    [colors]
+  );
 
   const { format } = useCurrency();
 
@@ -79,7 +102,10 @@ export default function PeopleScreen() {
       phone: newPersonPhone.trim() || undefined,
       interestRate,
     })
-      .then(() => {
+      .then((result) => {
+        if (result.phoneNotSaved) {
+          Alert.alert("Phone not saved", PHONE_NOT_SAVED_MESSAGE);
+        }
         setShowAddSheet(false);
         setNewPersonName("");
         setNewPersonNote("");
@@ -117,7 +143,8 @@ export default function PeopleScreen() {
             onChangeText={setSearchQuery}
             placeholder="Search people..."
             placeholderClassName="text-muted-foreground"
-            className="w-full bg-secondary text-foreground rounded-xl pl-9 pr-4 h-10 text-sm border-0"
+            {...inputColors}
+            className="w-full bg-secondary text-foreground rounded-xl pl-9 pr-4 h-10 text-[15px] border-0"
           />
         </View>
       </View>
@@ -153,7 +180,9 @@ export default function PeopleScreen() {
           </View>
         ) : filteredPeople.length > 0 ? (
           <View className="bg-card rounded-2xl border border-border overflow-hidden">
-            {filteredPeople.map((person, index) => (
+            {filteredPeople.map((person, index) => {
+              const net = netByPerson[person.id] ?? 0;
+              return (
               <TouchableOpacity
                 key={person.id}
                 onPress={() => router.push(`/people/${person.id}`)}
@@ -188,22 +217,18 @@ export default function PeopleScreen() {
 
                 {/* Balance: amount carries the colour, the label stays quiet */}
                 <View className="items-end">
-                  {person.balance !== 0 ? (
+                  {net !== 0 ? (
                     <Text
                       className={cn(
                         "font-mono text-[14px] tabular-nums",
-                        person.balance > 0 ? "text-success" : "text-expense",
+                        net > 0 ? "text-success" : "text-expense",
                       )}
                     >
-                      {formatCurrency(person.balance)}
+                      {formatCurrency(net)}
                     </Text>
                   ) : null}
                   <Text className="text-[12px] text-muted-foreground mt-0.5">
-                    {person.balance > 0
-                      ? "owes you"
-                      : person.balance < 0
-                        ? "you owe"
-                        : "settled"}
+                    {net > 0 ? "owes you" : net < 0 ? "you owe" : "settled"}
                   </Text>
                 </View>
 
@@ -213,7 +238,8 @@ export default function PeopleScreen() {
                   className="text-muted-foreground"
                 />
               </TouchableOpacity>
-            ))}
+              );
+            })}
           </View>
         ) : searchQuery ? (
           <View className="items-center justify-center py-20">
@@ -265,6 +291,7 @@ export default function PeopleScreen() {
               onChangeText={setNewPersonName}
               placeholder="Enter name"
               placeholderClassName="text-muted-foreground"
+              {...inputColors}
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
             />
           </View>
@@ -278,6 +305,7 @@ export default function PeopleScreen() {
               onChangeText={setNewPersonPhone}
               placeholder="e.g., +91 98765 43210"
               placeholderClassName="text-muted-foreground"
+              {...inputColors}
               keyboardType="phone-pad"
               textContentType="telephoneNumber"
               autoComplete="tel"
@@ -294,6 +322,7 @@ export default function PeopleScreen() {
               onChangeText={setNewPersonNote}
               placeholder="e.g., Roommate, Friend"
               placeholderClassName="text-muted-foreground"
+              {...inputColors}
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
             />
           </View>
@@ -307,6 +336,7 @@ export default function PeopleScreen() {
               onChangeText={setNewPersonInterestRate}
               placeholder="e.g., 2 for 2% per month"
               placeholderClassName="text-muted-foreground"
+              {...inputColors}
               keyboardType="decimal-pad"
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
             />

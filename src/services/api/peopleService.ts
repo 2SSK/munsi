@@ -16,7 +16,9 @@
  *   code ships. Reads use select('*'), which never names the column, so they
  *   work either way. Writes include phone only while the column is not known
  *   to be missing; a PostgREST "unknown column" error (PGRST204 / 42703)
- *   flips a module-level flag and the write is retried without it.
+ *   flips a module-level flag and the write is retried without it. A write
+ *   that had to drop a number returns the entity with `phoneNotSaved: true`
+ *   so the UI can tell the user (never a silent drop).
  * - date = occurred_at.slice(0, 10).
  * - Interest (ByajKhata) is persisted: people.interest_rate holds the monthly
  *   percentage, and people_transactions.category marks a ledger entry as a
@@ -35,6 +37,7 @@ import type {
   PersonEntity,
   PersonTransactionEntity,
   PersonTransactionCategory,
+  PersonLedgerRowEntity,
   PersonListParams,
   CreatePersonData,
   UpdatePersonData,
@@ -95,30 +98,33 @@ function notePhoneColumn(row: unknown): void {
 async function writeWithPhoneFallback<T>(
   payload: Record<string, unknown>,
   run: (payload: Record<string, unknown>) => PromiseLike<{ data: T | null; error: unknown }>
-): Promise<{ data: T | null; error: unknown }> {
+): Promise<{ data: T | null; error: unknown; phoneNotSaved: boolean }> {
   const hasPhone = 'phone' in payload;
+  // Only a real number counts as "not saved"; dropping a clear (null) loses nothing.
+  const droppingValue = hasPhone && payload.phone != null;
   const withoutPhone = (): Record<string, unknown> => {
     const { phone: _phone, ...rest } = payload;
     return rest;
   };
+  const dropped = async () => ({ ...(await run(withoutPhone())), phoneNotSaved: droppingValue });
 
-  if (!hasPhone) return run(payload);
-  if (phoneColumnSupported === false) return run(withoutPhone());
+  if (!hasPhone) return { ...(await run(payload)), phoneNotSaved: false };
+  if (phoneColumnSupported === false) return dropped();
 
   const first = await run(payload);
   if (first.error && isMissingPhoneColumnError(first.error)) {
     phoneColumnSupported = false;
     console.warn('[People] people.phone column missing (migration 013 not applied); saving without phone');
-    return run(withoutPhone());
+    return dropped();
   }
-  return first;
+  return { ...first, phoneNotSaved: false };
 }
 
 type PersonTransactionRow = {
   id: string;
   person_id: string;
   description: string;
-  amount: number;
+  amount: number | string;
   type: string;
   occurred_at: string;
   category: string | null;
@@ -156,6 +162,11 @@ export function toPersonTransaction(row: PersonTransactionRow): PersonTransactio
       ? (row.category as PersonTransactionCategory)
       : undefined,
   };
+}
+
+/** Attach the phoneNotSaved write signal (only when true). */
+function withPhoneSignal(entity: PersonEntity, phoneNotSaved: boolean): PersonEntity {
+  return phoneNotSaved ? { ...entity, phoneNotSaved: true } : entity;
 }
 
 /** Trim a phone number; empty → null (clears the column). */
@@ -233,7 +244,7 @@ export class ApiPeopleService implements IPeopleService {
     const phone = normalizePhone(data.phone);
     if (phone) payload.phone = phone;
 
-    const { data: row, error } = await writeWithPhoneFallback(payload, (body) =>
+    const { data: row, error, phoneNotSaved } = await writeWithPhoneFallback(payload, (body) =>
       supabase.from('people').insert(body).select('*').single()
     );
 
@@ -243,7 +254,7 @@ export class ApiPeopleService implements IPeopleService {
     if (!row) {
       throw ServiceError.notFound('Person');
     }
-    return toPerson(row as unknown as PersonRow);
+    return withPhoneSignal(toPerson(row as unknown as PersonRow), phoneNotSaved);
   }
 
   /**
@@ -262,7 +273,7 @@ export class ApiPeopleService implements IPeopleService {
     if (data.interestRate !== undefined) patch.interest_rate = data.interestRate;
     if (data.phone !== undefined) patch.phone = normalizePhone(data.phone);
 
-    const { data: row, error } = await writeWithPhoneFallback(patch, (body) =>
+    const { data: row, error, phoneNotSaved } = await writeWithPhoneFallback(patch, (body) =>
       supabase
         .from('people')
         .update(body)
@@ -278,7 +289,7 @@ export class ApiPeopleService implements IPeopleService {
     if (!row) {
       throw ServiceError.notFound('Person', id);
     }
-    return toPerson(row as unknown as PersonRow);
+    return withPhoneSignal(toPerson(row as unknown as PersonRow), phoneNotSaved);
   }
 
   /**
@@ -320,6 +331,31 @@ export class ApiPeopleService implements IPeopleService {
       throw toServiceError(error, 'PeopleService.getTransactions');
     }
     return ((data ?? []) as unknown as PersonTransactionRow[]).map(toPersonTransaction);
+  }
+
+  /**
+   * Every ledger row of the user, only what netting needs, in ONE query. The
+   * People list nets these per person client-side instead of trusting
+   * people.balance (the live trigger leaves it stale until migration 014).
+   */
+  async listLedgerRows(userId?: string): Promise<PersonLedgerRowEntity[]> {
+    const uid = await requireUserId(userId);
+
+    const { data, error } = await supabase
+      .from('people_transactions')
+      .select('person_id, type, amount')
+      .eq('user_id', uid);
+
+    if (error) {
+      throw toServiceError(error, 'PeopleService.listLedgerRows');
+    }
+    return ((data ?? []) as unknown as Array<Pick<PersonTransactionRow, 'person_id' | 'type' | 'amount'>>).map(
+      (row) => ({
+        personId: row.person_id,
+        type: row.type === 'debit' ? 'debit' : 'credit',
+        amount: Number(row.amount),
+      })
+    );
   }
 
   /**

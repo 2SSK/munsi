@@ -22,11 +22,11 @@
  */
 
 import { useCallback, useState } from 'react';
-import type { Person } from '@/types';
 import type {
   CreatePersonInput,
   UpdatePersonInput,
   UsePeopleActionsReturn,
+  PersonSaveResult,
 } from '../types';
 import { usePeopleStore, useIsLoading } from '../stores/peopleStore';
 
@@ -55,7 +55,7 @@ export function usePeopleActions(): UsePeopleActionsReturn {
     useIsLoading() || isLoadingPeople || isCreating || isUpdating || isDeleting;
 
   const createPerson = useCallback(
-    async (data: CreatePersonInput): Promise<Person> => {
+    async (data: CreatePersonInput): Promise<PersonSaveResult> => {
       setIsCreating(true);
       try {
         const person = await createPersonInStore(data);
@@ -68,7 +68,7 @@ export function usePeopleActions(): UsePeopleActionsReturn {
   );
 
   const updatePerson = useCallback(
-    async (id: string, data: UpdatePersonInput): Promise<Person> => {
+    async (id: string, data: UpdatePersonInput): Promise<PersonSaveResult> => {
       setIsUpdating(true);
       try {
         const person = await updatePersonInStore(id, data);

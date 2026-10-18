@@ -13,6 +13,7 @@ import { peopleApi } from '../../api/peopleApi';
 jest.mock('../../api/peopleApi', () => ({
   peopleApi: {
     list: jest.fn(),
+    listLedgerRows: jest.fn().mockResolvedValue([]),
     getById: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),

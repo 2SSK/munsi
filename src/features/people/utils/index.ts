@@ -121,12 +121,40 @@ function roundMoney(value: number): number {
  *
  * @param transactions - The person's ledger entries (any order)
  */
-export function computeNetBalance(transactions: PersonTransaction[]): number {
+export function computeNetBalance(
+  transactions: ReadonlyArray<Pick<PersonTransaction, 'type' | 'amount'>>
+): number {
   let balance = 0;
   for (const t of transactions) {
     balance += personTransactionDelta(t);
   }
-  return roundMoney(balance);
+  // `0 +` folds -0 to 0 so a settled person never renders as "-0".
+  return 0 + roundMoney(balance);
+}
+
+/** Minimal ledger row needed to compute balances (one query for all people). */
+export type PersonLedgerRow = Pick<PersonTransaction, 'personId' | 'type' | 'amount'>;
+
+/**
+ * Net balance per person (positive = they owe you) from ALL of the user's
+ * ledger rows. Groups by person and reuses computeNetBalance, so the list and
+ * the detail screen always agree. People with no rows are absent from the map
+ * (callers treat a missing entry as 0 / settled).
+ */
+export function computeNetByPerson(
+  rows: ReadonlyArray<PersonLedgerRow>
+): Record<string, number> {
+  const byPerson = new Map<string, PersonLedgerRow[]>();
+  for (const row of rows) {
+    const list = byPerson.get(row.personId);
+    if (list) list.push(row);
+    else byPerson.set(row.personId, [row]);
+  }
+  const net: Record<string, number> = {};
+  for (const [personId, list] of byPerson) {
+    net[personId] = computeNetBalance(list);
+  }
+  return net;
 }
 
 // ==========================================
@@ -475,3 +503,9 @@ export function isValidPersonNote(note: string | undefined): boolean {
   if (!note) return true;
   return note.length <= 500;
 }
+
+// ==========================================
+// Reminders (WhatsApp / SMS)
+// ==========================================
+
+export * from './reminder';

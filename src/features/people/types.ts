@@ -42,6 +42,17 @@ export interface CreatePersonInput {
 }
 
 /**
+ * Result of a person create/update. `phoneNotSaved` is true when a phone
+ * number was given but the database could not store it yet (people.phone is
+ * added by migration 013); everything else was saved. Never stored in state.
+ */
+export type PersonSaveResult = Person & { phoneNotSaved?: boolean };
+
+/** User-facing explanation for a PersonSaveResult with phoneNotSaved. */
+export const PHONE_NOT_SAVED_MESSAGE =
+  "Saved, but the phone number couldn't be stored yet — the database update (migration 013) hasn't been applied.";
+
+/**
  * Input for updating an existing person
  * All fields are optional except the ID would be passed separately
  */
@@ -207,8 +218,8 @@ export interface PeopleState {
   fetchPerson: (id: string) => Promise<Person | null>;
   
   // Actions - CRUD
-  createPerson: (data: CreatePersonInput) => Promise<Person>;
-  updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
+  createPerson: (data: CreatePersonInput) => Promise<PersonSaveResult>;
+  updatePerson: (id: string, data: UpdatePersonInput) => Promise<PersonSaveResult>;
   deletePerson: (id: string) => Promise<void>;
 
   // Actions - Interest (ByajKhata pattern)
@@ -266,8 +277,8 @@ export interface UsePersonReturn {
  * Return type for usePeopleActions hook
  */
 export interface UsePeopleActionsReturn {
-  createPerson: (data: CreatePersonInput) => Promise<Person>;
-  updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
+  createPerson: (data: CreatePersonInput) => Promise<PersonSaveResult>;
+  updatePerson: (id: string, data: UpdatePersonInput) => Promise<PersonSaveResult>;
   deletePerson: (id: string) => Promise<void>;
   isLoading: boolean;
   error: string | null;
