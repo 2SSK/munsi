@@ -55,7 +55,7 @@ export default function LoginScreen() {
             Munsi
           </Text>
           <Text className="text-[15px] text-muted-foreground mt-2 text-center">
-            Money, business and people — in one place.
+            Your munshi ji for money, business and people.
           </Text>
         </Animated.View>
       </View>
