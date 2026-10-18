@@ -13,7 +13,7 @@ import { buildStatementHtml, statementFileName, type StatementInput } from './bu
 
 /**
  * printToFileAsync writes a random UUID name; give the PDF a readable one
- * (`hisaab-YYYY-MM.pdf`) in the cache dir. Falls back to the original URI if
+ * (`hisaab-YYYY-MM.pdf` / `hisaab-{from}_to_{to}.pdf`) in the cache dir. Falls back to the original URI if
  * the move fails — a badly named file beats no file.
  */
 function renameForSharing(uri: string, fileName: string): string {
@@ -30,7 +30,7 @@ function renameForSharing(uri: string, fileName: string): string {
 }
 
 /**
- * Render the month's statement to PDF and open the share sheet.
+ * Render the period's statement to PDF and open the share sheet.
  * Never throws: failures surface as an Alert.
  *
  * @returns true when the share sheet was opened
@@ -51,7 +51,7 @@ export async function exportStatement(input: StatementInput): Promise<boolean> {
     }
 
     const { uri } = await Print.printToFileAsync({ html });
-    const fileName = statementFileName(input.month);
+    const fileName = statementFileName(input.period);
     const shareUri = renameForSharing(uri, fileName);
 
     await Sharing.shareAsync(shareUri, {

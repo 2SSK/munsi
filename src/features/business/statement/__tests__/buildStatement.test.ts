@@ -7,6 +7,10 @@ import {
   type StatementCategory,
   type StatementInput,
 } from '../buildStatementHtml';
+import { monthPeriod, periodLabel } from '../periods';
+
+const OCT = monthPeriod('2026-10');
+const range = (from: string, to: string) => ({ from, to, label: periodLabel(from, to) });
 
 const makeBusiness = (overrides: Partial<Business> = {}): Business => ({
   id: 'biz_1',
@@ -48,7 +52,7 @@ const baseInput = (overrides: Partial<StatementInput> = {}): StatementInput => (
   businesses: [makeBusiness(), makeBusiness({ id: 'biz_2', name: 'Tuition' })],
   transactions: [],
   categories: CATEGORIES,
-  month: '2026-10',
+  period: OCT,
   formatCurrency: fmt,
   generatedAt: new Date(2026, 9, 18, 14, 5),
   scope: 'all',
@@ -68,7 +72,7 @@ describe('buildStatementModel', () => {
       }),
     );
     expect(model.totals).toEqual({ income: 700, expense: 0, net: 700, count: 2 });
-    expect(model.monthLabel).toBe('October 2026');
+    expect(model.periodLabel).toBe('October 2026');
     expect(model.title).toBe('Hisaab statement · October 2026');
   });
 
@@ -213,6 +217,74 @@ describe('buildStatementModel', () => {
   });
 });
 
+describe('buildStatementModel with arbitrary periods', () => {
+  it('covers a Monday–Sunday week only', () => {
+    const model = buildStatementModel(
+      baseInput({
+        period: range('2026-10-12', '2026-10-18'),
+        transactions: [
+          makeTxn({ type: 'income', amount: 1, date: '2026-10-11' }),
+          makeTxn({ type: 'income', amount: 10, date: '2026-10-12' }),
+          makeTxn({ type: 'expense', amount: 3, date: '2026-10-15' }),
+          makeTxn({ type: 'income', amount: 20, date: '2026-10-18' }),
+          makeTxn({ type: 'income', amount: 100, date: '2026-10-19' }),
+        ],
+      }),
+    );
+    expect(model.totals).toEqual({ income: 30, expense: 3, net: 27, count: 3 });
+    expect(model.title).toBe('Hisaab statement · 12–18 Oct 2026');
+  });
+
+  it('spans two months with one running balance from 0 at `from`', () => {
+    const model = buildStatementModel(
+      baseInput({
+        period: range('2026-09-01', '2026-10-15'),
+        transactions: [
+          makeTxn({ type: 'income', amount: 999, date: '2026-08-31' }),
+          makeTxn({ type: 'income', amount: 500, date: '2026-09-10' }),
+          makeTxn({ type: 'expense', amount: 200, date: '2026-09-30' }),
+          makeTxn({ type: 'income', amount: 50, date: '2026-10-15' }),
+          makeTxn({ type: 'income', amount: 999, date: '2026-10-16' }),
+        ],
+      }),
+    );
+    expect(model.sections[0].rows.map((r) => r.balance)).toEqual([500, 300, 350]);
+    expect(model.title).toBe('Hisaab statement · 1 Sep – 15 Oct 2026');
+  });
+
+  it('includes both bounds and compares by the date text (timestamps too)', () => {
+    const model = buildStatementModel(
+      baseInput({
+        period: range('2026-10-05', '2026-10-06'),
+        transactions: [
+          makeTxn({ type: 'income', amount: 1, date: '2026-10-04T23:59:59Z' }),
+          makeTxn({ type: 'income', amount: 2, date: '2026-10-05T00:00:00Z' }),
+          makeTxn({ type: 'income', amount: 4, date: '2026-10-06T23:59:59Z' }),
+          makeTxn({ type: 'income', amount: 8, date: '2026-10-07' }),
+        ],
+      }),
+    );
+    expect(model.totals.income).toBe(6);
+    expect(model.sections[0].rows.map((r) => r.date)).toEqual(['2026-10-05', '2026-10-06']);
+  });
+
+  it('returns an empty model for a range with no entries', () => {
+    const model = buildStatementModel(
+      baseInput({
+        period: range('2026-10-13', '2026-10-19'),
+        transactions: [makeTxn({ type: 'income', amount: 5, date: '2026-10-20' })],
+      }),
+    );
+    expect(model.totals).toEqual({ income: 0, expense: 0, net: 0, count: 0 });
+    expect(model.sections).toEqual([]);
+    const html = buildStatementHtml(
+      baseInput({ period: range('2026-10-13', '2026-10-19'), transactions: [] }),
+    );
+    expect(html).toContain('No entries in this period');
+    expect(html).toContain('13–19 Oct 2026');
+  });
+});
+
 describe('escapeHtml', () => {
   it('escapes the five HTML-significant characters', () => {
     expect(escapeHtml(`<a href="x">Tom & Jerry's</a>`)).toBe(
@@ -222,8 +294,17 @@ describe('escapeHtml', () => {
 });
 
 describe('statementFileName', () => {
-  it('names the PDF after the month', () => {
-    expect(statementFileName('2026-10')).toBe('hisaab-2026-10.pdf');
+  it('names the PDF after the month for an exact calendar month', () => {
+    expect(statementFileName(OCT)).toBe('hisaab-2026-10.pdf');
+  });
+
+  it('names other ranges from_to_to', () => {
+    expect(statementFileName(range('2026-10-12', '2026-10-18'))).toBe(
+      'hisaab-2026-10-12_to_2026-10-18.pdf',
+    );
+    expect(statementFileName(range('2026-10-01', '2026-10-30'))).toBe(
+      'hisaab-2026-10-01_to_2026-10-30.pdf',
+    );
   });
 });
 

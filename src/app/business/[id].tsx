@@ -39,8 +39,15 @@ import {
   BUSINESS_INCOME_PARENT_ID,
 } from '@/features/business';
 import type { BusinessTransaction, UpdateBusinessTransactionInput } from '@/features/business';
-import { StatementExportButton } from '@/features/business/components/StatementExportButton';
-import { useStatementExport } from '@/features/business/statement';
+import {
+  StatementExportButton,
+  type StatementPeriodOption,
+} from '@/features/business/components/StatementExportButton';
+import {
+  monthPeriod,
+  useStatementExport,
+  type StatementPeriod,
+} from '@/features/business/statement';
 import { useCategories } from '@/features/categories';
 import { useCurrency } from '@/features/settings';
 
@@ -155,9 +162,10 @@ export default function BusinessDetailScreen() {
   const { format } = useCurrency();
   const formatCurrency = (value: number) => format(Math.abs(value));
 
-  // Statement export: the month on the switcher, this source only.
+  // Statement export: period picked in the sheet, this source only. "This
+  // month" is the calendar month; the switcher's month is offered separately.
   const { isExporting, exportNow } = useStatementExport();
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback((period: StatementPeriod) => {
     if (!id) return;
     void exportNow(() => {
       const state = useBusinessStore.getState();
@@ -165,13 +173,26 @@ export default function BusinessDetailScreen() {
         businesses: state.businesses,
         transactions: state.transactions,
         categories,
-        month: pnlMonth,
+        period,
         formatCurrency: format,
         generatedAt: new Date(),
         scope: id,
       };
     });
-  }, [exportNow, id, categories, pnlMonth, format]);
+  }, [exportNow, id, categories, format]);
+  const statementExtraOptions = useMemo<StatementPeriodOption[] | undefined>(
+    () =>
+      pnlMonth === monthKey(new Date())
+        ? undefined
+        : [
+            {
+              key: 'selected-month',
+              title: `Selected month (${monthLabel(pnlMonth)})`,
+              period: monthPeriod(pnlMonth),
+            },
+          ],
+    [pnlMonth],
+  );
 
   // The list follows the month switcher, newest first — same filter as the P&L.
   const monthTransactions = useMemo(
@@ -400,9 +421,9 @@ export default function BusinessDetailScreen() {
           </Text>
         </View>
         <StatementExportButton
-          onPress={handleExport}
+          onSelectPeriod={handleExport}
           isExporting={isExporting}
-          accessibilityLabel={`Download ${monthLabel(pnlMonth)} statement`}
+          extraOptions={statementExtraOptions}
         />
       </View>
 

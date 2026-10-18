@@ -3,6 +3,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { exportStatement } from '../exportStatement';
 import type { StatementInput } from '../buildStatementHtml';
+import { monthPeriod } from '../periods';
 
 jest.mock('expo-print', () => ({
   printToFileAsync: jest.fn(),
@@ -26,7 +27,7 @@ const input: StatementInput = {
   businesses: [],
   transactions: [],
   categories: [],
-  month: '2026-10',
+  period: monthPeriod('2026-10'),
   formatCurrency: (v) => String(v),
   generatedAt: new Date(2026, 9, 18),
   scope: 'all',
@@ -39,7 +40,7 @@ describe('exportStatement', () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
-  it('prints to PDF, renames it hisaab-YYYY-MM.pdf and shares it as a PDF', async () => {
+  it('prints to PDF, renames it hisaab-YYYY-MM.pdf for a calendar month and shares it as a PDF', async () => {
     (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
     (Print.printToFileAsync as jest.Mock).mockResolvedValue({ uri: 'file:///cache/Print/abc.pdf' });
 
@@ -52,6 +53,16 @@ describe('exportStatement', () => {
       UTI: 'com.adobe.pdf',
       dialogTitle: 'Share hisaab-2026-10.pdf',
     });
+  });
+
+  it('names non-month ranges hisaab-{from}_to_{to}.pdf', async () => {
+    (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
+    (Print.printToFileAsync as jest.Mock).mockResolvedValue({ uri: 'file:///cache/Print/abc.pdf' });
+    await exportStatement({ ...input, period: { from: '2026-10-12', to: '2026-10-18', label: '12–18 Oct 2026' } });
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(
+      'file:///cache/hisaab-2026-10-12_to_2026-10-18.pdf',
+      expect.objectContaining({ dialogTitle: 'Share hisaab-2026-10-12_to_2026-10-18.pdf' }),
+    );
   });
 
   it('alerts and skips printing when sharing is unavailable', async () => {

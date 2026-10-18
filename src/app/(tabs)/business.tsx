@@ -24,20 +24,10 @@ import {
   IncomeSourceType,
 } from "@/features/business";
 import { StatementExportButton } from "@/features/business/components/StatementExportButton";
-import { useStatementExport } from "@/features/business/statement";
+import { useStatementExport, type StatementPeriod } from "@/features/business/statement";
 import useCategoryStore from "@/features/categories/stores/useCategoryStore";
 import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils";
-
-function currentMonthKey(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
-const MONTH_LABELS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
 
 export default function BusinessScreen() {
   const router = useRouter();
@@ -58,17 +48,17 @@ export default function BusinessScreen() {
   const { format } = useCurrency();
   const formatCurrency = (value: number) => format(Math.abs(value));
 
-  // Statement export: current month, all sources. Reads store snapshots at
-  // tap time (categories come from the persisted store — no extra fetch).
+  // Statement export: period picked in the sheet, all sources. Reads store
+  // snapshots at tap time (categories come from the persisted store — no extra fetch).
   const { isExporting, exportNow } = useStatementExport();
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback((period: StatementPeriod) => {
     void exportNow(() => {
       const { businesses: allBusinesses, transactions } = useBusinessStore.getState();
       return {
         businesses: allBusinesses,
         transactions,
         categories: useCategoryStore.getState().categories,
-        month: currentMonthKey(),
+        period,
         formatCurrency: format,
         generatedAt: new Date(),
         scope: "all",
@@ -77,13 +67,11 @@ export default function BusinessScreen() {
   }, [exportNow, format]);
 
   useLayoutEffect(() => {
-    const monthName = MONTH_LABELS[new Date().getMonth()];
     navigation.setOptions({
       headerRight: () => (
         <StatementExportButton
-          onPress={handleExport}
+          onSelectPeriod={handleExport}
           isExporting={isExporting}
-          accessibilityLabel={`Download ${monthName} statement`}
           className="mr-4"
         />
       ),

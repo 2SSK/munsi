@@ -1,7 +1,7 @@
 /**
- * Hisaab monthly statement — pure model + HTML rendering.
+ * Hisaab statement — pure model + HTML rendering.
  *
- * `buildStatementModel` does all the maths (month filter, passbook rows with
+ * `buildStatementModel` does all the maths (period filter, passbook rows with
  * running balances, totals, spending by category) so it can be unit tested
  * directly; `buildStatementHtml` only renders that model into a print-ready
  * A4 document for expo-print. No side effects, no React Native imports.
@@ -11,6 +11,9 @@
 
 import { UNCATEGORIZED_KEY } from '../utils';
 import type { Business, BusinessTransaction } from '../types';
+import { isCalendarMonth, type StatementPeriod } from './periods';
+
+export type { StatementPeriod } from './periods';
 
 // ==========================================
 // Types
@@ -26,11 +29,11 @@ export interface StatementCategory {
 export interface StatementInput {
   /** Sources (live-stats variants are fine; only id/name are read). */
   businesses: Business[];
-  /** All business transactions; filtered to `month` here. */
+  /** All business transactions; filtered to `period` here. */
   transactions: BusinessTransaction[];
   categories: StatementCategory[];
-  /** 'YYYY-MM' */
-  month: string;
+  /** Inclusive date range + label. */
+  period: StatementPeriod;
   /** Formats a non-negative amount (signs are added by the renderer). */
   formatCurrency: (value: number) => string;
   generatedAt: Date;
@@ -47,7 +50,7 @@ export interface StatementRow {
   category: string;
   amountIn: number;
   amountOut: number;
-  /** Running balance for the source, starting at 0 at month start. */
+  /** Running balance for the source, starting at 0 at `period.from`. */
   balance: number;
 }
 
@@ -64,13 +67,13 @@ export interface CategorySpend {
   key: string;
   label: string;
   amount: number;
-  /** Share of the month's total spent, 0–100. */
+  /** Share of the period's total spent, 0–100. */
   percent: number;
 }
 
 export interface StatementModel {
-  month: string;
-  monthLabel: string;
+  period: StatementPeriod;
+  periodLabel: string;
   title: string;
   generatedAt: Date;
   scopeLabel: string;
@@ -83,9 +86,9 @@ export interface StatementModel {
 // Helpers
 // ==========================================
 
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+const SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
 const UNCATEGORIZED_LABEL = 'Uncategorized';
@@ -94,11 +97,6 @@ const UNCATEGORIZED_LABEL = 'Uncategorized';
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
-
-function monthLabelOf(month: string): string {
-  const [y, m] = month.split('-').map(Number);
-  return `${MONTHS[m - 1] ?? month} ${y}`;
-}
 
 /** Escape text for safe interpolation into HTML content or attributes. */
 export function escapeHtml(value: string): string {
@@ -110,9 +108,14 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/** File name for the exported PDF, e.g. `hisaab-2026-10.pdf`. */
-export function statementFileName(month: string): string {
-  return `hisaab-${month}.pdf`;
+/**
+ * File name for the exported PDF: `hisaab-2026-10.pdf` for an exact calendar
+ * month, else `hisaab-2026-10-12_to_2026-10-18.pdf`.
+ */
+export function statementFileName(period: Pick<StatementPeriod, 'from' | 'to'>): string {
+  return isCalendarMonth(period)
+    ? `hisaab-${period.from.slice(0, 7)}.pdf`
+    : `hisaab-${period.from}_to_${period.to}.pdf`;
 }
 
 function categoryLabeler(categories: StatementCategory[]): (id?: string) => string {
@@ -136,17 +139,20 @@ function chronological(a: BusinessTransaction, b: BusinessTransaction): number {
 // ==========================================
 
 /**
- * Numbers and rows for one month's statement. Month membership uses the same
- * `date.startsWith('YYYY-MM')` test as `withLiveStats` and the detail screen.
+ * Numbers and rows for one period's statement. Membership compares the
+ * transaction's date text (first 10 chars, 'YYYY-MM-DD') against the
+ * inclusive bounds — the same text bucketing the rest of the app uses.
  */
 export function buildStatementModel(input: StatementInput): StatementModel {
-  const { businesses, transactions, categories, month, generatedAt, scope } = input;
+  const { businesses, transactions, categories, period, generatedAt, scope } = input;
+  const { from, to } = period;
   const labelFor = categoryLabeler(categories);
 
   const scoped = scope === 'all' ? businesses : businesses.filter((b) => b.id === scope);
   const byBusiness = new Map<string, BusinessTransaction[]>(scoped.map((b) => [b.id, []]));
   for (const txn of transactions) {
-    if (!txn.date.startsWith(month)) continue;
+    const day = txn.date.slice(0, 10);
+    if (day < from || day > to) continue;
     byBusiness.get(txn.businessId)?.push(txn);
   }
 
@@ -209,14 +215,13 @@ export function buildStatementModel(input: StatementInput): StatementModel {
     }))
     .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
 
-  const monthLabel = monthLabelOf(month);
   const scopeLabel =
     scope === 'all' ? 'All sources' : (scoped[0]?.name ?? 'Unknown source');
 
   return {
-    month,
-    monthLabel,
-    title: `Hisaab statement · ${monthLabel}`,
+    period,
+    periodLabel: period.label,
+    title: `Hisaab statement · ${period.label}`,
     generatedAt,
     scopeLabel,
     totals: {
@@ -303,8 +308,6 @@ tr.subtotal td { font-weight: 600; border-bottom: none; border-top: 1px solid ${
 footer { margin-top: 28px; color: ${META}; font-size: 8pt; text-align: center; }
 `;
 
-const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3));
-
 function formatTimestamp(d: Date): string {
   return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
@@ -324,6 +327,7 @@ export function buildStatementHtml(input: StatementInput): string {
   const signed = (n: number): string => `${n < 0 ? '-' : ''}${money(n)}`;
   const { totals } = model;
   const entries = `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`;
+  const noEntries = isCalendarMonth(model.period) ? 'No entries this month' : 'No entries in this period';
 
   const header = `<header>
 ${LOGO_SVG}
@@ -338,12 +342,12 @@ ${LOGO_SVG}
 <div><div class="label">Spent</div><div class="value num">-${money(totals.expense)}</div></div>
 <div><div class="label">Net</div><div class="value num${totals.net < 0 ? ' out' : ''}">${signed(totals.net)}</div></div>
 </div>
-<div class="caption"><span class="mono">${entries}</span> in ${escapeHtml(model.monthLabel)}</div>`;
+<div class="caption"><span class="mono">${entries}</span> in ${escapeHtml(model.periodLabel)}</div>`;
 
   if (totals.count === 0) {
     const body = `${header}
 ${summary}
-<div class="empty"><div class="title">No entries this month</div><div class="sub">Nothing was recorded in ${escapeHtml(model.monthLabel)}.</div></div>`;
+<div class="empty"><div class="title">${noEntries}</div><div class="sub">Nothing was recorded in ${escapeHtml(model.periodLabel)}.</div></div>`;
     return wrapDocument(model.title, body);
   }
 
@@ -362,7 +366,7 @@ ${summary}
 </tr>`,
             )
             .join('\n')
-        : `<tr><td colspan="6" class="muted">No entries this month</td></tr>`;
+        : `<tr><td colspan="6" class="muted">${noEntries}</td></tr>`;
       return `<section class="source">
 <div class="source-head"><span class="name">${escapeHtml(section.name)}</span><span class="caption mono">${section.rows.length} ${section.rows.length === 1 ? 'entry' : 'entries'}</span></div>
 <table>
