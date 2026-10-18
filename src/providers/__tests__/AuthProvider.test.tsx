@@ -43,7 +43,12 @@ jest.mock("@/services/auth", () => {
   };
 });
 
+jest.mock("@/features/security/passcodeService", () => ({
+  clearPasscode: jest.fn(async () => {}),
+}));
+
 import { AuthProvider, useAuth } from "../AuthProvider";
+import { clearPasscode } from "@/features/security/passcodeService";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
 import { usePeopleStore } from "@/features/people/stores/peopleStore";
 import { useBusinessStore } from "@/features/business/stores/businessStore";
@@ -467,6 +472,19 @@ describe("AuthProvider", () => {
       });
 
       expectStoresEmpty();
+    });
+
+    it("clears the app passcode so the next user isn't locked out", async () => {
+      mockAuth.getSession.mockResolvedValue({ data: { session: makeSession() }, error: null });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+      (clearPasscode as jest.Mock).mockClear();
+
+      await act(async () => {
+        await result.current.signOut();
+      });
+
+      expect(clearPasscode).toHaveBeenCalledTimes(1);
     });
 
     it("clears the previous user's data when a different user signs in", async () => {

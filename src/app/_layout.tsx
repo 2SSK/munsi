@@ -11,6 +11,7 @@ import { ThemeProvider as NavThemeProvider, DarkTheme, DefaultTheme } from "@rea
 import { tokens } from "@/shared/theme";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/providers/AuthProvider";
+import { PasscodeGate } from "@/features/security";
 import { resolveAuthRedirect } from "@/services/auth";
 
 import { Providers, useTheme } from "@/providers";
@@ -107,7 +108,10 @@ function RootLayoutNav() {
       >
         <View className="flex-1 bg-background">
         <AuthGate>
-          <Stack screenOptions={{ headerShown: false }} />
+          {/* Inside AuthGate: needs the session; never locks the login screen. */}
+          <PasscodeGate>
+            <Stack screenOptions={{ headerShown: false }} />
+          </PasscodeGate>
         </AuthGate>
       </View>
       </View>

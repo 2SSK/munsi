@@ -13,6 +13,9 @@ import { usePersonalStore } from '@/features/personal/stores/personalStore';
 import { usePeopleStore } from '@/features/people/stores/peopleStore';
 import { useBusinessStore } from '@/features/business/stores/businessStore';
 import useCategoryStore from '@/features/categories/stores/useCategoryStore';
+// Direct module import (not the security barrel): the barrel's PasscodeGate
+// imports useAuth from here, which would make the two modules circular.
+import { clearPasscode } from '@/features/security/passcodeService';
 
 /**
  * Drop every per-user dataset held in memory (and the persisted category
@@ -24,6 +27,8 @@ function clearUserData() {
   usePeopleStore.getState().reset();
   useBusinessStore.getState().reset();
   useCategoryStore.getState().set([]);
+  // The next user must not inherit the previous user's app passcode.
+  clearPasscode().catch((err) => console.error('[AuthProvider] clearPasscode failed', err));
 }
 
 interface AuthContextType {
