@@ -27,7 +27,11 @@
  *   - `isDark` / `resolvedTheme` are read from NativeWind's `useColorScheme()` —
  *     the same observable the CSS variables use — so React state and styles can
  *     never disagree. `getColors(isDark)` therefore matches the classes.
- *   - No writes to css-interop internals, no RN `useColorScheme()`.
+ *   - No RN `useColorScheme()`. One guarded write to css-interop's
+ *     `systemColorScheme` (see syncNativeWindScheme): on Android,
+ *     Appearance.setColorScheme flips AppCompat night mode but no
+ *     appearance-change event reaches JS (verified on device), so without it
+ *     NativeWind never learns the new scheme and even explicit Dark stays light.
  *   - No flash: `isLoading` stays true until the preference is read and, for an
  *     explicit mode, NativeWind has actually switched to it (native round-trip),
  *     with a short timeout so a missing event can never hang the app.
@@ -36,6 +40,7 @@
  */
 
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Appearance, Platform } from 'react-native';
 import { colorScheme as nwColorScheme, useColorScheme as useNativeWindColorScheme } from 'nativewind';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
@@ -65,6 +70,39 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return typeof value === 'string' && (THEME_MODES as readonly string[]).includes(value);
 }
 
+/** css-interop's internal scheme observable (what colorScheme.get() reads). */
+type SchemeObservable = { set: (value: 'light' | 'dark') => void };
+let systemSchemeObservable: SchemeObservable | null | undefined;
+function getSystemSchemeObservable(): SchemeObservable | null {
+  if (systemSchemeObservable !== undefined) return systemSchemeObservable;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('react-native-css-interop/dist/runtime/native/appearance-observables');
+    systemSchemeObservable = typeof mod?.systemColorScheme?.set === 'function' ? mod.systemColorScheme : null;
+  } catch {
+    systemSchemeObservable = null; // library layout changed: degrade, don't crash
+  }
+  return systemSchemeObservable ?? null;
+}
+
+/**
+ * Push the resolved scheme into NativeWind (native only; web follows the
+ * `dark` class). Explicit modes are exact; 'system' reads the OS scheme once
+ * the override is cleared, and re-reads shortly after because Android applies
+ * the cleared override asynchronously.
+ */
+function syncNativeWindScheme(mode: ThemeMode): void {
+  if (Platform.OS === 'web') return;
+  const observable = getSystemSchemeObservable();
+  if (!observable) return;
+  const resolve = (): 'light' | 'dark' =>
+    mode === 'system' ? (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light') : mode;
+  observable.set(resolve());
+  if (mode === 'system') {
+    setTimeout(() => observable.set(resolve()), 150);
+  }
+}
+
 function applyToNativeWind(mode: ThemeMode): void {
   try {
     nwColorScheme.set(mode);
@@ -72,6 +110,7 @@ function applyToNativeWind(mode: ThemeMode): void {
     // Web throws when there is no `window` (static rendering).
     console.error('[ThemeProvider] Failed to apply color scheme:', error);
   }
+  syncNativeWindScheme(mode);
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }): React.JSX.Element {

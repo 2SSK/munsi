@@ -64,12 +64,12 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 function RootLayoutNav() {
   const { isDark, isLoading: isThemeLoading } = useTheme();
 
-  // Theme: NativeWind's colour scheme is the single source of truth (see the
-  // comment block in ThemeProvider.tsx). On native, `.dark` CSS variables and
-  // `dark:` classes are selected by that scheme, not by a className, so no
-  // `dark` class is needed. On web, css-interop only toggles `dark` on <html>
-  // for an explicit 'dark' choice, so system-dark needs it on this wrapper.
-  const webDarkClass = Platform.OS === "web" && isDark ? "dark" : undefined;
+  // Theme: NativeWind's colour scheme is the single source of truth (see
+  // ThemeProvider.tsx); isDark is read from it. With tailwind `darkMode:
+  // "class"`, the `.dark` CSS variables only apply below an element carrying
+  // the `dark` class — on native too (verified on device: without it the
+  // scheme was dark but the variables stayed light) — so set it from isDark.
+  const darkClass = isDark ? "dark" : undefined;
 
   const customDarkTheme = {
     ...DarkTheme,
@@ -103,7 +103,7 @@ function RootLayoutNav() {
 
   return (
     <NavThemeProvider value={isDark ? customDarkTheme : customLightTheme}>
-      <View className={cn("flex-1", webDarkClass)}
+      <View className={cn("flex-1", darkClass)}
         testID="root-theme-wrapper"
       >
         <View className="flex-1 bg-background">
