@@ -1,54 +1,32 @@
-# Supabase Migrations CI/CD
+# CI/CD
 
-## Overview
-This directory contains GitHub Actions workflows for managing Supabase migrations, Edge Functions, and deployments.
+One Supabase project (production, `llkyvmrsadrwiawbfcyt`); there is no staging.
 
-## Workflows
+| Workflow | Trigger | What it does |
+|---|---|---|
+| `eas-build.yml` | push to `main` → development build; tag `v*` → production build | EAS Android builds (uses EAS credits) |
+| `supabase-deploy-prod.yml` | push to `main` touching `supabase/migrations/**`, or manual | links the project, shows `migration list`, **dry run**, then `db push` |
+| `supabase-functions.yml` | push to `main` touching `supabase/functions/**`, or manual (optionally one function) | deploys Edge Functions (`--no-verify-jwt` for functions marked `verify_jwt: false`) |
 
-### 1. `supabase-migrations.yml` - Staging Migrations
-- **Trigger**: Push to `main` branch
-- **Action**: Automatically deploys migrations to staging
-- **Environment**: Staging
+Both Supabase workflows run in the GitHub **`production` environment**: add
+yourself as a required reviewer (Settings → Environments → production) so
+nothing reaches the database without an approval.
 
-### 2. `supabase-deploy-prod.yml` - Production Deployment
-- **Trigger**: Push to `main` branch + Manual approval required
-- **Action**: Deploys migrations and Edge Functions to production
-- **Environment**: Production (requires approval)
+## Secrets
 
-### 3. `supabase-functions.yml` - Edge Functions Deployment
-- **Trigger**: Push to `main` (auto-deploy to staging), Release tags (production)
-- **Action**: Deploys Edge Functions
-- **Environments**: Staging (auto), Production (manual)
+| Secret | Used by |
+|---|---|
+| `EXPO_TOKEN` | EAS builds |
+| `SUPABASE_ACCESS_TOKEN` | CLI auth (personal access token) |
+| `SUPABASE_PROD_REF` | `llkyvmrsadrwiawbfcyt` |
+| `SUPABASE_DB_PASSWORD` | `supabase link` / `db push` |
 
-## Required GitHub Secrets
+Function runtime secrets (SMTP for feedback email, etc.) are set on the
+project with `supabase secrets set`, not in GitHub.
 
-Add these secrets to your GitHub repository:
+## Before the first migration deploy
 
-| Secret | Description |
-|--------|-------------|
-| `SUPABASE_STAGING_REF` | Staging project reference ID |
-| `SUPABASE_PROD_REF` | Production project reference ID |
-| `SUPABASE_ACCESS_TOKEN` | Supabase CLI access token |
-| `EXPO_TOKEN` | Expo token for EAS builds (already exists) |
-
-## Usage
-
-1. **Staging Deployments**: Push to `main` branch - migrations run automatically
-2. **Production Deployments**: 
-   - Create a release tag: `git tag v1.0.0 && git push --tags`
-   - Or manually trigger from GitHub Actions
-   - Requires manual approval
-
-## Migration Naming Convention
-- Format: `XXX_description.sql`
-- Example: `001_init_schema.sql`, `002_add_users.sql`
-- Keep sequential order
-
-## Rollback
-To rollback a migration:
-1. Create a new migration that undoes the changes
-2. Or restore from a backup (see Backups section)
-
-## Support
-- Supabase CLI: https://github.com/supabase/cli
-- GitHub Actions: https://github.com/features/actions
+Migrations 013–016 were applied by hand through the Supabase MCP, which
+records timestamp versions; the CLI matches the `001…NNN` file prefixes. Run
+`supabase/scripts/reconcile_migration_history.sql` once (see its header) so
+the history matches the files — the workflow's dry run fails otherwise.

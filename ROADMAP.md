@@ -347,7 +347,7 @@ existed in real mode — `useUserId` lived in MockDataProvider (so
   - Also delete `src/services/api/client.ts` (dead — zero consumers, only re-exported by the barrels at `src/services/api/index.ts:37` and `src/services/index.ts:149`) and the now-unused `mock-api` npm script in `package.json`.
   - **Before cutover**, close the categories seam gap listed under 3.2 — otherwise deleting the mocks leaves `useCategories` as the only feature still talking to the real DB, and `EXPO_PUBLIC_USE_API=false` would stop meaning "no network".
 - [x] `grep -rn "mockTransactions\|mockPeople\|mockAccounts\|mockIncomeSources" src` → zero. (`mock-api` script + json-server dependency removed too.)
-- [ ] Confirm RLS: a second (different) Supabase user can't read the first user's rows. → run `supabase/tests/rls_isolation.sql` (transaction, always rolled back; impersonates a random user and the owner).
+- [x] Confirm RLS: a second (different) Supabase user can't read the first user's rows. → **PASS 2026-10-18** (`supabase/tests/rls_isolation.sql`: 9 tables + profiles + categories read-isolated, cross-user insert rejected 42501, update/delete 0 rows) (transaction, always rolled back; impersonates a random user and the owner).
 
 ### Phase 3 — Acceptance
 
@@ -461,7 +461,7 @@ ones store category **ids**. The two cannot share a tree until that is unified.
 ### Known gaps (tracked)
 - [ ] Receipt photos picked in the form are never uploaded/saved → in progress.
 - [ ] Theme: two sources of truth (below) → in progress.
-- [ ] RLS cross-user check → `supabase/tests/rls_isolation.sql` to run.
+- [x] RLS cross-user check → PASS (2026-10-18).
 - [ ] Advisors (pre-existing): pg_graphql exposes 12 tables to anon/authenticated (app doesn't use GraphQL — disable); review 5 SECURITY DEFINER RPCs; leaked-password protection off (irrelevant while Google-only).
 
 ## Cross-cutting — UI design system (Tokyo Night)
@@ -608,3 +608,5 @@ Pick up only after Phases 0–4 ship and you've used the app for real. Schema ru
 ## Database log
 
 - **2026-10-18:** applied `013_people_phone` and `014_resync_person_balance` on the live project. Root cause of the zero balances: the live `sync_person_balance` summed the pre-001 `'lent'/'borrowed'` types, while every row is `'credit'/'debit'`. Verification query: 0 mismatched people. Advisors: nothing new. Pre-existing: GraphQL table exposure, 5 SECURITY DEFINER RPCs, leaked-password protection off.
+- **2026-10-18:** applied `015_restore_backup` and `016_attachments_transaction_owner`; RLS isolation PASS; advisors unchanged (16 unused-index infos, was 19). `restore_backup` runs under the 8 s `authenticated` statement timeout — very large restores may need batching.
+- **CI:** single production project. `supabase-migrations.yml` (staging) removed; migrations and functions deploy behind the `production` environment approval with a dry run first. Run `supabase/scripts/reconcile_migration_history.sql` once before the first CI deploy.

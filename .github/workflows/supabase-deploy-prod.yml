@@ -1,4 +1,11 @@
-name: Supabase Production Deploy
+name: Supabase migrations (production)
+
+# Single project (production); there is no staging. Every run waits for a
+# manual approval on the GitHub `production` environment (Settings →
+# Environments → production → Required reviewers), shows the plan, and only
+# then pushes. Requires the migration history to be reconciled with the
+# 001…NNN file versions (supabase/scripts/reconcile_migration_history.sql);
+# the dry run fails loudly if it isn't, instead of re-running old migrations.
 
 on:
   push:
@@ -7,98 +14,39 @@ on:
     paths:
       - 'supabase/migrations/**'
       - '.github/workflows/supabase-deploy-prod.yml'
-  release:
-    types: [published]
   workflow_dispatch:
-    inputs:
-      migration_version:
-        description: 'Migration version to deploy (e.g., 004)'
-        required: false
-        type: string
 
-# Require approval for production deployments
 concurrency:
-  group: supabase-prod
+  group: supabase-migrations-production
   cancel-in-progress: false
 
 jobs:
-  # First, validate migrations in staging before production
-  validate-staging:
-    name: Validate in staging first
-    runs-on: ubuntu-latest
-    environment: staging
-
-    outputs:
-      migration_count: ${{ steps.validate.outputs.migration_count }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Setup Supabase CLI
-        uses: supabase/setup@v2
-        with:
-          supabase-token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-      - id: validate
-        name: Validate migrations
-        run: |
-          # Get list of migrations to deploy
-          MIGRATION_COUNT=$(ls -1 supabase/migrations/*.sql | wc -l)
-          echo "migration_count=$MIGRATION_COUNT" >> $GITHUB_OUTPUT
-          echo "Found $MIGRATION_COUNT migration files"
-          
-          # List migrations
-          echo "Migrations to deploy:"
-          ls -1 supabase/migrations/*.sql
-
-      - name: Deploy to staging for validation
-        run: |
-          supabase db push --project-ref ${{ secrets.SUPABASE_STAGING_REF }}
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
-  # Production deployment requires manual approval
-  deploy-production:
-    name: Deploy to production
-    needs: validate-staging
+  deploy:
+    name: Push migrations to production
     runs-on: ubuntu-latest
     environment: production
-    if: github.event_name != 'workflow_dispatch' || github.event.inputs.migration_version != ''
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROD_REF }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Supabase CLI
-        uses: supabase/setup@v2
+        uses: supabase/setup-cli@v1
         with:
-          supabase-token: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          version: latest
 
-      - name: Create backup before migration
-        run: |
-          echo "Creating database backup before production migration..."
-          # Supabase automatically maintains backups, but we log this step
-          echo "✅ Automatic Supabase backup verified"
-          echo "Project: ${{ secrets.SUPABASE_PROD_REF }}"
-          echo "Time: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
 
-      - name: Deploy migrations to production
-        run: |
-          supabase db push --project-ref ${{ secrets.SUPABASE_PROD_REF }} --db-url "${{ secrets.SUPABASE_DB_URL }}"
-        env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      - name: Show migration status
+        run: supabase migration list --password "$SUPABASE_DB_PASSWORD"
 
-      - name: Verify production deployment
-        run: |
-          echo "Verifying production tables..."
-          supabase projects api ${{ secrets.SUPABASE_PROD_REF }} --sql "SELECT COUNT(*) as table_count FROM pg_tables WHERE schemaname = 'public';"
+      - name: Dry run
+        run: supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
 
-      - name: Post-deployment report
-        run: |
-          echo "✅ Production migration completed successfully"
-          echo "Migrations deployed: ${{ needs.validate-staging.outputs.migration_count }}"
-          echo "Trigger: ${{ github.event_name }}"
-          echo "Actor: ${{ github.actor }}"
+      - name: Push migrations
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"
