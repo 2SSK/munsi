@@ -140,6 +140,15 @@ export class ApiAccountService implements IAccountService {
     if (data.creditLimit !== undefined) patch.credit_limit = data.creditLimit;
     // NOTE: data.pending is mock-only and intentionally not persisted.
 
+    // An empty PATCH is a no-op in PostgREST that returns zero rows, which
+    // `.single()` would misreport as NOT_FOUND. Nothing to write → return the
+    // current row instead.
+    if (Object.keys(patch).length === 0) {
+      const current = await this.getById(id);
+      if (!current) throw ServiceError.notFound('Account', id);
+      return current;
+    }
+
     const { data: row, error } = await supabase
       .from('accounts')
       .update(patch)

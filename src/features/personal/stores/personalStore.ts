@@ -37,6 +37,7 @@ import { personalApi } from '../api';
 import { calculateStats, calculateCategoryBreakdown, filterByDateRange, computeAccountBalance, getTopPayees, type TopPayee } from '../utils';
 import { localCategoryService } from '../services/localCategoryService';
 import { CATEGORIES_STORAGE_KEY } from '@/types/category';
+import { supabase } from '@/services/supabase/client';
 
 // ==========================================
 // Types
@@ -158,6 +159,42 @@ function getErrorMessage(error: unknown): string {
 }
 
 // ==========================================
+// Accounts cache (cold-start)
+// ==========================================
+
+/**
+ * AsyncStorage key for the last known accounts list.
+ *
+ * Only `accounts` is cached — not transactions or categories. The payload is
+ * `{ userId, accounts }` and is only restored for the same signed-in user, so
+ * a shared device never shows the previous user's accounts.
+ */
+export const ACCOUNTS_CACHE_KEY = 'munsi:accounts-cache:v1';
+
+/** Prefix of client-side ids for accounts created optimistically. */
+const PENDING_ACCOUNT_PREFIX = 'temp_acc_';
+
+/** True for an optimistically-created account the server hasn't confirmed yet. */
+export function isPendingAccount(account: Pick<Account, 'id'>): boolean {
+  return account.id.startsWith(PENDING_ACCOUNT_PREFIX);
+}
+
+/**
+ * Set once the server has answered an accounts fetch this session. After that
+ * the cache must never overwrite the store, even when the server list is empty.
+ */
+let accountsLoadedFromServer = false;
+
+async function currentUserId(): Promise<string | null> {
+  try {
+    const { data } = await supabase.auth.getSession();
+    return data.session?.user.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ==========================================
 // Store Creation
 // ==========================================
 
@@ -191,7 +228,10 @@ export const usePersonalStore = create<PersonalState>()(
         set({ isLoadingAccounts: true, error: null }, false, 'fetchAccounts/start');
 
         try {
+          // ALL accounts, active + inactive: Settings lists (and re-enables)
+          // inactive ones; pickers filter `isActive !== false` themselves.
           const accounts = await personalApi.accounts.list();
+          accountsLoadedFromServer = true;
           set({ accounts, isLoadingAccounts: false }, false, 'fetchAccounts/success');
         } catch (error) {
           console.error('[Personal] Fetch accounts failed:', error);
@@ -439,6 +479,7 @@ export const usePersonalStore = create<PersonalState>()(
             personalApi.categories.list(),
           ]);
 
+          accountsLoadedFromServer = true;
           set(
             { transactions, accounts, categories, isLoading: false },
             false,
@@ -629,10 +670,31 @@ export const usePersonalStore = create<PersonalState>()(
       // ==========================================
 
       createAccount: async (data: CreateAccountInput) => {
+        // Optimistic: show the row immediately under a client id; the Settings
+        // screen disables actions on it until the server row replaces it.
+        const tempId = `${PENDING_ACCOUNT_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const optimisticAccount: Account = {
+          id: tempId,
+          name: data.name,
+          type: data.type,
+          balance: data.balance ?? 0,
+          currency: data.currency,
+          color: data.color,
+          creditLimit: data.creditLimit,
+          isActive: true,
+        };
+        set(
+          (state) => ({ accounts: [optimisticAccount, ...state.accounts] }),
+          false,
+          'createAccount/optimistic'
+        );
+
         try {
           const newAccount = await personalApi.accounts.create(data);
           set(
-            (state) => ({ accounts: [newAccount, ...state.accounts] }),
+            (state) => ({
+              accounts: state.accounts.map((a) => (a.id === tempId ? newAccount : a)),
+            }),
             false,
             'createAccount/success'
           );
@@ -642,7 +704,14 @@ export const usePersonalStore = create<PersonalState>()(
           return newAccount;
         } catch (error) {
           console.error('[Personal] Create account failed:', error);
-          set({ error: getErrorMessage(error) }, false, 'createAccount/error');
+          set(
+            (state) => ({
+              accounts: state.accounts.filter((a) => a.id !== tempId),
+              error: getErrorMessage(error),
+            }),
+            false,
+            'createAccount/rollback'
+          );
           throw error;
         }
       },
@@ -682,8 +751,9 @@ export const usePersonalStore = create<PersonalState>()(
             'updateAccount/success'
           );
 
-          // Re-fetch the accounts list to converge with server truth.
-          await get().fetchAccounts();
+          // No list refetch here: the update returns the full row
+          // (`.select('*').single()`), which is server truth for this account,
+          // and a refetch racing a second quick toggle would flicker the switch.
 
           return result;
         } catch (error) {
@@ -784,6 +854,7 @@ export const usePersonalStore = create<PersonalState>()(
         // Recompute the current month instead of reusing initialState.selectedMonth
         // (frozen at module load): a reset must restore the *current* month, which
         // may have rolled over since the module was imported.
+        accountsLoadedFromServer = false;
         set({ ...initialState, selectedMonth: getCurrentMonthString() }, false, 'reset');
       },
 
@@ -794,6 +865,65 @@ export const usePersonalStore = create<PersonalState>()(
     { name: 'PersonalStore' }
   )
 );
+
+// ==========================================
+// Accounts cache wiring
+// ==========================================
+
+let accountsCacheWrite: Promise<void> = Promise.resolve();
+
+/**
+ * Mirror the current accounts list to AsyncStorage. Writes are serialized and
+ * always persist the LATEST store value, so out-of-order async writes can't
+ * leave a stale list behind. Pending (unconfirmed) rows are never cached.
+ */
+function scheduleAccountsCacheWrite(): void {
+  accountsCacheWrite = accountsCacheWrite.then(async () => {
+    try {
+      const userId = await currentUserId();
+      if (!userId) {
+        await AsyncStorage.removeItem(ACCOUNTS_CACHE_KEY);
+        return;
+      }
+      const accounts = usePersonalStore
+        .getState()
+        .accounts.filter((a) => !isPendingAccount(a));
+      await AsyncStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify({ userId, accounts }));
+    } catch (error) {
+      console.warn('[Personal] Accounts cache write failed:', error);
+    }
+  });
+}
+
+/** Resolves once every queued accounts-cache write has landed (tests). */
+export function flushAccountsCache(): Promise<void> {
+  return accountsCacheWrite;
+}
+
+/**
+ * Restore the last known accounts list for the signed-in user so a cold start
+ * renders Settings → Accounts (and pickers) immediately. No-op when the store
+ * already has accounts or the server has already answered this session.
+ */
+export async function hydrateAccountsFromCache(): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(ACCOUNTS_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { userId?: unknown; accounts?: unknown };
+    if (!Array.isArray(parsed.accounts)) return;
+    const userId = await currentUserId();
+    if (!userId || parsed.userId !== userId) return;
+    if (accountsLoadedFromServer || usePersonalStore.getState().accounts.length > 0) return;
+    usePersonalStore.setState({ accounts: parsed.accounts as Account[] }, false, 'accounts/hydrateCache');
+  } catch (error) {
+    console.warn('[Personal] Accounts cache read failed:', error);
+  }
+}
+
+usePersonalStore.subscribe((state, prev) => {
+  if (state.accounts !== prev.accounts) scheduleAccountsCacheWrite();
+});
+void hydrateAccountsFromCache();
 
 // ==========================================
 // Selector Hooks
@@ -1076,10 +1206,13 @@ export function useAccountsWithBalances(): Array<{ account: Account; balance: nu
 
   return useMemo(
     () =>
-      accounts.map((account) => ({
-        account,
-        balance: computeAccountBalance(account, transactions),
-      })),
+      // Inactive accounts are hidden from balances (Settings still lists them).
+      accounts
+        .filter((account) => account.isActive !== false)
+        .map((account) => ({
+          account,
+          balance: computeAccountBalance(account, transactions),
+        })),
     [accounts, transactions]
   );
 }

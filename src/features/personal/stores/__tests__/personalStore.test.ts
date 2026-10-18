@@ -1069,6 +1069,14 @@ describe('personalStore', () => {
       });
     });
 
+    it('omits inactive accounts (balances only cover active ones)', () => {
+      usePersonalStore.setState((state) => ({
+        accounts: [...state.accounts, { id: 'acc-old', name: 'Old', type: 'bank', balance: 99, isActive: false }],
+      }));
+      const { result } = renderHook(() => useAccountsWithBalances());
+      expect(result.current.map(({ account }) => account.id)).toEqual(['acc-cash', 'acc-credit']);
+    });
+
     it('returns accounts paired with recomputed balances', () => {
       const { result } = renderHook(() => useAccountsWithBalances());
       expect(result.current).toHaveLength(2);

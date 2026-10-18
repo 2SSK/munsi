@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Alert,
   Modal,
   View,
   Text,
@@ -105,7 +106,10 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
     }
   }, [editing, visible]);
 
-  const handleSave = useCallback(async () => {
+  // The store applies create/update optimistically, so the sheet closes at
+  // once and the write finishes in the background; on failure the store rolls
+  // back and we tell the user.
+  const handleSave = useCallback(() => {
     if (!name.trim()) return;
 
     const parsedBalance = parseFloat(balance);
@@ -119,7 +123,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
         type,
         color: editing.color,
         currency,
-        isActive: editing.isActive ?? true,
+        // isActive is owned by the row's switch; never re-send a stale copy.
       };
       if (type === 'credit') {
         payload.creditLimit = limit;
@@ -129,7 +133,10 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
       if (editing.balance !== openingBalance) {
         payload.balance = openingBalance;
       }
-      await updateAccount(editing.id, payload);
+      updateAccount(editing.id, payload).catch((error: unknown) => {
+        console.error('[Accounts] Update failed:', error);
+        Alert.alert("Couldn't save account", 'Your changes were not saved. Please try again.');
+      });
     } else {
       const payload: CreateAccountInput = {
         name: name.trim(),
@@ -140,7 +147,10 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
       if (type === 'credit') {
         payload.creditLimit = limit;
       }
-      await createAccount(payload);
+      createAccount(payload).catch((error: unknown) => {
+        console.error('[Accounts] Create failed:', error);
+        Alert.alert("Couldn't create account", 'The account was not created. Please try again.');
+      });
     }
     onClose();
   }, [balance, createAccount, creditLimit, currency, editing, name, onClose, type, updateAccount]);

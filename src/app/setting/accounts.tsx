@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { View, ScrollView, Text, TouchableOpacity, ActivityIndicator, Alert } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useFocusEffect } from "expo-router";
 import {
   Plus,
   Building2,
@@ -18,7 +19,11 @@ import { cn } from "@/shared/utils";
 import { getColors } from "@/shared/theme";
 import { useTheme } from "@/providers";
 import { Account, AccountType } from "@/types";
-import { usePersonalStore, useComputedBalance } from "@/features/personal/stores/personalStore";
+import {
+  usePersonalStore,
+  useComputedBalance,
+  isPendingAccount,
+} from "@/features/personal/stores/personalStore";
 import { computeAvailableCredit } from "@/features/personal/utils";
 import { useCurrency } from "@/features/settings";
 import AccountEditorModal, { ACCOUNT_TYPE_LABELS } from "@/features/settings/components/AccountEditorModal";
@@ -53,15 +58,25 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
   const isCredit = account.type === "credit";
   const available = isCredit ? computeAvailableCredit(account, balance) : null;
   const isActive = account.isActive !== false;
+  // Optimistically-created row: no server id yet, so edits/toggles/deletes
+  // would target a row that doesn't exist. Disabled until the server confirms.
+  const isPending = isPendingAccount(account);
 
   return (
     <View className={cn("w-full", !isFirst && "border-t border-border")}>
       <TouchableOpacity
         onPress={() => onEdit(account)}
+        disabled={isPending}
         activeOpacity={0.6}
         accessibilityRole="button"
         accessibilityLabel={`Edit ${account.name}`}
-        className="w-full px-4 pt-3.5 pb-2 flex-row items-center gap-3"
+        accessibilityState={{ disabled: isPending }}
+        // Inactive (or still-saving) accounts are dimmed but stay listed so
+        // they can be re-enabled.
+        className={cn(
+          "w-full px-4 pt-3.5 pb-2 flex-row items-center gap-3",
+          (!isActive || isPending) && "opacity-50",
+        )}
       >
         <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center">
           <Icon as={accountTypeIcons[account.type]} size={18} className="text-secondary-foreground" />
@@ -95,6 +110,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
         <View className="flex-1 flex-row items-center gap-2">
           <Switch
             checked={isActive}
+            disabled={isPending}
             onCheckedChange={(next) => onToggleActive(account, next)}
             nativeID={`account-active-${account.id}`}
           />
@@ -102,15 +118,17 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
         </View>
         <TouchableOpacity
           onPress={() => onEdit(account)}
+          disabled={isPending}
           activeOpacity={0.6}
-          className="h-11 px-3 items-center justify-center"
+          className={cn("h-11 px-3 items-center justify-center", isPending && "opacity-50")}
         >
           <Text className="text-[13px] font-medium text-foreground">Edit</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => onDelete(account)}
+          disabled={isPending}
           activeOpacity={0.6}
-          className="h-11 px-3 items-center justify-center"
+          className={cn("h-11 px-3 items-center justify-center", isPending && "opacity-50")}
         >
           <Text className="text-[13px] font-medium text-expense">Delete</Text>
         </TouchableOpacity>
@@ -126,21 +144,25 @@ export default function AccountsScreen() {
 
   const accounts = usePersonalStore((state) => state.accounts);
   const isLoadingAccounts = usePersonalStore((state) => state.isLoadingAccounts);
+  const isLoadingAll = usePersonalStore((state) => state.isLoading);
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
   const fetchTransactions = usePersonalStore((state) => state.fetchTransactions);
-  const fetchCategories = usePersonalStore((state) => state.fetchCategories);
   const updateAccount = usePersonalStore((state) => state.updateAccount);
   const deleteAccount = usePersonalStore((state) => state.deleteAccount);
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
 
-  useEffect(() => {
-    // Accounts + transactions both needed for live balance recomputation
-    fetchAccounts();
-    fetchTransactions();
-    fetchCategories();
-  }, [fetchAccounts, fetchTransactions, fetchCategories]);
+  // Render straight from the store (already filled by the Personal tab's
+  // fetchAll, or by the cold-start accounts cache) and refresh in the
+  // background on every focus. Neither fetch blanks the list while in flight.
+  // Transactions are refreshed too: balances are recomputed from them.
+  useFocusEffect(
+    useCallback(() => {
+      void fetchAccounts();
+      void fetchTransactions();
+    }, [fetchAccounts, fetchTransactions]),
+  );
 
   const openAdd = useCallback(() => {
     setEditing(null);
@@ -154,10 +176,15 @@ export default function AccountsScreen() {
 
   const handleToggleActive = useCallback(
     async (account: Account, next: boolean) => {
+      // The store flips the switch synchronously and rolls back on failure.
       try {
         await updateAccount(account.id, { isActive: next });
       } catch (error) {
         console.error('[Accounts] Toggle active failed:', error);
+        Alert.alert(
+          "Couldn't update account",
+          `${account.name} could not be ${next ? "activated" : "deactivated"}. Please try again.`,
+        );
       }
     },
     [updateAccount]
@@ -174,10 +201,12 @@ export default function AccountsScreen() {
             text: "Delete",
             style: "destructive",
             onPress: async () => {
+              // Removed optimistically; restored by the store on failure.
               try {
                 await deleteAccount(account.id);
               } catch (error) {
                 console.error('[Accounts] Delete failed:', error);
+                Alert.alert("Couldn't delete account", `${account.name} was restored. Please try again.`);
               }
             },
           },
@@ -187,7 +216,9 @@ export default function AccountsScreen() {
     [deleteAccount]
   );
 
-  const visibleAccounts = accounts.filter((a) => a.isActive !== false);
+  // Settings lists ALL accounts (inactive ones dimmed) so they can be
+  // re-enabled. Only block on a spinner when there is nothing to show yet.
+  const showLoader = accounts.length === 0 && (isLoadingAccounts || isLoadingAll);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
@@ -212,11 +243,11 @@ export default function AccountsScreen() {
         contentContainerClassName="px-5 pt-2 gap-2"
         contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
       >
-        {isLoadingAccounts ? (
+        {showLoader ? (
           <View className="py-10 items-center">
             <ActivityIndicator color={colors["muted-foreground"]} />
           </View>
-        ) : visibleAccounts.length === 0 ? (
+        ) : accounts.length === 0 ? (
           <View className="py-16 items-center px-5">
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={Wallet} size={28} className="text-muted-foreground" />
@@ -232,7 +263,7 @@ export default function AccountsScreen() {
               Your accounts
             </Text>
             <View className="bg-card rounded-2xl border border-border overflow-hidden">
-              {visibleAccounts.map((account, index) => (
+              {accounts.map((account, index) => (
                 <AccountRow
                   key={account.id}
                   account={account}

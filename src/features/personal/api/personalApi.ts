@@ -270,12 +270,16 @@ const accountApi = {
    * Update an existing account
    */
   async update(id: string, data: UpdateAccountInput): Promise<Account> {
-    // creditLimit is persisted via credit_limit (Phase 3.5c).
+    // Forward EVERY editable field. isActive/currency used to be dropped here,
+    // so the Active toggle sent an empty PATCH that matched zero rows and
+    // surfaced as "Account not found". creditLimit → credit_limit (Phase 3.5c).
     return apiAccountService.update(id, {
       name: data.name,
       type: data.type,
       balance: data.balance,
       color: data.color,
+      currency: data.currency,
+      isActive: data.isActive,
       creditLimit: data.creditLimit,
     });
   },
