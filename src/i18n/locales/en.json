@@ -760,5 +760,257 @@
     "importPartialBody": "{{done}} entries added, {{failed}} failed. Check your transactions before importing again.",
     "verifyRestoreTitle": "Enter passcode to restore",
     "verifyRestoreBody": "Restoring replaces data in your account."
+  },
+  "support": {
+    "userGuideDescription": "How to use Munsi, step by step",
+    "liveChatDescription": "Chat with us on WhatsApp",
+    "emailDescription": "Write to us by email",
+    "notConfigured": "Not set up in this version yet",
+    "openFailedTitle": "Couldn't open {{channel}}",
+    "whatsappFailed": "WhatsApp could not be opened on this device.",
+    "emailFailed": "No email app could be opened on this device.",
+    "emailChannel": "email",
+    "whatsappMessage": "Hi Munsi support, I need help with … (Munsi {{version}}, {{platform}})",
+    "emailSubject": "Munsi support",
+    "emailFooter": "\n\n\n—\nMunsi {{version}} · {{platform}}\nUser ID: {{userId}}",
+    "unknownUser": "not signed in",
+    "faq": {
+      "addTransaction": {
+        "q": "How do I add an expense or income?",
+        "a": "On the Personal tab tap +, choose Expense or Income, enter the amount, pick a category and account, then tap Save Transaction."
+      },
+      "transfer": {
+        "q": "How do I move money between my accounts?",
+        "a": "Tap +, choose Transfer, pick the From and To accounts and the amount. Transfers are not counted as spending or income. To change one, delete it and add it again."
+      },
+      "peopleBalance": {
+        "q": "How do people balances work?",
+        "a": "Open a person and tap Send when you give money, Receive when you get money. The bar shows whether they owe you, you owe them, or you're settled."
+      },
+      "reminders": {
+        "q": "How do I remind someone to pay?",
+        "a": "Save their phone number, open the person and tap the reminder button. Choose WhatsApp or SMS; Munsi writes the message with the amount for you to send."
+      },
+      "interest": {
+        "q": "Can Munsi add interest on money I lent?",
+        "a": "Yes. Set a monthly interest rate on the person, then tap \"Accrue interest for this month\" on their screen. Interest entries are tagged in the history."
+      },
+      "khata": {
+        "q": "Can I share a person's khata?",
+        "a": "Tap the download button on the person's screen, pick a period or All time, and share the PDF with every entry and the running balance."
+      },
+      "hisaab": {
+        "q": "What is Hisaab for?",
+        "a": "Hisaab tracks income sources such as a salary, business or freelance work. Add a source, record its income and expenses month by month, and download a PDF statement for any period."
+      },
+      "backup": {
+        "q": "How do I back up or move my data?",
+        "a": "Settings → Backup → Back up now saves a JSON file. On another phone, sign in and use Restore from file. You see a preview first, and nothing changes if it fails."
+      },
+      "excel": {
+        "q": "Can I use Excel?",
+        "a": "Export to Excel creates a workbook of transactions, accounts, people and Hisaab. Import from Excel adds transactions from a Munsi Transactions sheet; importing the same file twice makes copies."
+      },
+      "passcode": {
+        "q": "How do I lock the app?",
+        "a": "Settings → Passcode → Enable passcode, and choose 4 to 6 digits. Munsi asks for it on launch and after a minute in the background. If you forget it, sign out from the lock screen and sign back in."
+      },
+      "language": {
+        "q": "Can I use Munsi in Hindi?",
+        "a": "Yes. Settings → Configuration → Language, then choose हिन्दी. The change applies immediately."
+      },
+      "theme": {
+        "q": "How do I change the theme or currency?",
+        "a": "Settings → Configuration. Appearance sets Light, Dark or System; Currency sets how amounts are shown."
+      }
+    }
+  },
+  "feedback": {
+    "types": {
+      "bug": "Something's broken",
+      "idea": "Idea or suggestion",
+      "praise": "Something I like",
+      "other": "Other"
+    },
+    "ratingOptional": "Optional · tap a star again to clear",
+    "charCount": "{{count}} / {{max}}",
+    "invalidTitle": "Check your feedback",
+    "errors": {
+      "rating": "Pick a rating from 1 to 5 stars.",
+      "type": "Choose what the feedback is about.",
+      "messageRequired": "Write a message before sending.",
+      "messageTooLong": "Keep the message under {{max}} characters."
+    },
+    "thanksTitle": "Thank you!",
+    "thanksBody": "Munsi ji has your feedback. It helps make the app better.",
+    "sendAnother": "Send more feedback",
+    "failedTitle": "Feedback not sent",
+    "failedBody": "Your message is still here. Check your connection and try again."
+  },
+  "guide": {
+    "title": "User guide",
+    "menuTitle": "User guide",
+    "menuDescription": "How to use Munsi",
+    "intro": "Munsi keeps your books in three places: Personal for your own spending and income, People for money you lend and borrow, and Hisaab for income sources. Everything syncs to your account.",
+    "topicsLabel": "Topics",
+    "expandA11y": "Show {{topic}}",
+    "collapseA11y": "Hide {{topic}}",
+    "footer": "Still stuck? Settings → Help → Live chat or Email support.",
+    "topics": {
+      "gettingStarted": {
+        "title": "Getting started",
+        "summary": "Sign in, accounts, currency, language"
+      },
+      "recording": {
+        "title": "Recording money",
+        "summary": "Expenses, income, transfers, receipts"
+      },
+      "people": {
+        "title": "People",
+        "summary": "Lend, borrow, interest, reminders, khata"
+      },
+      "hisaab": {
+        "title": "Hisaab",
+        "summary": "Income sources and statements"
+      },
+      "backup": {
+        "title": "Backup & export",
+        "summary": "Backup, restore, Excel"
+      },
+      "security": {
+        "title": "Security",
+        "summary": "Passcode lock"
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "summary": "When something doesn't work"
+      }
+    },
+    "gettingStarted": {
+      "signIn": {
+        "title": "Sign in",
+        "body": "Tap Continue with Google. Your data is private to your Google account and synced securely, so signing in on a new phone brings it back."
+      },
+      "accounts": {
+        "title": "Add your accounts",
+        "body": "Settings → Accounts → Add account. Pick a type (cash, bank, credit, wallet, investment, other), a name and an optional opening balance. Balances are worked out live: opening balance + income − expenses."
+      },
+      "currency": {
+        "title": "Choose your currency",
+        "body": "Settings → Configuration → Currency. Amounts across the app are shown in it, starting immediately."
+      },
+      "language": {
+        "title": "Language and theme",
+        "body": "Settings → Configuration → Language switches between English and हिन्दी. Appearance sets Light, Dark or System."
+      }
+    },
+    "recording": {
+      "add": {
+        "title": "Add an expense or income",
+        "body": "On the Personal tab tap +. Choose Expense or Income, enter the amount, pick a category and an account. Change the date or time and add a note if you like, then tap Save Transaction."
+      },
+      "transfer": {
+        "title": "Move money between accounts",
+        "body": "Tap + and choose Transfer. Pick the From and To accounts (Swap flips them) and the amount. A transfer is not counted as spending or income."
+      },
+      "categories": {
+        "title": "Categories",
+        "body": "Pick one from the category sheet, or tap Manage there (or Settings → Configuration → Categories) to add, rename, reorder or remove your own categories and subcategories."
+      },
+      "receipts": {
+        "title": "Attach a receipt",
+        "body": "In the form tap Attach a photo, then Take photo or Choose photo. Long-press a photo to remove it. Photos are stored privately with your account."
+      },
+      "editing": {
+        "title": "Edit or delete",
+        "body": "Tap a transaction in the list. Change it and tap Save Changes, or delete it. A transfer can't be edited: delete it and add a new one."
+      },
+      "finding": {
+        "title": "Find things",
+        "body": "Use the search bar on the Personal tab, the month switcher to move between months, and the chart button for spending by category, cash flow and net worth."
+      }
+    },
+    "people": {
+      "add": {
+        "title": "Add a person",
+        "body": "People tab → Add person. A phone number is optional but enables calls and reminders. You can also set a monthly interest rate."
+      },
+      "lendBorrow": {
+        "title": "Lend or borrow",
+        "body": "Open the person. Tap Send when you give money and Receive when you get money. Add a note or tap a quick note like Loan or Refund. The bar shows They owe you, You owe them or All settled."
+      },
+      "interest": {
+        "title": "Interest",
+        "body": "With a monthly rate set, tap \"Accrue interest for this month\" on the person's screen to add that month's interest on the current balance."
+      },
+      "reminders": {
+        "title": "Send a reminder",
+        "body": "Tap the reminder button on the person's screen, then WhatsApp or SMS. Munsi writes a polite message with the amount; you check it before sending."
+      },
+      "khata": {
+        "title": "Download a khata",
+        "body": "Tap the download button on the person's screen, pick a period or All time, and share the PDF. It lists every entry with a running balance, totals and interest."
+      }
+    },
+    "hisaab": {
+      "sources": {
+        "title": "Add an income source",
+        "body": "Hisaab tab → Add source. Give it a name, such as Primary Salary, and a type: salary, business, freelance, investment, rental or other."
+      },
+      "entries": {
+        "title": "Record entries",
+        "body": "Open a source and use Add income or Add expense. Switch months at the top; By category breaks the month down."
+      },
+      "statements": {
+        "title": "Download a statement",
+        "body": "Tap the download button and choose This month, Last month, This week or a custom range. Munsi makes a PDF with income, spending, net and every entry, ready to share."
+      }
+    },
+    "backup": {
+      "backup": {
+        "title": "Back up",
+        "body": "Settings → Backup → Back up now saves everything to a JSON file. Keep it somewhere safe and share it only with yourself."
+      },
+      "restore": {
+        "title": "Restore",
+        "body": "Restore from file and pick a Munsi backup. You see a preview first. New records are added, matching ones are replaced, nothing else is touched, and if anything fails nothing changes."
+      },
+      "excel": {
+        "title": "Excel",
+        "body": "Export to Excel creates a workbook with transactions, accounts, people and Hisaab. Import from Excel adds transactions from the Transactions sheet of a Munsi export. Importing the same file twice makes copies."
+      }
+    },
+    "security": {
+      "passcode": {
+        "title": "Passcode",
+        "body": "Settings → Passcode → Enable passcode and choose 4 to 6 digits. Munsi asks for it when you open the app and after a minute in the background. It is stored on the device as a salted hash, never the digits."
+      },
+      "forgot": {
+        "title": "Forgot the passcode?",
+        "body": "Tap Forgot passcode? on the lock screen and sign out. Your data is safe in your account; sign back in to continue."
+      }
+    },
+    "troubleshooting": {
+      "loading": {
+        "title": "Something didn't load",
+        "body": "Check your connection and tap Try again. If it keeps failing, close and reopen the app."
+      },
+      "receipts": {
+        "title": "Receipt photos didn't save",
+        "body": "The transaction is saved. Open it and attach the photos again. Photos over 10 MB are rejected."
+      },
+      "whatsapp": {
+        "title": "WhatsApp or SMS won't open",
+        "body": "Make sure the person has a full phone number (with country code outside India) and that WhatsApp is installed."
+      },
+      "import": {
+        "title": "Excel import skipped rows",
+        "body": "Munsi lists the rows it skipped with their row numbers. Fix the date, type, amount or account in those rows and import just them again."
+      },
+      "contact": {
+        "title": "Still stuck?",
+        "body": "Settings → Help → Live chat or Email support. You can also send feedback from Settings → Feedback."
+      }
+    }
   }
 }

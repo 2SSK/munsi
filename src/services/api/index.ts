@@ -39,5 +39,16 @@ export {
   MAX_ATTACHMENT_BYTES,
 } from './attachmentService';
 
+// Feedback Service (Settings → Feedback)
+export {
+  ApiFeedbackService,
+  apiFeedbackService,
+  validateFeedback,
+  buildFeedbackRow,
+  FEEDBACK_TYPES,
+  FEEDBACK_MESSAGE_MAX,
+} from './feedbackService';
+export type { FeedbackValidationError } from './feedbackService';
+
 // Supabase error/auth helpers
 export { toServiceError, requireUserId, escapeLike } from './supabaseUtils';

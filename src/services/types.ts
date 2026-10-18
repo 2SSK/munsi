@@ -735,3 +735,48 @@ export interface IAttachmentService {
   /** Delete every attachment (objects + rows) of a transaction. */
   removeForTransaction(transactionId: string): Promise<void>;
 }
+
+// ==========================================
+// Feedback (Settings → Feedback)
+// ==========================================
+
+export type FeedbackType = 'bug' | 'idea' | 'praise' | 'other';
+
+/** What the user filled in. `rating` is null when no star was picked. */
+export interface FeedbackInput {
+  rating: number | null;
+  type: FeedbackType;
+  message: string;
+}
+
+/** Device/app context saved alongside the feedback for triage. */
+export interface FeedbackContext {
+  email: string | null;
+  appVersion: string | null;
+  platform: string | null;
+  osVersion: string | null;
+  device: string | null;
+  locale: string | null;
+}
+
+/** The saved row's id and timestamp. */
+export interface FeedbackReceipt {
+  id: string;
+  createdAt: string;
+}
+
+/** Result of asking the feedback-notify Edge Function to email the owner. */
+export interface FeedbackNotifyResult {
+  emailed: boolean;
+}
+
+/**
+ * Feedback service: saves to `public.feedback` (017_feedback.sql), then
+ * optionally pings the `feedback-notify` Edge Function.
+ */
+export interface IFeedbackService {
+  /** Validate and insert. Throws ServiceError (VALIDATION_ERROR on bad input). */
+  submit(input: FeedbackInput, context: FeedbackContext): Promise<FeedbackReceipt>;
+  /** Ask the Edge Function to email the owner. Never throws. */
+  notify(feedbackId: string): Promise<FeedbackNotifyResult>;
+}

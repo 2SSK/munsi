@@ -10,6 +10,7 @@ import {
   Cloud,
   MessageSquare,
   HelpCircle,
+  BookOpen,
   Heart,
   LogOut,
 } from "lucide-react-native";
@@ -19,6 +20,7 @@ import { cn } from "@/shared/utils";
 import { useAuth } from "@/providers";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { useTranslation } from "react-i18next";
+import { getAppInfo } from "@/shared/utils/appInfo";
 
 
 // Account section shown in the Settings screen after the menu.
@@ -63,7 +65,8 @@ function AccountSection() {
 }
 
 // Settings menu configuration. Labels come from `settings.menu.<id>` and
-// `settings.menu.<id>Description` in the locale files.
+// `settings.menu.<id>Description` in the locale files (the guide's from
+// `guide.menuTitle` / `guide.menuDescription`, see menuLabelKeys).
 const menuItems = [
   {
     id: "configuration" as const,
@@ -89,7 +92,18 @@ const menuItems = [
     id: "help" as const,
     icon: HelpCircle,
   },
+  {
+    id: "guide" as const,
+    icon: BookOpen,
+  },
 ];
+
+type MenuId = (typeof menuItems)[number]["id"];
+
+function menuLabelKeys(id: MenuId) {
+  if (id === "guide") return { title: "guide.menuTitle", description: "guide.menuDescription" } as const;
+  return { title: `settings.menu.${id}`, description: `settings.menu.${id}Description` } as const;
+}
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -125,8 +139,8 @@ export default function SettingsScreen() {
             <SettingsRow
               key={item.id}
               icon={item.icon}
-              title={t(`settings.menu.${item.id}`)}
-              description={t(`settings.menu.${item.id}Description`)}
+              title={t(menuLabelKeys(item.id).title)}
+              description={t(menuLabelKeys(item.id).description)}
               onPress={() => handleNavigate(item.id)}
               isLast={index === menuItems.length - 1}
             />
@@ -139,7 +153,7 @@ export default function SettingsScreen() {
         {/* App Info */}
         <View className="items-center py-4">
           <Text className="font-sans text-sm text-muted-foreground">
-            {t("common.appVersion", { version: "1.0.0" })}
+            {t("common.appVersion", { version: getAppInfo().appVersion })}
           </Text>
           <View className="flex-row items-center mt-1">
             <Text className="font-sans text-xs text-muted-foreground">{t("common.madeWith")} </Text>
