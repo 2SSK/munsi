@@ -20,7 +20,7 @@ interface SheetProps {
 }
 
 /**
- * Bottom sheet for the transaction form: dimmed backdrop (tap to close),
+ * Shared bottom sheet (shared/ui): dimmed backdrop (tap to close),
  * panel slides up on the shared curve and respects the bottom inset.
  */
 export function Sheet({

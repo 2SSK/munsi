@@ -549,16 +549,23 @@ export default function CreateTransactionScreen() {
     );
   }, [formState.type, isEditing]);
 
+  // Defaults only ever pick an active account (deactivated ones stay in the
+  // store for history and Settings, but shouldn't receive new entries).
+  const activeAccounts = useMemo(
+    () => accounts.filter((a) => a.isActive !== false),
+    [accounts],
+  );
+
   const mostUsedAccountId = useMemo(() => {
-    if (!transactions.length) return accounts[0]?.id ?? null;
+    const activeIds = new Set(activeAccounts.map((a) => a.id));
     const counts: Record<string, number> = {};
     transactions.forEach((tx) => {
-      if (!tx.accountId) return;
+      if (!tx.accountId || !activeIds.has(tx.accountId)) return;
       counts[tx.accountId] = (counts[tx.accountId] || 0) + 1;
     });
     const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-    return sorted[0]?.[0] ?? accounts[0]?.id ?? null;
-  }, [accounts, transactions]);
+    return sorted[0]?.[0] ?? activeAccounts[0]?.id ?? null;
+  }, [activeAccounts, transactions]);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
@@ -580,22 +587,22 @@ export default function CreateTransactionScreen() {
 
   useEffect(() => {
     if (isEditing) return; // Edit mode prefills the account already
-    if (!accounts.length) return;
+    if (!activeAccounts.length) return;
     if (formState.type === "transfer") {
       if (!formState.fromAccountId) {
-        setFromAccount(mostUsedAccountId ?? accounts[0].id);
+        setFromAccount(mostUsedAccountId ?? activeAccounts[0].id);
       }
       if (!formState.toAccountId) {
         const alternative =
-          accounts.find((acc) => acc.id !== formState.fromAccountId)?.id ??
-          accounts[0].id;
+          activeAccounts.find((acc) => acc.id !== formState.fromAccountId)?.id ??
+          activeAccounts[0].id;
         setToAccount(alternative);
       }
     } else if (!formState.accountId) {
-      setAccount(mostUsedAccountId ?? accounts[0].id);
+      setAccount(mostUsedAccountId ?? activeAccounts[0].id);
     }
   }, [
-    accounts,
+    activeAccounts,
     formState.accountId,
     formState.fromAccountId,
     formState.toAccountId,

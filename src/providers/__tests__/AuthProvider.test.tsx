@@ -44,6 +44,10 @@ jest.mock("@/services/auth", () => {
 });
 
 import { AuthProvider, useAuth } from "../AuthProvider";
+import { usePersonalStore } from "@/features/personal/stores/personalStore";
+import { usePeopleStore } from "@/features/people/stores/peopleStore";
+import { useBusinessStore } from "@/features/business/stores/businessStore";
+import useCategoryStore from "@/features/categories/stores/useCategoryStore";
 import { supabase } from "@/services/supabase/client";
 import { consumePendingOAuthCallback, subscribeAuthFlow } from "@/services/auth";
 
@@ -435,5 +439,64 @@ describe("AuthProvider", () => {
     expect(result.current.isAuthenticated).toBe(false);
     // A sign-out must never leave the sign-in button stuck disabled.
     expect(result.current.isAuthenticating).toBe(false);
+  });
+
+  describe("user data isolation", () => {
+    function seedStores() {
+      usePersonalStore.setState({ transactions: [{ id: "t1" } as any], accounts: [{ id: "a1" } as any] });
+      usePeopleStore.setState({ people: [{ id: "p1" } as any] });
+      useBusinessStore.setState({ businesses: [{ id: "b1" } as any] });
+      useCategoryStore.setState({ categories: [{ id: "c1" } as any] });
+    }
+    function expectStoresEmpty() {
+      expect(usePersonalStore.getState().transactions).toEqual([]);
+      expect(usePersonalStore.getState().accounts).toEqual([]);
+      expect(usePeopleStore.getState().people).toEqual([]);
+      expect(useBusinessStore.getState().businesses).toEqual([]);
+      expect(useCategoryStore.getState().categories).toEqual([]);
+    }
+
+    it("clears every user's in-memory data on sign-out", async () => {
+      mockAuth.getSession.mockResolvedValue({ data: { session: makeSession() }, error: null });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+      seedStores();
+
+      await act(async () => {
+        await result.current.signOut();
+      });
+
+      expectStoresEmpty();
+    });
+
+    it("clears the previous user's data when a different user signs in", async () => {
+      const fire = captureAuthListener();
+      mockAuth.getSession.mockResolvedValue({ data: { session: makeSession() }, error: null });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+      seedStores();
+
+      const other = makeSession();
+      (other.user as any).id = "user-456";
+      act(() => {
+        fire("SIGNED_IN", other);
+      });
+
+      await waitFor(() => expectStoresEmpty());
+    });
+
+    it("keeps data when the same user's session refreshes", async () => {
+      const fire = captureAuthListener();
+      mockAuth.getSession.mockResolvedValue({ data: { session: makeSession() }, error: null });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+      seedStores();
+
+      act(() => {
+        fire("TOKEN_REFRESHED", makeSession());
+      });
+
+      expect(usePeopleStore.getState().people).toEqual([{ id: "p1" }]);
+    });
   });
 });

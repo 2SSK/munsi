@@ -30,3 +30,4 @@ export * from './text';
 
 // FAB Components
 export * from './floating-button';
+export * from './sheet';

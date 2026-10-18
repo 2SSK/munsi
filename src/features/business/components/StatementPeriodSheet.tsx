@@ -16,7 +16,7 @@ import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/providers';
 import { cn } from '@/shared/utils';
 // Generic bottom sheet (no transaction-form coupling); reused rather than duplicated.
-import { Sheet } from '@/features/personal/components/transaction-form/Sheet';
+import { Sheet } from '@/shared/ui/sheet';
 import {
   customPeriod,
   lastMonth,

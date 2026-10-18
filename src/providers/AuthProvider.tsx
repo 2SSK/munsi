@@ -9,6 +9,22 @@ import {
 } from '@/services/auth';
 import type { AuthFlowState } from '@/services/auth';
 import type { Session, Subscription } from '@supabase/supabase-js';
+import { usePersonalStore } from '@/features/personal/stores/personalStore';
+import { usePeopleStore } from '@/features/people/stores/peopleStore';
+import { useBusinessStore } from '@/features/business/stores/businessStore';
+import useCategoryStore from '@/features/categories/stores/useCategoryStore';
+
+/**
+ * Drop every per-user dataset held in memory (and the persisted category
+ * list). The provider is the composition root that knows when the user
+ * changes; device preferences (theme, currency, language) are kept.
+ */
+function clearUserData() {
+  usePersonalStore.getState().reset();
+  usePeopleStore.getState().reset();
+  useBusinessStore.getState().reset();
+  useCategoryStore.getState().set([]);
+}
 
 interface AuthContextType {
   session: Session | null;
@@ -185,6 +201,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setSession(null);
     }
   }, []);
+
+  // When the signed-in user changes (sign-out, or a different account signing
+  // in), the previous user's data must not linger in the stores. Keyed on the
+  // user id so token refreshes for the same user keep everything.
+  const userId = session?.user?.id ?? null;
+  const previousUserIdRef = React.useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousUserIdRef.current;
+    previousUserIdRef.current = userId;
+    if (previous !== null && previous !== userId) {
+      clearUserData();
+    }
+  }, [userId]);
 
   // Single place that guarantees a `profiles` row exists, keyed on the user id
   // so it runs once per signed-in user. Keying on `SIGNED_IN` alone was not

@@ -6,7 +6,7 @@ import { Icon } from "@/components/ui/icon";
 import { cn } from "@/shared/utils/cn";
 import type { Account } from "@/types";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "./Sheet";
+import { Sheet } from "@/shared/ui/sheet";
 
 interface AccountSheetProps {
   visible: boolean;

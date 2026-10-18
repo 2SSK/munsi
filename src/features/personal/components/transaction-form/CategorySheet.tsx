@@ -9,7 +9,7 @@ import { buildCategoryTree, resolveCategorySelection } from "../../utils";
 import type { CategoryTreeNode } from "../../utils";
 import type { CategoryWithIcon } from "../../stores/personalStore";
 import { useTranslation } from "react-i18next";
-import { Sheet } from "./Sheet";
+import { Sheet } from "@/shared/ui/sheet";
 
 interface CategorySheetProps {
   visible: boolean;
