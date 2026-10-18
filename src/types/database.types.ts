@@ -722,6 +722,7 @@ export type Database = {
         Returns: number
       }
       reorder_categories: { Args: { p_updates: Json }; Returns: string[] }
+      restore_backup: { Args: { payload: Json }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
