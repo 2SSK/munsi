@@ -392,6 +392,7 @@ export type Database = {
           interest_rate: number | null
           name: string
           note: string | null
+          phone: string | null
           transaction_count: number
           updated_at: string
           user_id: string
@@ -403,6 +404,7 @@ export type Database = {
           interest_rate?: number | null
           name: string
           note?: string | null
+          phone?: string | null
           transaction_count?: number
           updated_at?: string
           user_id: string
@@ -414,6 +416,7 @@ export type Database = {
           interest_rate?: number | null
           name?: string
           note?: string | null
+          phone?: string | null
           transaction_count?: number
           updated_at?: string
           user_id?: string

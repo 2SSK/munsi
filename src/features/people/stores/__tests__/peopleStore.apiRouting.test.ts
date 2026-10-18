@@ -112,6 +112,8 @@ describe('peopleStore api routing', () => {
     // The post-mutation refetches are the only getTransactions/list calls here.
     expect(peopleApi.getTransactions).toHaveBeenCalledWith('p-1');
     expect(peopleApi.list).toHaveBeenCalledTimes(1);
+    // ...and the person itself, so person.balance converges with the trigger.
+    expect(peopleApi.getById).toHaveBeenCalledWith('p-1');
   });
 
   it('re-fetches people and ledger after recomputeInterest', async () => {

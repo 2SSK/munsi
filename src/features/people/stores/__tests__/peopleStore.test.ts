@@ -557,8 +557,8 @@ describe('peopleStore', () => {
           t.id.startsWith('temp_ptxn_')
         )
       ).toBe(false);
-      // Balance updated: 500 + 100 = 600
-      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(600);
+      // They paid you 100 (credit) → they owe you less: 500 - 100 = 400
+      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(400);
       expect(
         state.people.find((p) => p.id === 'person-1')?.transactionCount
       ).toBe(6);
@@ -636,14 +636,14 @@ describe('peopleStore', () => {
       });
     });
 
-    it('should accrue credit interest when they owe you (positive balance)', async () => {
-      // 500 * 2% = 10
+    it('should accrue debit interest when they owe you (positive balance)', async () => {
+      // 500 * 2% = 10; a debit grows what they owe you
       const interestTxn: PersonTransaction = {
         id: 'ptxn-int-1',
         personId: 'person-1',
         description: 'Interest accrued',
         amount: 10,
-        type: 'credit',
+        type: 'debit',
         date: '2026-02-20',
         category: 'interest',
       };
@@ -659,7 +659,7 @@ describe('peopleStore', () => {
         personId: 'person-1',
         description: expect.stringContaining('Interest accrued'),
         amount: 10,
-        type: 'credit',
+        type: 'debit',
         date: expect.any(String),
         category: 'interest',
       });
@@ -669,14 +669,14 @@ describe('peopleStore', () => {
       expect(state.personTransactions['person-1']).toContainEqual(interestTxn);
     });
 
-    it('should accrue debit interest when you owe them (negative balance)', async () => {
-      // 200 * 5% = 10
+    it('should accrue credit interest when you owe them (negative balance)', async () => {
+      // 200 * 5% = 10; a credit grows what you owe them
       const interestTxn: PersonTransaction = {
         id: 'ptxn-int-2',
         personId: 'person-2',
         description: 'Interest accrued',
         amount: 10,
-        type: 'debit',
+        type: 'credit',
         date: '2026-02-20',
         category: 'interest',
       };
@@ -692,7 +692,7 @@ describe('peopleStore', () => {
         personId: 'person-2',
         description: expect.stringContaining('Interest accrued'),
         amount: 10,
-        type: 'debit',
+        type: 'credit',
         date: expect.any(String),
         category: 'interest',
       });
@@ -747,14 +747,14 @@ describe('peopleStore', () => {
       });
     });
 
-    it('should settle a positive balance with a debit entry', async () => {
-      // person-1 owes 500 → they pay → debit 500
+    it('should settle a positive balance with a credit entry', async () => {
+      // person-1 owes you 500 → they pay you → credit 500
       const settleTxn: PersonTransaction = {
         id: 'ptxn-set-1',
         personId: 'person-1',
         description: 'Settle up',
         amount: 500,
-        type: 'debit',
+        type: 'credit',
         date: '2026-02-20',
         category: 'principal',
       };
@@ -770,7 +770,7 @@ describe('peopleStore', () => {
         personId: 'person-1',
         description: 'Settle up',
         amount: 500,
-        type: 'debit',
+        type: 'credit',
         date: expect.any(String),
         category: 'principal',
       });
@@ -780,14 +780,14 @@ describe('peopleStore', () => {
       expect(state.personTransactions['person-1']).toContainEqual(settleTxn);
     });
 
-    it('should settle a negative balance with a credit entry', async () => {
-      // person-2 owes 1200 → we pay → credit 1200
+    it('should settle a negative balance with a debit entry', async () => {
+      // you owe person-2 1200 → you pay them → debit 1200
       const settleTxn: PersonTransaction = {
         id: 'ptxn-set-2',
         personId: 'person-2',
         description: 'Settle up',
         amount: 1200,
-        type: 'credit',
+        type: 'debit',
         date: '2026-02-20',
         category: 'principal',
       };
@@ -803,13 +803,36 @@ describe('peopleStore', () => {
         personId: 'person-2',
         description: 'Settle up',
         amount: 1200,
-        type: 'credit',
+        type: 'debit',
         date: expect.any(String),
         category: 'principal',
       });
 
       const state = usePeopleStore.getState();
       expect(state.people.find((p) => p.id === 'person-2')?.balance).toBe(0);
+    });
+
+    it('should settle from the loaded ledger when the stored balance is stale', async () => {
+      // person-3's stored balance is 0, but the ledger says they owe you 95
+      // (sent 100, received 5) — the reported "All settled ₹0.00" case.
+      usePeopleStore.setState((state) => ({
+        personTransactions: {
+          ...state.personTransactions,
+          'person-3': [
+            { id: 'r', personId: 'person-3', description: 'Payment received', amount: 5, type: 'credit', date: '2026-02-01' },
+            { id: 'g', personId: 'person-3', description: 'Gift', amount: 100, type: 'debit', date: '2026-02-02' },
+          ],
+        },
+      }));
+      (peopleApi.createTransaction as jest.Mock).mockImplementationOnce(async (data) => ({ id: 'ptxn-set-3', ...data }));
+
+      await act(async () => {
+        await usePeopleStore.getState().settleUp('person-3');
+      });
+
+      expect(peopleApi.createTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({ personId: 'person-3', amount: 95, type: 'credit' })
+      );
     });
 
     it('should throw if already settled', async () => {

@@ -7,15 +7,17 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
   ArrowUpRight,
   ArrowDownLeft,
-  FileText,
   Cable,
   StickyNote,
+  Phone,
+  Pencil,
 } from 'lucide-react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
@@ -30,6 +32,7 @@ import {
   usePeopleStore,
   useInterestSummary,
   useBalanceAsOfDate,
+  computeNetBalance,
 } from '@/features/people';
 import type { PersonTransaction } from '@/types';
 
@@ -62,12 +65,18 @@ export default function PersonDetailScreen() {
   );
   const settleUp = usePeopleStore((state) => state.settleUp);
   const recomputeInterest = usePeopleStore((state) => state.recomputeInterest);
+  const updatePerson = usePeopleStore((state) => state.updatePerson);
 
   const transactions = usePeopleStore(
     useCallback(
       (state) => (id ? state.personTransactions[id] ?? NO_TRANSACTIONS : NO_TRANSACTIONS),
       [id]
     )
+  );
+  // Whether this person's ledger has been loaded at least once (an empty
+  // ledger is still "loaded" and means a genuine 0 balance).
+  const isLedgerLoaded = usePeopleStore(
+    useCallback((state) => !!id && id in state.personTransactions, [id])
   );
   const interest = useInterestSummary(id);
 
@@ -89,6 +98,14 @@ export default function PersonDetailScreen() {
   // Height of the pinned bottom bar, so the list can scroll clear of it.
   const [bottomBarHeight, setBottomBarHeight] = useState(0);
 
+  // Edit-person sheet
+  const [showEditSheet, setShowEditSheet] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editNote, setEditNote] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editRate, setEditRate] = useState('');
+  const [isSavingPerson, setIsSavingPerson] = useState(false);
+
   useEffect(() => {
     if (id) {
       setIsDetailLoading(true);
@@ -109,7 +126,80 @@ export default function PersonDetailScreen() {
     []
   );
 
-  const currentBalance = person?.balance ?? 0;
+  // Net balance, positive = they owe you. Derived from the loaded ledger (the
+  // same sum the DB trigger keeps, in the app's sign) so it is right the
+  // moment an entry is added optimistically and never trusts a stale
+  // people.balance; falls back to person.balance until the ledger arrives.
+  const currentBalance = useMemo(
+    () =>
+      isLedgerLoaded ? computeNetBalance(transactions) : person?.balance ?? 0,
+    [isLedgerLoaded, transactions, person?.balance]
+  );
+
+  const handleCall = useCallback(async () => {
+    const phone = person?.phone?.trim();
+    if (!phone) return;
+    // Dialers accept digits, +, *, #; strip spaces/dashes/brackets.
+    const dialable = phone.replace(/[^\d+*#,;]/g, '');
+    if (!/\d/.test(dialable)) {
+      Alert.alert("Can't place a call", `"${phone}" isn't a phone number.`);
+      return;
+    }
+    const url = `tel:${dialable}`;
+    try {
+      // No canOpenURL gate: it reports false for tel: unless the scheme is
+      // declared (iOS LSApplicationQueriesSchemes / Android 11 <queries>),
+      // even when a dialer exists. openURL rejects if nothing can handle it.
+      await Linking.openURL(url);
+    } catch (error) {
+      console.error('[People] Call failed:', error);
+      Alert.alert("Can't place a call", `This device can't dial ${phone}.`);
+    }
+  }, [person?.phone]);
+
+  const handleOpenEdit = useCallback(() => {
+    if (!person) return;
+    setEditName(person.name);
+    setEditNote(person.note ?? '');
+    setEditPhone(person.phone ?? '');
+    setEditRate(person.interestRate != null ? String(person.interestRate) : '');
+    setShowEditSheet(true);
+  }, [person]);
+
+  const handleSavePerson = useCallback(() => {
+    if (!id) return;
+    const name = editName.trim();
+    if (!name) {
+      Alert.alert('Name required', 'Enter a name for this person.');
+      return;
+    }
+    let interestRate: number | null = null;
+    if (editRate.trim()) {
+      const parsed = Number(editRate.trim());
+      if (Number.isNaN(parsed) || parsed < 0 || parsed > 100) {
+        Alert.alert('Invalid interest rate', 'Enter a rate between 0 and 100.');
+        return;
+      }
+      interestRate = parsed;
+    }
+
+    setIsSavingPerson(true);
+    updatePerson(id, {
+      name,
+      note: editNote.trim() || null,
+      phone: editPhone.trim() || null,
+      interestRate,
+    })
+      .then(() => setShowEditSheet(false))
+      .catch((error) => {
+        console.error('[People] Update person failed:', error);
+        Alert.alert(
+          'Error',
+          error instanceof Error ? error.message : 'Failed to save person'
+        );
+      })
+      .finally(() => setIsSavingPerson(false));
+  }, [id, editName, editNote, editPhone, editRate, updatePerson]);
 
   const handleOpenForm = useCallback((type: 'credit' | 'debit') => {
     setTransactionType(type);
@@ -274,11 +364,25 @@ export default function PersonDetailScreen() {
             </Text>
           ) : null}
         </View>
+        {person.phone ? (
+          <TouchableOpacity
+            onPress={handleCall}
+            activeOpacity={0.6}
+            accessibilityRole="button"
+            accessibilityLabel={`Call ${person.name}`}
+            className="w-10 h-10 rounded-full bg-secondary items-center justify-center"
+          >
+            <Icon as={Phone} size={18} className="text-secondary-foreground" />
+          </TouchableOpacity>
+        ) : null}
         <TouchableOpacity
+          onPress={handleOpenEdit}
           activeOpacity={0.6}
-          className="w-10 h-10 rounded-full items-center justify-center"
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${person.name}`}
+          className="w-10 h-10 -mr-2 rounded-full items-center justify-center"
         >
-          <Icon as={FileText} size={20} className="text-muted-foreground" />
+          <Icon as={Pencil} size={18} className="text-muted-foreground" />
         </TouchableOpacity>
       </View>
 
@@ -412,11 +516,11 @@ export default function PersonDetailScreen() {
                         {transaction.date}
                       </Text>
                     </View>
-                    {/* Received money carries colour; sent money reads as plain text */}
+                    {/* Received green, sent red (design-system principle 2) */}
                     <Text
                       className={cn(
                         'font-mono text-[14px] tabular-nums',
-                        isCredit ? 'text-success' : 'text-foreground'
+                        isCredit ? 'text-success' : 'text-expense'
                       )}
                     >
                       {isCredit ? '+' : '-'}
@@ -452,7 +556,7 @@ export default function PersonDetailScreen() {
                 {currentBalance > 0
                   ? 'They owe you'
                   : currentBalance < 0
-                    ? 'You owe'
+                    ? 'You owe them'
                     : 'All settled'}
               </Text>
               <Text
@@ -471,6 +575,11 @@ export default function PersonDetailScreen() {
                 <Text className="text-[13px] text-muted-foreground mt-0.5">
                   as of <Text className="font-mono tabular-nums">{asOfDate}</Text>
                   {': '}
+                  {balanceAsOf > 0
+                    ? 'they owe you '
+                    : balanceAsOf < 0
+                      ? 'you owe them '
+                      : 'settled '}
                   <Text className="font-mono tabular-nums">
                     {formatCurrency(balanceAsOf)}
                   </Text>
@@ -633,6 +742,84 @@ export default function PersonDetailScreen() {
                 : transactionType === 'credit'
                   ? 'Confirm Received'
                   : 'Confirm Sent'}
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </AddTransactionSheet>
+
+      {/* Edit Person Sheet */}
+      <AddTransactionSheet
+        isOpen={showEditSheet}
+        onClose={() => setShowEditSheet(false)}
+        title="Edit person"
+      >
+        <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
+          <View className="gap-4">
+            <View>
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+                Name
+              </Text>
+              <TextInput
+                value={editName}
+                onChangeText={setEditName}
+                placeholder="Enter name"
+                placeholderClassName="text-muted-foreground"
+                className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+              />
+            </View>
+            <View>
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+                Phone (optional)
+              </Text>
+              <TextInput
+                value={editPhone}
+                onChangeText={setEditPhone}
+                placeholder="e.g., +91 98765 43210"
+                placeholderClassName="text-muted-foreground"
+                keyboardType="phone-pad"
+                textContentType="telephoneNumber"
+                autoComplete="tel"
+                className="bg-secondary rounded-xl h-11 px-4 font-mono text-[15px] text-foreground"
+              />
+            </View>
+            <View>
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+                Note (optional)
+              </Text>
+              <TextInput
+                value={editNote}
+                onChangeText={setEditNote}
+                placeholder="e.g., Roommate, Friend"
+                placeholderClassName="text-muted-foreground"
+                className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+              />
+            </View>
+            <View>
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
+                Monthly interest rate % (optional)
+              </Text>
+              <TextInput
+                value={editRate}
+                onChangeText={setEditRate}
+                placeholder="e.g., 2 for 2% per month"
+                placeholderClassName="text-muted-foreground"
+                keyboardType="decimal-pad"
+                className="bg-secondary rounded-xl h-11 px-4 font-mono text-[15px] text-foreground"
+              />
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={handleSavePerson}
+            disabled={isSavingPerson}
+            activeOpacity={0.8}
+            className={cn(
+              'mt-5 mb-2 h-12 rounded-full bg-primary items-center justify-center',
+              isSavingPerson && 'opacity-50'
+            )}
+          >
+            <Text className="text-[15px] font-semibold text-primary-foreground">
+              {isSavingPerson ? 'Saving...' : 'Save'}
             </Text>
           </TouchableOpacity>
         </ScrollView>

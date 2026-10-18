@@ -186,9 +186,11 @@ const transactionApi = {
       description: data.description ?? '',
       amount: data.amount,
       type: data.type,
-      category: data.category,
+      category: data.category || null,
       accountId: data.accountId,
       date: data.date,
+      transferDirection: data.transferDirection,
+      transferId: data.transferId,
     });
   },
 

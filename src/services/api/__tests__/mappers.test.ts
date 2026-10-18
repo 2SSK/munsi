@@ -28,6 +28,20 @@ describe('toTransaction', () => {
     accounts: { name: 'ICICI Credit' },
   };
 
+  it('maps transfer legs to transfers with direction and pair id', () => {
+    const out = toTransaction({
+      ...base,
+      type: 'transfer',
+      category_id: null,
+      categories: null,
+      metadata: { transfer_id: 'pair-1', transfer_direction: 'out' },
+    });
+    expect(out.type).toBe('transfer');
+    expect(out.transferDirection).toBe('out');
+    expect(out.transferId).toBe('pair-1');
+    expect(out.category).toBe('');
+  });
+
   it('maps income rows to income', () => {
     const t = toTransaction({ ...base, type: 'income' });
     expect(t.type).toBe('income');
@@ -39,9 +53,6 @@ describe('toTransaction', () => {
     expect(t.date).toBe('2026-02-03');
   });
 
-  it('maps transfer rows to expense (lossy, documented)', () => {
-    expect(toTransaction({ ...base, type: 'transfer' }).type).toBe('expense');
-  });
 
   it('falls back to empty strings for missing category/account/description', () => {
     const t = toTransaction({
@@ -133,8 +144,26 @@ describe('toCategory', () => {
 describe('toPerson', () => {
   it('maps an API row onto the entity shape', () => {
     expect(
-      toPerson({ id: 'p1', name: 'Alice Johnson', note: 'Designer', balance: 850, transaction_count: 5 })
+      toPerson({ id: 'p1', name: 'Alice Johnson', note: 'Designer', balance: -850, transaction_count: 5 })
     ).toEqual({ id: 'p1', name: 'Alice Johnson', note: 'Designer', balance: 850, transactionCount: 5 });
+  });
+
+  it('negates the trigger balance so positive means they owe you', () => {
+    // sync_person_balance stores SUM(credit) - SUM(debit). You received 5
+    // (credit) and sent 100 (debit) → DB -95 → app +95 (they owe you).
+    expect(toPerson({ id: 'p1', name: 'A', note: null, balance: -95, transaction_count: 2 }).balance).toBe(95);
+    expect(toPerson({ id: 'p1', name: 'A', note: null, balance: 40, transaction_count: 1 }).balance).toBe(-40);
+  });
+
+  it('never produces -0 for a settled person', () => {
+    expect(Object.is(toPerson({ id: 'p1', name: 'A', note: null, balance: 0, transaction_count: 0 }).balance, 0)).toBe(true);
+  });
+
+  it('maps phone when the column exists and omits it otherwise', () => {
+    expect(toPerson({ id: 'p1', name: 'A', note: null, balance: 0, transaction_count: 0, phone: '+91 98765 43210' }).phone)
+      .toBe('+91 98765 43210');
+    expect(toPerson({ id: 'p1', name: 'A', note: null, balance: 0, transaction_count: 0, phone: null })).not.toHaveProperty('phone');
+    expect(toPerson({ id: 'p1', name: 'A', note: null, balance: 0, transaction_count: 0 })).not.toHaveProperty('phone');
   });
 });
 

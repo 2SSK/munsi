@@ -605,9 +605,10 @@ export function computeAccountBalance(account: Account, transactions: Transactio
   for (const txn of transactions) {
     if (!transactionBelongsToAccount(txn, account)) continue;
 
-    if (txn.type === 'income') {
+    if (txn.type === 'income' || (txn.type === 'transfer' && txn.transferDirection === 'in')) {
       total += txn.amount;
-    } else if (txn.type === 'expense') {
+    } else {
+      // expense, or a transfer leg leaving this account
       total -= txn.amount;
     }
   }

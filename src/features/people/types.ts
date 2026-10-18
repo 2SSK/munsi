@@ -37,6 +37,8 @@ export interface CreatePersonInput {
   note?: string;
   /** Optional monthly interest rate (%) — ByajKhata pattern */
   interestRate?: number;
+  /** Optional phone number (people.phone, migration 013) */
+  phone?: string;
 }
 
 /**
@@ -46,10 +48,12 @@ export interface CreatePersonInput {
 export interface UpdatePersonInput {
   /** Person's name */
   name?: string;
-  /** Note about the person */
-  note?: string;
-  /** Optional monthly interest rate (%) — ByajKhata pattern */
-  interestRate?: number;
+  /** Note about the person (null clears it) */
+  note?: string | null;
+  /** Monthly interest rate (%) — ByajKhata pattern (null clears it) */
+  interestRate?: number | null;
+  /** Phone number (null clears it) */
+  phone?: string | null;
 }
 
 /**

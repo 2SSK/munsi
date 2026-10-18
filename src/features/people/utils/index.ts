@@ -91,20 +91,59 @@ export function getFirstName(name: string): string {
 }
 
 // ==========================================
+// Balance Convention
+// ==========================================
+
+/**
+ * Signed effect of one ledger entry on a person's balance.
+ *
+ * App convention: `Person.balance > 0` means THEY OWE YOU.
+ * - debit  = you gave them money → they owe you more → `+amount`
+ * - credit = they gave you money → they owe you less → `-amount`
+ *
+ * The DB trigger `sync_person_balance` (001) stores the opposite sign
+ * (`SUM(credit) - SUM(debit)`); ApiPeopleService negates it on read so the
+ * whole app works in this one convention.
+ */
+export function personTransactionDelta(
+  transaction: Pick<PersonTransaction, 'type' | 'amount'>
+): number {
+  return transaction.type === 'debit' ? transaction.amount : -transaction.amount;
+}
+
+/** Round money to 2 decimal places to avoid floating-point drift. */
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Net balance (positive = they owe you) from a person's ledger.
+ *
+ * @param transactions - The person's ledger entries (any order)
+ * @param asOfDate - Optional inclusive cutoff (ISO date); omitted = all entries
+ */
+export function computeNetBalance(
+  transactions: PersonTransaction[],
+  asOfDate?: string
+): number {
+  const cutoff = asOfDate ? new Date(asOfDate).getTime() : null;
+  let balance = 0;
+  for (const t of transactions) {
+    if (cutoff !== null && new Date(t.date).getTime() > cutoff) continue;
+    balance += personTransactionDelta(t);
+  }
+  return roundMoney(balance);
+}
+
+// ==========================================
 // Statistics Calculations
 // ==========================================
 
 /**
  * Calculate statistics from person transactions
- * 
+ *
  * @param transactions - Array of person transactions
- * @returns Person statistics object
- * 
- * @example
- * ```typescript
- * const stats = calculatePersonStats(transactions);
- * // { balance: 500, totalCredited: 1000, totalDebited: 500, transactionCount: 5, lastActivity: '2026-02-15' }
- * ```
+ * @returns Person statistics object (balance > 0 = they owe you)
  */
 export function calculatePersonStats(
   transactions: PersonTransaction[]
@@ -122,7 +161,7 @@ export function calculatePersonStats(
   );
 
   return {
-    balance: totalCredited - totalDebited,
+    balance: computeNetBalance(transactions),
     totalCredited,
     totalDebited,
     transactionCount: transactions.length,

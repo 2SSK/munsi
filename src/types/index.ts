@@ -23,7 +23,12 @@ export interface Transaction {
   id: string;
   description: string;
   amount: number;
-  type: 'income' | 'expense';
+  /** 'transfer' rows are one leg of a move between the user's own accounts. */
+  type: 'income' | 'expense' | 'transfer';
+  /** Transfer legs only: money leaving ('out') or arriving ('in') here. */
+  transferDirection?: 'in' | 'out';
+  /** Transfer legs only: shared by both legs of one transfer. */
+  transferId?: string;
   category: string;
   /** Owning account (FK `transactions.account_id`). Identity for balances/filters. */
   accountId: string;
@@ -87,6 +92,7 @@ export interface Person {
   balance: number; // positive = they owe you, negative = you owe them
   transactionCount: number;
   interestRate?: number; // monthly % rate (ByajKhata pattern)
+  phone?: string; // people.phone (migration 013)
 }
 
 export interface PersonTransaction {

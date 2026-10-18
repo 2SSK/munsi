@@ -458,8 +458,9 @@ export const usePersonalStore = create<PersonalState>()(
       createTransaction: async (data: CreateTransactionInput) => {
         const { transactions, accounts } = get();
 
-        // Optimistic update - create temporary transaction
-        const tempId = `temp_${Date.now()}`;
+        // Optimistic update - create temporary transaction. The random suffix
+        // keeps ids unique when two legs of a transfer are created together.
+        const tempId = `temp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         const optimisticTransaction: Transaction = {
           id: tempId,
           type: data.type,
@@ -469,6 +470,10 @@ export const usePersonalStore = create<PersonalState>()(
           date: data.date,
           accountId: data.accountId,
           account: accounts.find((a) => a.id === data.accountId)?.name ?? '',
+          ...(data.type === 'transfer' && {
+            transferDirection: data.transferDirection,
+            transferId: data.transferId,
+          }),
         };
 
         // Add to beginning of array (newest first)
@@ -496,7 +501,6 @@ export const usePersonalStore = create<PersonalState>()(
           // full list instead of assuming the returned row is the whole list.
           await get().fetchTransactions();
 
-          
           return newTransaction;
         } catch (error) {
           console.error('[Personal] Create transaction failed:', error);

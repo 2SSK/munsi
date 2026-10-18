@@ -32,12 +32,12 @@
 import { useReducer, useCallback, useMemo } from 'react';
 import { Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import * as Crypto from 'expo-crypto';
 import {
   TransactionFormState,
   TransactionFormErrors,
   TransactionFormAction,
   TransactionFormType,
-  CreateTransferInput,
   createInitialFormState,
 } from '../types/transactionForm';
 import { usePersonalStore } from '../stores/personalStore';
@@ -211,7 +211,6 @@ export function useTransactionForm(
   options?: TransactionFormOptions,
 ): UseTransactionFormReturn {
   const [formState, dispatch] = useReducer(formReducer, undefined, createInitialFormState);
-  const [isSubmitting, setIsSubmitting] = useReducer((_: boolean, value: boolean) => value, false);
   
   const createTransaction = usePersonalStore((state) => state.createTransaction);
   const updateTransaction = usePersonalStore((state) => state.updateTransaction);
@@ -389,84 +388,65 @@ export function useTransactionForm(
       return false;
     }
 
-    setIsSubmitting(true);
-
-    try {
-      const amount = parseFloat(formState.amount);
-      const dateTime = getCombinedDateTime();
-
-      if (editingId) {
-        // Edit mode: single update; the screen disables switching to
-        // transfer while editing, so type stays income/expense.
-        const input: UpdateTransactionInput = {
-          type: formState.type as 'income' | 'expense',
-          amount,
-          category: formState.categoryId!,
-          description: formState.description,
-          date: dateTime.toISOString(),
-          accountId: formState.accountId!,
-        };
-        await updateTransaction(editingId, input);
-      } else if (formState.type === 'transfer') {
-        // Create transfer transactions
-        const transferInput: CreateTransferInput = {
-          fromAccountId: formState.fromAccountId!,
-          toAccountId: formState.toAccountId!,
-          amount,
-          date: dateTime.toISOString(),
-          description: formState.description,
-          attachments: formState.attachments,
-        };
-        
-        // TODO: Implement transfer creation in store
-        console.log('[TransactionForm] Transfer input:', transferInput);
-        
-        // For now, create two transactions
-        await Promise.all([
-          createTransaction({
-            type: 'expense',
-            amount,
-            category: 'transfer',
-            description: formState.description || `Transfer to ${formState.toAccountId}`,
-            date: dateTime.toISOString(),
-            accountId: formState.fromAccountId!,
-          }),
-          createTransaction({
-            type: 'income',
-            amount,
-            category: 'transfer',
-            description: formState.description || `Transfer from ${formState.fromAccountId}`,
-            date: dateTime.toISOString(),
-            accountId: formState.toAccountId!,
-          }),
-        ]);
-      } else {
-        // Create expense or income transaction
-        const input: CreateTransactionInput = {
-          type: formState.type as 'income' | 'expense',
-          amount,
-          category: formState.categoryId!,
-          description: formState.description,
-          date: dateTime.toISOString(),
-          accountId: formState.accountId!,
-        };
-
-        await createTransaction(input);
-      }
-
-      resetForm();
-      onSuccess?.();
-      return true;
-    } catch (error) {
-      console.error('[TransactionForm] Submit error:', error);
+    // Optimistic: the store applies each write to its arrays synchronously
+    // (before its first await), so the UI updates now and the network write +
+    // refetch continue in the background. A failure rolls the row back in the
+    // store and is surfaced here.
+    const reportFailure = (error: unknown) => {
+      console.error('[TransactionForm] Save failed:', error);
       Alert.alert(
-        'Error',
+        'Not saved',
         error instanceof Error ? error.message : 'Failed to save transaction'
       );
-      return false;
-    } finally {
-      setIsSubmitting(false);
+    };
+
+    const amount = parseFloat(formState.amount);
+    const dateTime = getCombinedDateTime().toISOString();
+
+    if (editingId) {
+      // Edit mode: single update; the screen disables switching to transfer
+      // while editing, so type stays income/expense.
+      const input: UpdateTransactionInput = {
+        type: formState.type as 'income' | 'expense',
+        amount,
+        category: formState.categoryId!,
+        description: formState.description,
+        date: dateTime,
+        accountId: formState.accountId!,
+      };
+      updateTransaction(editingId, input).catch(reportFailure);
+    } else if (formState.type === 'transfer') {
+      // Two legs of one move between the user's own accounts: type 'transfer'
+      // (not income/expense, so stats ignore it), no category, linked by id.
+      const transferId = Crypto.randomUUID();
+      const leg = (direction: 'in' | 'out', accountId: string): CreateTransactionInput => ({
+        type: 'transfer',
+        transferDirection: direction,
+        transferId,
+        amount,
+        category: '',
+        description: formState.description,
+        date: dateTime,
+        accountId,
+      });
+      Promise.all([
+        createTransaction(leg('out', formState.fromAccountId!)),
+        createTransaction(leg('in', formState.toAccountId!)),
+      ]).catch(reportFailure);
+    } else {
+      createTransaction({
+        type: formState.type as 'income' | 'expense',
+        amount,
+        category: formState.categoryId!,
+        description: formState.description,
+        date: dateTime,
+        accountId: formState.accountId!,
+      }).catch(reportFailure);
     }
+
+    resetForm();
+    onSuccess?.();
+    return true;
   }, [
     isValid,
     errors,
@@ -487,7 +467,7 @@ export function useTransactionForm(
     formState,
     errors,
     isValid,
-    isSubmitting: false, // Managed by reducer
+    isSubmitting: false, // Saves are optimistic: nothing to wait on
     setType,
     setAmount,
     setDate,

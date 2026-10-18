@@ -27,6 +27,7 @@ export default function PeopleScreen() {
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [newPersonName, setNewPersonName] = useState("");
   const [newPersonNote, setNewPersonNote] = useState("");
+  const [newPersonPhone, setNewPersonPhone] = useState("");
   const [newPersonInterestRate, setNewPersonInterestRate] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -72,11 +73,17 @@ export default function PeopleScreen() {
     }
 
     setIsSaving(true);
-    createPerson({ name, note: newPersonNote.trim() || undefined, interestRate })
+    createPerson({
+      name,
+      note: newPersonNote.trim() || undefined,
+      phone: newPersonPhone.trim() || undefined,
+      interestRate,
+    })
       .then(() => {
         setShowAddSheet(false);
         setNewPersonName("");
         setNewPersonNote("");
+        setNewPersonPhone("");
         setNewPersonInterestRate("");
       })
       .catch((error) => {
@@ -87,7 +94,7 @@ export default function PeopleScreen() {
         );
       })
       .finally(() => setIsSaving(false));
-  }, [createPerson, newPersonName, newPersonInterestRate, newPersonNote]);
+  }, [createPerson, newPersonName, newPersonInterestRate, newPersonNote, newPersonPhone]);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
@@ -259,6 +266,22 @@ export default function PeopleScreen() {
               placeholder="Enter name"
               placeholderClassName="text-muted-foreground"
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
+            />
+          </View>
+
+          <View>
+            <Text className="text-sm text-muted-foreground mb-2 font-medium">
+              Phone (optional)
+            </Text>
+            <TextInput
+              value={newPersonPhone}
+              onChangeText={setNewPersonPhone}
+              placeholder="e.g., +91 98765 43210"
+              placeholderClassName="text-muted-foreground"
+              keyboardType="phone-pad"
+              textContentType="telephoneNumber"
+              autoComplete="tel"
+              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-mono"
             />
           </View>
 

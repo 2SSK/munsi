@@ -53,7 +53,7 @@ const mockTransactions: PersonTransaction[] = [
     personId: 'person-1',
     description: 'Interest accrued - Feb 2026',
     amount: 10.0,
-    type: 'credit',
+    type: 'debit',
     category: 'interest',
     date: '2026-02-11',
   },
@@ -62,7 +62,7 @@ const mockTransactions: PersonTransaction[] = [
     personId: 'person-1',
     description: 'Interest accrued - Jan 2026',
     amount: 5.0,
-    type: 'debit',
+    type: 'credit',
     category: 'interest',
     date: '2026-01-31',
   },
@@ -97,7 +97,7 @@ describe('peopleStore selectors', () => {
     it('should return rate and net accrued interest', () => {
       const { result } = renderHook(() => useInterestSummary('person-1'));
 
-      // 10 credit - 5 debit = +5 net
+      // 10 debit (they owe more) - 5 credit = +5 net in your favour
       expect(result.current).toEqual({
         rate: 2,
         accrued: 5,
@@ -121,7 +121,7 @@ describe('peopleStore selectors', () => {
         personId: 'person-1',
         description: 'Interest accrued - Mar 2026',
         amount: 0.005,
-        type: 'credit',
+        type: 'debit',
         category: 'interest',
         date: '2026-03-01',
       };
@@ -154,24 +154,22 @@ describe('peopleStore selectors', () => {
     });
 
     it('should compute balance up to a cutoff date (inclusive)', () => {
-      // Through Feb 11: 300 credit - 10 credit(int) ... wait let's sum:
-      // 300 credit - 10 credit interest + 5 debit interest = 295? No...
-      // credit adds (+300, +10), debit subtracts (5, 100)
-      // Up to 2026-02-11: +300 +10 -5 = 305
+      // Positive = they owe you: debit adds, credit subtracts.
+      // Up to 2026-02-11: -5 (Jan 31 credit) -300 (Feb 10 credit) +10 (Feb 11 debit) = -295
       const { result } = renderHook(() =>
         useBalanceAsOfDate('person-1', '2026-02-11')
       );
 
-      expect(result.current).toBe(305);
+      expect(result.current).toBe(-295);
     });
 
     it('should exclude transactions after the cutoff date', () => {
-      // Up to 2026-02-10: +300 (Feb 10) - 5 (Jan 31) = 295
+      // Up to 2026-02-10: -300 (Feb 10) - 5 (Jan 31) = -305
       const { result } = renderHook(() =>
         useBalanceAsOfDate('person-1', '2026-02-10')
       );
 
-      expect(result.current).toBe(295);
+      expect(result.current).toBe(-305);
     });
 
     it('should return 0 for person with no transactions', () => {

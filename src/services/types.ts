@@ -128,9 +128,12 @@ export interface TransactionListParams {
 export interface CreateTransactionData {
   description: string;
   amount: number;
-  type: 'income' | 'expense';
-  /** Category ID (feature layer resolves name → id before calling the service) */
-  category: string;
+  type: 'income' | 'expense' | 'transfer';
+  /** Category ID; null for transfer legs (they are not income or spending) */
+  category: string | null;
+  /** Transfer legs: direction + pair id, stored in transactions.metadata */
+  transferDirection?: 'in' | 'out';
+  transferId?: string;
   /** Account ID (feature layer resolves id-or-name before calling the service) */
   accountId: string;
   date: string;
@@ -427,6 +430,8 @@ export interface PersonEntity {
   transactionCount: number;
   /** Monthly interest percentage (e.g. 2 = 2% per month) */
   interestRate?: number;
+  /** Phone number (people.phone, migration 013); absent when unset */
+  phone?: string;
 }
 
 /**
@@ -469,6 +474,8 @@ export interface CreatePersonData {
   note?: string | null;
   /** Monthly interest percentage; null/undefined leaves the column NULL */
   interestRate?: number | null;
+  /** Phone number; dropped silently if migration 013 is not applied yet */
+  phone?: string | null;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
 }
@@ -480,6 +487,8 @@ export interface UpdatePersonData {
   name?: string;
   note?: string | null;
   interestRate?: number | null;
+  /** Pass null to clear; dropped if migration 013 is not applied yet */
+  phone?: string | null;
 }
 
 /**

@@ -64,6 +64,7 @@ import { getColors } from "@/shared/theme";
 import { useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
 import { useCurrency } from "@/features/settings";
+import { computeAccountBalance } from "@/features/personal/utils";
 import type { CategoryWithIcon } from "@/features/personal/stores/personalStore";
 import type { TransactionFormType } from "@/features/personal/types/transactionForm";
 import {
@@ -85,6 +86,29 @@ const STORAGE_KEYS = {
 const MAX_ATTACHMENTS = 5;
 
 type AccountSheetMode = "account" | "from" | "to";
+
+/** Comparable fingerprint of the editable fields (edit-mode dirty check). */
+function formSnapshot(form: {
+  type: string;
+  amount: string;
+  date: Date;
+  time: Date;
+  categoryId: string | null;
+  description: string;
+  accountId: string | null;
+  attachments: string[];
+}): string {
+  return JSON.stringify([
+    form.type,
+    Number(form.amount || 0),
+    format(form.date, "yyyy-MM-dd"),
+    format(form.time, "HH:mm"),
+    form.categoryId,
+    form.description.trim(),
+    form.accountId,
+    form.attachments.length,
+  ]);
+}
 
 interface AmountHeroHandle {
   focus: () => void;
@@ -182,6 +206,18 @@ interface TypeSelectorProps {
   onChange: (type: TransactionFormType) => void;
 }
 
+/** Accent per transaction type: expense red, income green, transfer neutral. */
+const TYPE_TEXT: Record<TransactionFormType, string> = {
+  expense: "text-expense",
+  income: "text-success",
+  transfer: "text-primary",
+};
+const TYPE_BUTTON: Record<TransactionFormType, { bg: string; text: string }> = {
+  expense: { bg: "bg-expense", text: "text-expense-foreground" },
+  income: { bg: "bg-success", text: "text-success-foreground" },
+  transfer: { bg: "bg-primary", text: "text-primary-foreground" },
+};
+
 const TYPE_OPTIONS = [
   { key: "expense", label: "Expense" },
   { key: "income", label: "Income" },
@@ -212,7 +248,8 @@ function TypeSelector({ value, onChange }: TypeSelectorProps) {
             <Text
               className={cn(
                 "text-[14px] font-semibold",
-                selected ? "text-foreground" : "text-muted-foreground",
+                !selected && "text-muted-foreground",
+                selected && TYPE_TEXT[option.key],
               )}
             >
               {option.label}
@@ -364,7 +401,7 @@ export default function CreateTransactionScreen() {
   const amountHeroRef = useRef<AmountHeroHandle>(null);
   const descriptionInputRef = useRef<TextInput>(null!);
 
-  const { currency } = useCurrency();
+  const { currency, format: formatMoney } = useCurrency();
 
   const currencyFormatter = useMemo(
     () =>
@@ -392,6 +429,8 @@ export default function CreateTransactionScreen() {
   // Runs once per transactionId (not on every focus) to avoid resetting
   // user edits when returning to the screen.
   const hasInitializedEdit = useRef(false);
+  // What the form held when the edit opened; null for a new transaction.
+  const initialSnapshot = useRef<string | null>(null);
   useEffect(() => {
     if (!isEditing || !transactionId || hasInitializedEdit.current) return;
 
@@ -407,9 +446,35 @@ export default function CreateTransactionScreen() {
       return;
     }
 
-    const date = new Date(existing.date);
     hasInitializedEdit.current = true;
-    initializeForm({
+
+    // A transfer is two linked legs; editing one leg would unbalance them.
+    if (existing.type === "transfer") {
+      const legs = usePersonalStore
+        .getState()
+        .transactions.filter((t) => t.transferId && t.transferId === existing.transferId);
+      Alert.alert(
+        "Transfer",
+        "Transfers can't be edited. Delete it and add a new one instead.",
+        [
+          { text: "Close", style: "cancel", onPress: () => router.back() },
+          {
+            text: "Delete transfer",
+            style: "destructive",
+            onPress: () => {
+              router.back();
+              Promise.all(legs.map((leg) => deleteTransaction(leg.id))).catch((error) =>
+                Alert.alert("Not deleted", error instanceof Error ? error.message : String(error)),
+              );
+            },
+          },
+        ],
+      );
+      return;
+    }
+
+    const date = new Date(existing.date);
+    const initial = {
       type: existing.type,
       amount: String(existing.amount),
       date,
@@ -417,10 +482,15 @@ export default function CreateTransactionScreen() {
       categoryId: existing.category ?? null,
       description: existing.description ?? "",
       accountId: existing.accountId || null,
-    });
-  }, [initializeForm, isEditing, router, transactionId]);
+    };
+    initialSnapshot.current = formSnapshot({ ...initial, attachments: [] });
+    initializeForm(initial);
+  }, [deleteTransaction, initializeForm, isEditing, router, transactionId]);
 
+  // Restore the last-used type for NEW entries only: in edit mode it would
+  // overwrite the loaded transaction's type (and make the form look edited).
   useEffect(() => {
+    if (isEditing) return;
     AsyncStorage.getItem(STORAGE_KEYS.lastType)
       .then((stored) => {
         if (!stored) return;
@@ -429,13 +499,14 @@ export default function CreateTransactionScreen() {
         }
       })
       .catch(() => undefined);
-  }, [setType]);
+  }, [isEditing, setType]);
 
   useEffect(() => {
+    if (isEditing) return;
     AsyncStorage.setItem(STORAGE_KEYS.lastType, formState.type).catch(
       () => undefined,
     );
-  }, [formState.type]);
+  }, [formState.type, isEditing]);
 
   const mostUsedAccountId = useMemo(() => {
     if (!transactions.length) return accounts[0]?.id ?? null;
@@ -572,17 +643,70 @@ export default function CreateTransactionScreen() {
       return;
     }
 
-    setIsSaving(true);
-    const success = await handleSubmit();
-    setIsSaving(false);
+    const commit = async () => {
+      setIsSaving(true);
+      // handleSubmit hands the write to the store optimistically and returns
+      // without waiting for the database, so the screen closes immediately.
+      const success = await handleSubmit();
+      setIsSaving(false);
+      if (success) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+          () => undefined,
+        );
+        router.back();
+      }
+    };
 
-    if (success) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-        () => undefined,
-      );
-      router.back();
+    // Money leaving a non-credit account: confirm before it goes below zero.
+    const sourceId =
+      formState.type === "transfer"
+        ? formState.fromAccountId
+        : formState.type === "expense"
+          ? formState.accountId
+          : null;
+    const source = sourceId ? accounts.find((a) => a.id === sourceId) : undefined;
+    if (source && source.type !== "credit") {
+      const existing = isEditing
+        ? transactions.find((t) => t.id === transactionId)
+        : undefined;
+      // Editing an expense on the same account: its old amount is already in
+      // the balance, so add it back before applying the new one.
+      const refund =
+        existing && existing.type === "expense" && existing.accountId === source.id
+          ? existing.amount
+          : 0;
+      const after =
+        computeAccountBalance(source, transactions) + refund - Number(formState.amount);
+      if (after < 0) {
+        Alert.alert(
+          `${source.name} will go negative`,
+          `This leaves ${source.name} at ${formatMoney(after)}. Save anyway?`,
+          [
+            { text: "Cancel", style: "cancel" },
+            { text: "Save", onPress: () => void commit() },
+          ],
+        );
+        return;
+      }
     }
-  }, [errors.amount, handleSubmit, isSaving, isValid, router]);
+
+    await commit();
+  }, [
+    accounts,
+    errors.amount,
+    formState.accountId,
+    formState.amount,
+    formState.fromAccountId,
+    formState.type,
+    formatMoney,
+    handleSubmit,
+    isEditing,
+    isSaving,
+    isValid,
+    router,
+    transactionId,
+    transactions,
+  ]);
 
   const headerTitle = useMemo(() => {
     if (isEditing) {
@@ -621,20 +745,32 @@ export default function CreateTransactionScreen() {
     }
   }, [formState.type, isEditing]);
 
+  // Edit: dirty only when something differs from what was loaded.
+  // New: dirty once the user has entered anything.
+  const isDirty = initialSnapshot.current !== null
+    ? formSnapshot(formState) !== initialSnapshot.current
+    : !!(formState.amount || formState.description || formState.attachments.length);
+
   const handleClose = useCallback(() => {
-    if (formState.amount || formState.description) {
-      Alert.alert("Discard changes?", "You have unsaved edits.", [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Discard",
-          style: "destructive",
-          onPress: () => router.back(),
-        },
-      ]);
+    if (!isDirty) {
+      router.back();
       return;
     }
-    router.back();
-  }, [formState.amount, formState.description, router]);
+    Alert.alert(
+      isEditing ? "Save changes?" : "Discard this entry?",
+      isEditing ? "You edited this transaction." : "It hasn't been saved.",
+      isEditing
+        ? [
+            { text: "Keep editing", style: "cancel" },
+            { text: "Discard", style: "destructive", onPress: () => router.back() },
+            { text: "Save", onPress: () => void handleSave() },
+          ]
+        : [
+            { text: "Keep editing", style: "cancel" },
+            { text: "Discard", style: "destructive", onPress: () => router.back() },
+          ],
+    );
+  }, [handleSave, isDirty, isEditing, router]);
 
   const handleDelete = useCallback(() => {
     if (!transactionId) return;
@@ -644,8 +780,9 @@ export default function CreateTransactionScreen() {
         text: "Delete",
         style: "destructive",
         onPress: () => {
+          // Optimistic: the store drops the row now; restore + alert on failure.
+          router.back();
           deleteTransaction(transactionId)
-            .then(() => router.back())
             .catch((error) => {
               console.error("[CreateTransaction] Delete failed:", error);
               Alert.alert(
@@ -672,7 +809,12 @@ export default function CreateTransactionScreen() {
   const [accountSheet, setAccountSheet] = useState<AccountSheetMode | null>(null);
 
   const colors = getColors(isDark);
-  const { format: formatMoney } = useCurrency();
+  // The sheet shows live balances (opening balance ± transactions), not the
+  // stored opening balance.
+  const accountsWithBalance = useMemo(
+    () => accounts.map((a) => ({ ...a, balance: computeAccountBalance(a, transactions) })),
+    [accounts, transactions],
+  );
   const accountById = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
     [accounts],
@@ -691,12 +833,13 @@ export default function CreateTransactionScreen() {
       : selectedCategory.name
     : undefined;
 
+  // Red/green accent per type (transfer: neutral primary).
   const amountColor =
     formState.type === "income"
       ? colors.success
       : formState.type === "transfer"
         ? colors.primary
-        : colors.foreground;
+        : colors.expense;
 
   const accountRow = (mode: AccountSheetMode, label: string, id: string | null, first?: boolean) => {
     const account = id ? accountById.get(id) : undefined;
@@ -707,7 +850,7 @@ export default function CreateTransactionScreen() {
         label={label}
         value={account?.name}
         placeholder="Choose account"
-        meta={account ? formatMoney(account.balance) : undefined}
+        meta={account ? formatMoney(computeAccountBalance(account, transactions)) : undefined}
         onPress={() => setAccountSheet(mode)}
       />
     );
@@ -875,14 +1018,15 @@ export default function CreateTransactionScreen() {
               accessibilityLabel="Save transaction"
               accessibilityState={{ disabled: !canSave }}
               className={cn(
-                "h-12 rounded-full bg-primary items-center justify-center",
+                "h-12 rounded-full items-center justify-center",
+                TYPE_BUTTON[formState.type].bg,
                 !canSave && "opacity-40",
               )}
             >
               {isSaving ? (
                 <ActivityIndicator color={colors["primary-foreground"]} />
               ) : (
-                <Text className="text-[15px] font-semibold text-primary-foreground">
+                <Text className={cn("text-[15px] font-semibold", TYPE_BUTTON[formState.type].text)}>
                   {ctaLabel}
                 </Text>
               )}
@@ -909,7 +1053,7 @@ export default function CreateTransactionScreen() {
         visible={accountSheet !== null}
         title={accountSheet === "from" ? "From account" : accountSheet === "to" ? "To account" : "Account"}
         onClose={() => setAccountSheet(null)}
-        accounts={accounts}
+        accounts={accountsWithBalance}
         value={sheetAccountValue}
         disabledId={
           accountSheet === "from"

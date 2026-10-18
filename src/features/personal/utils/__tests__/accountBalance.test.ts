@@ -21,7 +21,7 @@ const makeAccount = (overrides: Partial<Account>): Account => ({
 });
 
 const makeTxn = (
-  overrides: Partial<Transaction> & { type: 'income' | 'expense'; amount: number; accountId: string }
+  overrides: Partial<Transaction> & { type: Transaction['type']; amount: number; accountId: string }
 ): Transaction => ({
   id: 'txn_1',
   description: 'test',
@@ -60,6 +60,15 @@ describe('computeAccountBalance', () => {
     ];
     const result = computeAccountBalance(account, txns);
     expect(result).toBe(900);
+  });
+
+  it('moves money between accounts with transfer legs', () => {
+    const account = makeAccount({ balance: 0 });
+    const txns = [
+      makeTxn({ id: 't-out', type: 'transfer', transferDirection: 'out', amount: 500, accountId: 'acc-001' }),
+      makeTxn({ id: 't-in', type: 'transfer', transferDirection: 'in', amount: 200, accountId: 'acc-001' }),
+    ];
+    expect(computeAccountBalance(account, txns)).toBe(-300);
   });
 
   it('rounds fractional balances to 2 decimal places', () => {

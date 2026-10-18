@@ -32,6 +32,7 @@ const TRANSACTION_SELECT = [
   'category_id',
   'account_id',
   'occurred_at',
+  'metadata',
   'categories(name)',
   'accounts(name)',
 ].join(', ');
@@ -48,6 +49,7 @@ type TransactionRow = {
   category_id: string | null;
   account_id: string | null;
   occurred_at: string;
+  metadata?: { transfer_id?: string; transfer_direction?: 'in' | 'out' } | null;
   categories: { name: string } | null;
   accounts: { name: string } | null;
 };
@@ -60,7 +62,11 @@ export function toTransaction(row: TransactionRow): Transaction {
     id: row.id,
     description: row.description ?? '',
     amount: Number(row.amount),
-    type: row.type === 'income' ? 'income' : 'expense',
+    type: row.type === 'income' || row.type === 'transfer' ? row.type : 'expense',
+    ...(row.type === 'transfer' && {
+      transferDirection: row.metadata?.transfer_direction ?? 'out',
+      transferId: row.metadata?.transfer_id,
+    }),
     category: row.category_id ?? '',
     accountId: row.account_id ?? '',
     account: row.accounts?.name ?? '',
@@ -173,6 +179,9 @@ export class ApiTransactionService implements ITransactionService {
         category_id: data.category,
         account_id: accountId,
         occurred_at: data.date,
+        ...(data.type === 'transfer' && {
+          metadata: { transfer_id: data.transferId, transfer_direction: data.transferDirection },
+        }),
       })
       .select(TRANSACTION_SELECT)
       .single();

@@ -38,8 +38,29 @@ export default function ExpensesScreen() {
     fetchAll();
   }, [fetchAll]);
 
-  const groupedTransactions = useMemo(() => 
-    groupTransactionsByDate(visibleTransactions), 
+  const categories = usePersonalStore((state) => state.categories);
+  const allTransactions = usePersonalStore((state) => state.transactions);
+  const categoryById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories],
+  );
+  // Transfer legs by pair id, to show the other side's account.
+  const legsByTransfer = useMemo(() => {
+    const map = new Map<string, typeof allTransactions>();
+    for (const t of allTransactions) {
+      if (!t.transferId) continue;
+      map.set(t.transferId, [...(map.get(t.transferId) ?? []), t]);
+    }
+    return map;
+  }, [allTransactions]);
+
+  // A transfer is listed once: hide the incoming leg.
+  const groupedTransactions = useMemo(() =>
+    groupTransactionsByDate(
+      visibleTransactions.filter(
+        (t) => !(t.type === 'transfer' && t.transferDirection === 'in'),
+      ),
+    ),
     [visibleTransactions]
   );
 
@@ -154,6 +175,21 @@ export default function ExpensesScreen() {
         renderItem={({ item }) => (
           <TransactionRow
             transaction={item}
+            {...(() => {
+              // Subcategories carry pale seeded colours; tint with the parent's.
+              const category = categoryById.get(item.category);
+              const parent = category?.parentId ? categoryById.get(category.parentId) : undefined;
+              return {
+                category: category && { ...category, color: parent?.color ?? category.color },
+                parentName: parent?.name,
+              };
+            })()}
+            counterpartAccount={
+              item.transferId
+                ? legsByTransfer.get(item.transferId)?.find((leg) => leg.id !== item.id)?.account
+                : undefined
+            }
+            formatAmount={format}
             onPress={() =>
               router.push({
                 pathname: '/create-transaction',

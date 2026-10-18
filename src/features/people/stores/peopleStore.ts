@@ -37,6 +37,8 @@ import {
   filterPeople,
   filterPeopleByType,
   sortPeople,
+  personTransactionDelta,
+  computeNetBalance,
 } from '../utils';
 
 // ==========================================
@@ -120,6 +122,32 @@ function getErrorMessage(error: unknown): string {
  */
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * Current balance (positive = they owe you) for a person. Prefers the loaded
+ * ledger over `person.balance`: the ledger reflects optimistic writes at once,
+ * and does not depend on the DB trigger having kept people.balance in sync.
+ */
+function currentBalance(
+  person: Person,
+  ledger: PersonTransaction[] | undefined
+): number {
+  return ledger ? computeNetBalance(ledger) : person.balance;
+}
+
+/**
+ * After any ledger write: reload the ledger, the person (so person.balance
+ * converges with the sync_person_balance trigger) and the people list.
+ * Failures are already recorded in `error` by each fetch.
+ */
+async function refetchAfterWrite(
+  get: () => PeopleState,
+  personId: string
+): Promise<void> {
+  await get().fetchTransactions(personId);
+  await get().fetchPerson(personId);
+  await get().fetchPeople();
 }
 
 // ==========================================
@@ -228,6 +256,7 @@ export const usePeopleStore = create<PeopleState>()(
           id: tempId,
           name: data.name,
           note: data.note,
+          phone: data.phone,
           balance: 0,
           transactionCount: 0,
         };
@@ -284,9 +313,15 @@ export const usePeopleStore = create<PeopleState>()(
         }
 
         // Optimistic update
+        // (null in the input means "clear"; Person models that as absent)
         const updatedPerson: Person = {
           ...previousPerson,
-          ...data,
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.note !== undefined ? { note: data.note ?? undefined } : {}),
+          ...(data.interestRate !== undefined
+            ? { interestRate: data.interestRate ?? undefined }
+            : {}),
+          ...(data.phone !== undefined ? { phone: data.phone ?? undefined } : {}),
         };
 
         set(
@@ -396,16 +431,17 @@ export const usePeopleStore = create<PeopleState>()(
         if (!person.interestRate || person.interestRate <= 0) {
           throw new Error('Set an interest rate on this person first');
         }
-        if (person.balance === 0) {
+        const balance = currentBalance(person, personTransactions[personId]);
+        if (balance === 0) {
           throw new Error('Nothing to accrue interest on (balance is 0)');
         }
 
-        // Interest accrues toward whoever holds the debt:
-        // balance > 0 → they owe you → credit entry (they owe more)
-        // balance < 0 → you owe them → debit entry (you owe more)
-        const type = person.balance > 0 ? 'credit' : 'debit';
+        // Interest grows whichever side holds the debt:
+        // balance > 0 → they owe you → debit entry (they owe you more)
+        // balance < 0 → you owe them → credit entry (you owe them more)
+        const type = balance > 0 ? 'debit' : 'credit';
         const amount = roundMoney(
-          (Math.abs(person.balance) * person.interestRate) / 100
+          (Math.abs(balance) * person.interestRate) / 100
         );
 
         const now = new Date();
@@ -437,7 +473,9 @@ export const usePeopleStore = create<PeopleState>()(
               p.id === personId
                 ? {
                     ...p,
-                    balance: p.balance + (type === 'credit' ? amount : -amount),
+                    balance: roundMoney(
+                      balance + personTransactionDelta({ type, amount })
+                    ),
                     transactionCount: p.transactionCount + 1,
                   }
                 : p
@@ -448,8 +486,7 @@ export const usePeopleStore = create<PeopleState>()(
         );
 
         // server recomputed balances/ledger — re-fetch to converge.
-        await get().fetchPeople();
-        await get().fetchTransactions(personId);
+        await refetchAfterWrite(get, personId);
 
         return transaction;
       },
@@ -460,15 +497,16 @@ export const usePeopleStore = create<PeopleState>()(
         if (!person) {
           throw new Error(`Person ${personId} not found`);
         }
-        if (person.balance === 0) {
+        const balance = currentBalance(person, personTransactions[personId]);
+        if (balance === 0) {
           throw new Error('This person is already settled');
         }
 
         // Settle by creating a balancing entry in the opposite direction:
-        // balance > 0 → they pay you → debit entry brings them back to 0
-        // balance < 0 → you pay them → credit entry brings you back to 0
-        const type = person.balance > 0 ? 'debit' : 'credit';
-        const amount = roundMoney(Math.abs(person.balance));
+        // balance > 0 → they pay you → credit entry brings them back to 0
+        // balance < 0 → you pay them → debit entry brings you back to 0
+        const type = balance > 0 ? 'credit' : 'debit';
+        const amount = roundMoney(Math.abs(balance));
 
         const now = new Date();
         const transaction = await peopleApi.createTransaction({
@@ -504,8 +542,7 @@ export const usePeopleStore = create<PeopleState>()(
         );
 
         // server recomputed the ledger — re-fetch to converge.
-        await get().fetchPeople();
-        await get().fetchTransactions(personId);
+        await refetchAfterWrite(get, personId);
 
         return transaction;
       },
@@ -545,9 +582,9 @@ export const usePeopleStore = create<PeopleState>()(
               p.id === data.personId
                 ? {
                     ...p,
-                    balance:
-                      p.balance +
-                      (data.type === 'credit' ? data.amount : -data.amount),
+                    balance: roundMoney(
+                      p.balance + personTransactionDelta(data)
+                    ),
                     transactionCount: p.transactionCount + 1,
                   }
                 : p
@@ -575,9 +612,8 @@ export const usePeopleStore = create<PeopleState>()(
           );
 
           // server is the source of truth — re-fetch the person's
-          // ledger and the people list (balance/transactionCount recomputed).
-          await get().fetchTransactions(data.personId);
-          await get().fetchPeople();
+          // ledger, the person and the people list (balance recomputed).
+          await refetchAfterWrite(get, data.personId);
 
           return txn;
         } catch (error) {
@@ -755,11 +791,12 @@ export function useInterestSummary(personId: string): InterestSummary {
 
       const rate = person?.interestRate ?? null;
 
-      // Net directional value of interest entries (credit adds, debit subtracts)
+      // Net directional value of interest entries (positive = in your
+      // favour, i.e. interest they owe you)
       let net = 0;
       for (const t of transactions) {
         if (t.category === 'interest') {
-          net += t.type === 'credit' ? t.amount : -t.amount;
+          net += personTransactionDelta(t);
         }
       }
 
@@ -786,16 +823,10 @@ export function useBalanceAsOfDate(
   return usePeopleStore(
     useShallow((state) => {
       const transactions = state.personTransactions[personId] || [];
-      const cutoff = asOfDate ? new Date(asOfDate) : new Date();
-
-      let balance = 0;
-      for (const t of transactions) {
-        if (new Date(t.date) <= cutoff) {
-          balance += t.type === 'credit' ? t.amount : -t.amount;
-        }
-      }
-
-      return roundMoney(balance);
+      return computeNetBalance(
+        transactions,
+        asOfDate ?? new Date().toISOString()
+      );
     })
   );
 }

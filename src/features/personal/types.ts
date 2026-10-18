@@ -107,12 +107,15 @@ export interface TransactionGroup {
  * ```
  */
 export interface CreateTransactionInput {
-  /** Transaction type */
-  type: 'income' | 'expense';
+  /** Transaction type ('transfer' = one leg of a move between own accounts) */
+  type: 'income' | 'expense' | 'transfer';
   /** Transaction amount */
   amount: number;
-  /** Category ID or name */
+  /** Category ID; empty for transfer legs */
   category: string;
+  /** Transfer legs only */
+  transferDirection?: 'in' | 'out';
+  transferId?: string;
   /** Optional description */
   description?: string;
   /** Transaction date (ISO format) */

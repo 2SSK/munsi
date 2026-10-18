@@ -4,9 +4,19 @@
  * Real Supabase-backed implementation of IPeopleService.
  *
  * Semantics locked from the DB schema (see PHASE3.md):
- * - people.balance = SUM(credit) - SUM(debit) per the trigger, so a positive
- *   balance means the person owes the user. Matches feature calculateStats;
- *   does NOT match the mock seed file's person-1 balance (+850 vs -850).
+ * - BALANCE SIGN. people.balance is maintained by the sync_person_balance
+ *   trigger as SUM(credit) - SUM(debit), where credit = "they gave you money"
+ *   and debit = "you gave them money". A positive DB value therefore means you
+ *   received more than you gave, i.e. YOU owe THEM. The app convention is the
+ *   opposite (`Person.balance > 0` = they owe you, see
+ *   features/people/utils personTransactionDelta), so toPerson() negates the
+ *   column and list() flips the creditor/debtor filters. The trigger is left
+ *   untouched (applied migration; the sign is only a storage detail).
+ * - PHONE. people.phone arrives with migration 013, applied by hand after this
+ *   code ships. Reads use select('*'), which never names the column, so they
+ *   work either way. Writes include phone only while the column is not known
+ *   to be missing; a PostgREST "unknown column" error (PGRST204 / 42703)
+ *   flips a module-level flag and the write is retried without it.
  * - date = occurred_at.slice(0, 10).
  * - Interest (ByajKhata) is persisted: people.interest_rate holds the monthly
  *   percentage, and people_transactions.category marks a ledger entry as a
@@ -44,10 +54,65 @@ type PersonRow = {
   id: string;
   name: string;
   note: string | null;
-  balance: number;
+  balance: number | string;
   transaction_count: number;
-  interest_rate: number | string | null;
+  interest_rate?: number | string | null;
+  /** Present only once migration 013 is applied */
+  phone?: string | null;
 };
+
+/**
+ * Whether people.phone exists: null = unknown (not probed yet), true = seen on
+ * a row, false = a write was rejected for naming it. Module-level so the
+ * probe happens at most once per app session.
+ */
+let phoneColumnSupported: boolean | null = null;
+
+/** Test hook: forget what was learned about the phone column. */
+export function __resetPhoneColumnSupportForTests(): void {
+  phoneColumnSupported = null;
+}
+
+/** PostgREST / Postgres rejection for a write or select naming people.phone. */
+function isMissingPhoneColumnError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { code, message } = error as { code?: string; message?: string };
+  return (code === 'PGRST204' || code === '42703') && /phone/i.test(message ?? '');
+}
+
+/** Learn column support from any row read back from the table. */
+function notePhoneColumn(row: unknown): void {
+  if (row && typeof row === 'object' && 'phone' in row) {
+    phoneColumnSupported = true;
+  }
+}
+
+/**
+ * Run a people write that may carry `phone`. When the column is known to be
+ * missing the payload is sent without it; when the first attempt is rejected
+ * for naming it, the flag is set and the write retried once without it.
+ */
+async function writeWithPhoneFallback<T>(
+  payload: Record<string, unknown>,
+  run: (payload: Record<string, unknown>) => PromiseLike<{ data: T | null; error: unknown }>
+): Promise<{ data: T | null; error: unknown }> {
+  const hasPhone = 'phone' in payload;
+  const withoutPhone = (): Record<string, unknown> => {
+    const { phone: _phone, ...rest } = payload;
+    return rest;
+  };
+
+  if (!hasPhone) return run(payload);
+  if (phoneColumnSupported === false) return run(withoutPhone());
+
+  const first = await run(payload);
+  if (first.error && isMissingPhoneColumnError(first.error)) {
+    phoneColumnSupported = false;
+    console.warn('[People] people.phone column missing (migration 013 not applied); saving without phone');
+    return run(withoutPhone());
+  }
+  return first;
+}
 
 type PersonTransactionRow = {
   id: string;
@@ -59,16 +124,23 @@ type PersonTransactionRow = {
   category: string | null;
 };
 
-/** Map a people row onto the app PersonEntity shape. */
+/**
+ * Map a people row onto the app PersonEntity shape. The balance is negated:
+ * the trigger stores SUM(credit) - SUM(debit), the app wants positive = they
+ * owe you (see the module header).
+ */
 export function toPerson(row: PersonRow): PersonEntity {
-  return {
+  const entity: PersonEntity = {
     id: row.id,
     name: row.name,
     note: row.note,
-    balance: Number(row.balance),
+    // `0 - x` rather than `-x` so a settled person is 0, not -0.
+    balance: 0 - Number(row.balance),
     transactionCount: row.transaction_count,
     interestRate: row.interest_rate == null ? undefined : Number(row.interest_rate),
   };
+  if (row.phone) entity.phone = row.phone;
+  return entity;
 }
 
 /** Map a people_transactions row onto the app PersonTransactionEntity shape. */
@@ -86,6 +158,12 @@ export function toPersonTransaction(row: PersonTransactionRow): PersonTransactio
   };
 }
 
+/** Trim a phone number; empty → null (clears the column). */
+function normalizePhone(phone: string | null | undefined): string | null {
+  const trimmed = phone?.trim();
+  return trimmed ? trimmed : null;
+}
+
 /**
  * API implementation of IPeopleService
  */
@@ -98,8 +176,10 @@ export class ApiPeopleService implements IPeopleService {
 
     let query = supabase.from('people').select('*').eq('user_id', uid);
 
-    if (params?.type === 'creditor') query = query.gt('balance', 0);
-    else if (params?.type === 'debtor') query = query.lt('balance', 0);
+    // DB sign is inverted vs the app (see header): "creditor" = they owe you
+    // = app balance > 0 = DB balance < 0.
+    if (params?.type === 'creditor') query = query.lt('balance', 0);
+    else if (params?.type === 'debtor') query = query.gt('balance', 0);
     else if (params?.type === 'settled') query = query.eq('balance', 0);
 
     if (params?.searchQuery) {
@@ -113,7 +193,9 @@ export class ApiPeopleService implements IPeopleService {
     if (error) {
       throw toServiceError(error, 'PeopleService.list');
     }
-    return ((data ?? []) as unknown as PersonRow[]).map(toPerson);
+    const rows = (data ?? []) as unknown as PersonRow[];
+    if (rows.length > 0) notePhoneColumn(rows[0]);
+    return rows.map(toPerson);
   }
 
   /**
@@ -132,6 +214,7 @@ export class ApiPeopleService implements IPeopleService {
     if (error) {
       throw toServiceError(error, 'Person lookup');
     }
+    notePhoneColumn(data);
     return data ? toPerson(data as unknown as PersonRow) : null;
   }
 
@@ -141,16 +224,18 @@ export class ApiPeopleService implements IPeopleService {
   async create(data: CreatePersonData): Promise<PersonEntity> {
     const uid = await requireUserId(data.userId);
 
-    const { data: row, error } = await supabase
-      .from('people')
-      .insert({
-        user_id: uid,
-        name: data.name,
-        note: data.note ?? null,
-        interest_rate: data.interestRate ?? null,
-      })
-      .select('*')
-      .single();
+    const payload: Record<string, unknown> = {
+      user_id: uid,
+      name: data.name,
+      note: data.note ?? null,
+      interest_rate: data.interestRate ?? null,
+    };
+    const phone = normalizePhone(data.phone);
+    if (phone) payload.phone = phone;
+
+    const { data: row, error } = await writeWithPhoneFallback(payload, (body) =>
+      supabase.from('people').insert(body).select('*').single()
+    );
 
     if (error) {
       throw toServiceError(error, 'PeopleService.create');
@@ -175,14 +260,17 @@ export class ApiPeopleService implements IPeopleService {
     if (data.name !== undefined) patch.name = data.name;
     if (data.note !== undefined) patch.note = data.note;
     if (data.interestRate !== undefined) patch.interest_rate = data.interestRate;
+    if (data.phone !== undefined) patch.phone = normalizePhone(data.phone);
 
-    const { data: row, error } = await supabase
-      .from('people')
-      .update(patch)
-      .eq('id', id)
-      .eq('user_id', uid)
-      .select('*')
-      .single();
+    const { data: row, error } = await writeWithPhoneFallback(patch, (body) =>
+      supabase
+        .from('people')
+        .update(body)
+        .eq('id', id)
+        .eq('user_id', uid)
+        .select('*')
+        .single()
+    );
 
     if (error) {
       throw toServiceError(error, `Person "${id}"`);

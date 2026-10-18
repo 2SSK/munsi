@@ -33,6 +33,7 @@ import type {
 } from '../types';
 import { apiPeopleService } from '@/services/api';
 import type { PersonEntity } from '@/services/types';
+import { calculatePersonStats } from '../utils';
 
 /**
  * Map a DB-backed PersonEntity onto the app Person shape (note is never null
@@ -46,41 +47,7 @@ function toPersonFromEntity(person: PersonEntity): Person {
     balance: person.balance,
     transactionCount: person.transactionCount,
     interestRate: person.interestRate,
-  };
-}
-
-// ==========================================
-// Helper Functions
-// ==========================================
-
-/**
- * Calculate person statistics from transactions
- */
-function calculateStats(transactions: PersonTransaction[]): {
-  balance: number;
-  totalCredited: number;
-  totalDebited: number;
-  transactionCount: number;
-  lastActivity: string | null;
-} {
-  const totalCredited = transactions
-    .filter((t) => t.type === 'credit')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const totalDebited = transactions
-    .filter((t) => t.type === 'debit')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const sortedTransactions = [...transactions].sort(
-    (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
-
-  return {
-    balance: totalCredited - totalDebited,
-    totalCredited,
-    totalDebited,
-    transactionCount: transactions.length,
-    lastActivity: sortedTransactions[0]?.date || null,
+    ...(person.phone ? { phone: person.phone } : {}),
   };
 }
 
@@ -123,8 +90,9 @@ const peopleApi = {
    * @returns Promise resolving to person with stats and transactions
    */
   async getById(id: string): Promise<PersonWithStats | null> {
-    // person + transactions → PersonWithStats via the same
-    // balance convention (credits − debits) as the DB trigger.
+    // person + transactions → PersonWithStats. Both sides use the app sign
+    // (positive = they owe you): the service negates the trigger's column and
+    // calculatePersonStats sums debits − credits.
     const [person, transactions] = await Promise.all([
       apiPeopleService.getById(undefined, id),
       apiPeopleService.getTransactions(undefined, id),
@@ -134,7 +102,7 @@ const peopleApi = {
     }
     return {
       ...toPersonFromEntity(person),
-      stats: calculateStats(transactions),
+      stats: calculatePersonStats(transactions),
     };
   },
 
@@ -157,6 +125,7 @@ const peopleApi = {
       name: data.name,
       note: data.note ?? null,
       interestRate: data.interestRate ?? null,
+      phone: data.phone ?? null,
     });
     return toPersonFromEntity(created);
   },
@@ -173,6 +142,7 @@ const peopleApi = {
       name: data.name,
       note: data.note,
       interestRate: data.interestRate,
+      phone: data.phone,
     });
     return toPersonFromEntity(updated);
   },
