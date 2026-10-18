@@ -39,6 +39,8 @@ import {
   BUSINESS_INCOME_PARENT_ID,
 } from '@/features/business';
 import type { BusinessTransaction, UpdateBusinessTransactionInput } from '@/features/business';
+import { StatementExportButton } from '@/features/business/components/StatementExportButton';
+import { useStatementExport } from '@/features/business/statement';
 import { useCategories } from '@/features/categories';
 import { useCurrency } from '@/features/settings';
 
@@ -152,6 +154,24 @@ export default function BusinessDetailScreen() {
 
   const { format } = useCurrency();
   const formatCurrency = (value: number) => format(Math.abs(value));
+
+  // Statement export: the month on the switcher, this source only.
+  const { isExporting, exportNow } = useStatementExport();
+  const handleExport = useCallback(() => {
+    if (!id) return;
+    void exportNow(() => {
+      const state = useBusinessStore.getState();
+      return {
+        businesses: state.businesses,
+        transactions: state.transactions,
+        categories,
+        month: pnlMonth,
+        formatCurrency: format,
+        generatedAt: new Date(),
+        scope: id,
+      };
+    });
+  }, [exportNow, id, categories, pnlMonth, format]);
 
   // The list follows the month switcher, newest first — same filter as the P&L.
   const monthTransactions = useMemo(
@@ -379,6 +399,11 @@ export default function BusinessDetailScreen() {
             {getTypeLabel(source.type)}
           </Text>
         </View>
+        <StatementExportButton
+          onPress={handleExport}
+          isExporting={isExporting}
+          accessibilityLabel={`Download ${monthLabel(pnlMonth)} statement`}
+        />
       </View>
 
       <View className="flex-1 relative">
