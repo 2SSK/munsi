@@ -92,6 +92,11 @@ jest.mock('nativewind', () => ({
     get: jest.fn(() => 'light'),
   },
   cssInterop: jest.fn((component) => component),
+  useColorScheme: jest.fn(() => ({
+    colorScheme: 'light',
+    setColorScheme: jest.fn(),
+    toggleColorScheme: jest.fn(),
+  })),
 }));
 
 // ==========================================

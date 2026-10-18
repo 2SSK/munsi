@@ -48,8 +48,8 @@ export default function LoginScreen() {
           style={{ alignItems: "center" }}
         >
           {/* Hairline keeps the navy tile's edge visible on the navy dark theme. */}
-          <View className="rounded-[20px] border border-border overflow-hidden">
-            <MunsiLogo size={88} />
+          <View className="rounded-[24px] border border-border overflow-hidden">
+            <MunsiLogo size={104} />
           </View>
           <Text className="text-[32px] font-semibold tracking-tight text-foreground mt-7">
             Munsi

@@ -9,12 +9,18 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "icon": {
+        "light": "./src/assets/images/icon.png",
+        "dark": "./src/assets/images/icon-dark.png",
+        "tinted": "./src/assets/images/icon-tinted.png"
+      }
     },
     "android": {
       "package": "com.munsi.app",
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/images/adaptive-icon.png",
+        "monochromeImage": "./src/assets/images/monochrome-icon.png",
         "backgroundColor": "#1a1b26"
       },
       "edgeToEdgeEnabled": true
@@ -32,7 +38,11 @@
           "image": "./src/assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#1a1b26"
+          "backgroundColor": "#ffffff",
+          "dark": {
+            "image": "./src/assets/images/splash-icon-dark.png",
+            "backgroundColor": "#1a1b26"
+          }
         }
       ],
       [
