@@ -1,12 +1,12 @@
 /**
  * People Store Selector Hook Tests
  *
- * Tests for `useInterestSummary` and `useBalanceAsOfDate` selector hooks.
+ * Tests for the `useInterestSummary` selector hook.
  */
 
 import { renderHook } from '@testing-library/react-native';
 import { act } from '@testing-library/react-native';
-import { usePeopleStore, useInterestSummary, useBalanceAsOfDate } from '../peopleStore';
+import { usePeopleStore, useInterestSummary } from '../peopleStore';
 import { peopleApi } from '../../api/peopleApi';
 import type { Person, PersonTransaction } from '@/types';
 
@@ -138,46 +138,6 @@ describe('peopleStore selectors', () => {
       const { result } = renderHook(() => useInterestSummary('person-1'));
       // 5 + 0.005 → 5.01 (round half up)
       expect(result.current.accrued).toBe(5.01);
-    });
-  });
-
-  describe('useBalanceAsOfDate', () => {
-    beforeEach(async () => {
-      (peopleApi.list as jest.Mock).mockResolvedValueOnce(mockPeople);
-      (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce(
-        mockTransactions
-      );
-      await act(async () => {
-        await usePeopleStore.getState().fetchPeople();
-        await usePeopleStore.getState().fetchTransactions('person-1');
-      });
-    });
-
-    it('should compute balance up to a cutoff date (inclusive)', () => {
-      // Positive = they owe you: debit adds, credit subtracts.
-      // Up to 2026-02-11: -5 (Jan 31 credit) -300 (Feb 10 credit) +10 (Feb 11 debit) = -295
-      const { result } = renderHook(() =>
-        useBalanceAsOfDate('person-1', '2026-02-11')
-      );
-
-      expect(result.current).toBe(-295);
-    });
-
-    it('should exclude transactions after the cutoff date', () => {
-      // Up to 2026-02-10: -300 (Feb 10) - 5 (Jan 31) = -305
-      const { result } = renderHook(() =>
-        useBalanceAsOfDate('person-1', '2026-02-10')
-      );
-
-      expect(result.current).toBe(-305);
-    });
-
-    it('should return 0 for person with no transactions', () => {
-      const { result } = renderHook(() =>
-        useBalanceAsOfDate('person-2', '2026-02-11')
-      );
-
-      expect(result.current).toBe(0);
     });
   });
 });

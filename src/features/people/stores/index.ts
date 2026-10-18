@@ -13,7 +13,6 @@ export {
   useFilteredPeople,
   useTotalBalance,
   useInterestSummary,
-  useBalanceAsOfDate,
   useIsLoading,
   type PeopleState,
 } from './peopleStore';

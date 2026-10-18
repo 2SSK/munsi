@@ -8,13 +8,17 @@ import {
   Alert,
   ActivityIndicator,
   Linking,
+  Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { format as formatDateFns, isToday, isYesterday, parseISO } from 'date-fns';
 import {
   ArrowLeft,
   ArrowUpRight,
   ArrowDownLeft,
   Cable,
+  Calendar,
   StickyNote,
   Phone,
   Pencil,
@@ -31,14 +35,48 @@ import { useCurrency } from '@/features/settings';
 import {
   usePeopleStore,
   useInterestSummary,
-  useBalanceAsOfDate,
   computeNetBalance,
+  type UpdatePersonTransactionInput,
 } from '@/features/people';
 import type { PersonTransaction } from '@/types';
 
 // Stable fallback: a fresh `[]` per selector call is a new snapshot every
 // read, which React flags ("getSnapshot should be cached") and can loop.
 const NO_TRANSACTIONS: PersonTransaction[] = [];
+
+type EntryType = 'credit' | 'debit';
+
+/** Entry sheet fields; `date` is a yyyy-MM-dd day key. */
+interface EntryForm {
+  type: EntryType;
+  amount: string;
+  description: string;
+  date: string;
+}
+
+function todayKey(): string {
+  return formatDateFns(new Date(), 'yyyy-MM-dd');
+}
+
+function entryDateLabel(key: string): string {
+  const date = parseISO(key);
+  if (isToday(date)) return 'Today';
+  if (isYesterday(date)) return 'Yesterday';
+  return formatDateFns(date, 'EEE, d MMM yyyy');
+}
+
+function formsEqual(a: EntryForm, b: EntryForm): boolean {
+  return (
+    a.type === b.type &&
+    (parseFloat(a.amount) || 0) === (parseFloat(b.amount) || 0) &&
+    a.description.trim() === b.description.trim() &&
+    a.date === b.date
+  );
+}
+
+function fallbackDescription(type: EntryType): string {
+  return type === 'credit' ? 'Payment received' : 'Payment sent';
+}
 
 export default function PersonDetailScreen() {
   const router = useRouter();
@@ -63,7 +101,12 @@ export default function PersonDetailScreen() {
   const createPersonTransaction = usePeopleStore(
     (state) => state.createPersonTransaction
   );
-  const settleUp = usePeopleStore((state) => state.settleUp);
+  const updatePersonTransaction = usePeopleStore(
+    (state) => state.updatePersonTransaction
+  );
+  const deletePersonTransaction = usePeopleStore(
+    (state) => state.deletePersonTransaction
+  );
   const recomputeInterest = usePeopleStore((state) => state.recomputeInterest);
   const updatePerson = usePeopleStore((state) => state.updatePerson);
 
@@ -80,19 +123,18 @@ export default function PersonDetailScreen() {
   );
   const interest = useInterestSummary(id);
 
-  // Balance as-of-date filter (empty = all-time)
-  const [asOfDate, setAsOfDate] = useState('');
-  const balanceAsOf = useBalanceAsOfDate(id, asOfDate || undefined);
-
   const [showTransactionForm, setShowTransactionForm] = useState(false);
-  const [transactionType, setTransactionType] = useState<
-    'credit' | 'debit'
-  >('credit');
+  const [transactionType, setTransactionType] = useState<EntryType>('credit');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
+  const [entryDate, setEntryDate] = useState(todayKey);
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [showNoteInput, setShowNoteInput] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSettling, setIsSettling] = useState(false);
+  /** Entry being edited; null means the sheet is adding a new one. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  /** Fields as loaded into the edit sheet, for the dirty check and patch. */
+  const [initialForm, setInitialForm] = useState<EntryForm | null>(null);
   const [isAccruing, setIsAccruing] = useState(false);
   const [isDetailLoading, setIsDetailLoading] = useState(false);
   // Height of the pinned bottom bar, so the list can scroll clear of it.
@@ -201,75 +243,150 @@ export default function PersonDetailScreen() {
       .finally(() => setIsSavingPerson(false));
   }, [id, editName, editNote, editPhone, editRate, updatePerson]);
 
-  const handleOpenForm = useCallback((type: 'credit' | 'debit') => {
-    setTransactionType(type);
-    setAmount('');
-    setDescription('');
+  const openForm = useCallback((form: EntryForm, txnId: string | null) => {
+    setTransactionType(form.type);
+    setAmount(form.amount);
+    setDescription(form.description);
+    setEntryDate(form.date);
     setShowNoteInput(false);
+    setShowDatePicker(false);
+    setEditingId(txnId);
+    setInitialForm(txnId ? form : null);
     setShowTransactionForm(true);
   }, []);
+
+  const handleOpenForm = useCallback(
+    (type: EntryType) => {
+      openForm({ type, amount: '', description: '', date: todayKey() }, null);
+    },
+    [openForm]
+  );
+
+  const handleOpenEntry = useCallback(
+    (txn: PersonTransaction) => {
+      openForm(
+        {
+          type: txn.type,
+          amount: String(txn.amount),
+          description: txn.description,
+          date: txn.date.slice(0, 10),
+        },
+        txn.id
+      );
+    },
+    [openForm]
+  );
+
+  const closeForm = useCallback(() => {
+    setShowTransactionForm(false);
+    setShowDatePicker(false);
+    setEditingId(null);
+    setInitialForm(null);
+  }, []);
+
+  // Edit mode only: confirm before dropping fields changed from what loaded.
+  const isDirty =
+    initialForm !== null &&
+    !formsEqual(initialForm, {
+      type: transactionType,
+      amount,
+      description,
+      date: entryDate,
+    });
+
+  const handleRequestClose = useCallback(() => {
+    if (isSubmitting) return;
+    if (!isDirty) {
+      closeForm();
+      return;
+    }
+    Alert.alert('Discard changes?', 'You have unsaved edits.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: closeForm },
+    ]);
+  }, [isDirty, isSubmitting, closeForm]);
 
   const handleSubmitTransaction = useCallback(() => {
     if (!id || !person) return;
     const value = parseFloat(amount);
     if (!value || value <= 0) return;
 
+    let request: Promise<unknown>;
+    if (editingId && initialForm) {
+      // Send only what changed (category is never sent, so interest entries
+      // stay interest; an untouched date keeps its time of day).
+      const patch: UpdatePersonTransactionInput = {};
+      if (transactionType !== initialForm.type) patch.type = transactionType;
+      if (value !== (parseFloat(initialForm.amount) || 0)) patch.amount = value;
+      if (description.trim() !== initialForm.description.trim()) {
+        patch.description = description.trim() || fallbackDescription(transactionType);
+      }
+      if (entryDate !== initialForm.date) patch.date = entryDate;
+      if (Object.keys(patch).length === 0) {
+        closeForm();
+        return;
+      }
+      request = updatePersonTransaction(id, editingId, patch);
+    } else {
+      request = createPersonTransaction({
+        personId: id,
+        description: description.trim() || fallbackDescription(transactionType),
+        amount: value,
+        type: transactionType,
+        // Today keeps the exact moment; a back-dated entry is that day.
+        date: entryDate === todayKey() ? new Date().toISOString() : entryDate,
+      });
+    }
+
     setIsSubmitting(true);
-    createPersonTransaction({
-      personId: id,
-      // Parenthesised: `a || b ? c : d` parses as `(a || b) ? c : d`, which
-      // discarded every typed note.
-      description:
-        description.trim() ||
-        (transactionType === 'credit' ? 'Payment received' : 'Payment sent'),
-      amount: value,
-      type: transactionType,
-      date: new Date().toISOString(),
-    })
-      .then(() => {
-        setShowTransactionForm(false);
-        setAmount('');
-        setDescription('');
-      })
-      .catch((error) => {
-        console.error('[People] Add transaction failed:', error);
+    request
+      .then(closeForm)
+      .catch((error: unknown) => {
+        console.error('[People] Save transaction failed:', error);
         Alert.alert(
-          'Error',
-          error instanceof Error ? error.message : 'Failed to add transaction'
+          "Couldn't save",
+          error instanceof Error ? error.message : 'Please try again.'
         );
       })
       .finally(() => setIsSubmitting(false));
-  }, [id, person, amount, description, transactionType, createPersonTransaction]);
+  }, [
+    id,
+    person,
+    amount,
+    description,
+    entryDate,
+    transactionType,
+    editingId,
+    initialForm,
+    closeForm,
+    createPersonTransaction,
+    updatePersonTransaction,
+  ]);
 
-  const handleSettleUp = useCallback(() => {
-    if (!id || currentBalance === 0) return;
-
-    Alert.alert(
-      'Settle up',
-      currentBalance > 0
-        ? `${person?.name} pays you ${formatCurrency(currentBalance)}?`
-        : `You pay ${person?.name} ${formatCurrency(currentBalance)}?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Settle now',
-          style: 'default',
-          onPress: () => {
-            setIsSettling(true);
-            settleUp(id)
-              .catch((error) => {
-                console.error('[People] Settle up failed:', error);
-                Alert.alert(
-                  'Error',
-                  error instanceof Error ? error.message : 'Settle up failed'
-                );
-              })
-              .finally(() => setIsSettling(false));
-          },
+  const handleDeleteTransaction = useCallback(() => {
+    if (!id || !editingId) return;
+    const targetId = editingId;
+    Alert.alert('Delete entry?', 'This action cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => {
+          setIsSubmitting(true);
+          deletePersonTransaction(id, targetId)
+            .then(closeForm)
+            .catch((error: unknown) => {
+              console.error('[People] Delete transaction failed:', error);
+              Alert.alert(
+                "Couldn't delete",
+                error instanceof Error ? error.message : 'Please try again.'
+              );
+            })
+            .finally(() => setIsSubmitting(false));
         },
-      ]
-    );
-  }, [id, person, currentBalance, formatCurrency, settleUp]);
+      },
+    ]);
+  }, [id, editingId, closeForm, deletePersonTransaction]);
 
   const handleAccrueInterest = useCallback(() => {
     if (!id) return;
@@ -447,32 +564,6 @@ export default function PersonDetailScreen() {
             </View>
           )}
 
-          {/* Balance as-of-date filter */}
-          <View className="mt-6">
-            <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
-              Balance as of
-            </Text>
-            <View className="flex-row items-center gap-2">
-              <TextInput
-                value={asOfDate}
-                onChangeText={setAsOfDate}
-                placeholder="YYYY-MM-DD"
-                placeholderClassName="text-muted-foreground"
-                keyboardType="numbers-and-punctuation"
-                className="flex-1 bg-secondary rounded-xl h-11 px-4 font-mono text-[15px] text-foreground"
-              />
-              {asOfDate ? (
-                <TouchableOpacity
-                  onPress={() => setAsOfDate('')}
-                  activeOpacity={0.6}
-                  className="h-11 px-3 items-center justify-center"
-                >
-                  <Text className="text-[14px] text-primary font-medium">Clear</Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          </View>
-
           <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mt-6 mb-2 px-1">
             Transaction history
           </Text>
@@ -487,8 +578,12 @@ export default function PersonDetailScreen() {
                 const isCredit = transaction.type === 'credit';
                 const isInterest = transaction.category === 'interest';
                 return (
-                  <View
+                  <TouchableOpacity
                     key={transaction.id}
+                    onPress={() => handleOpenEntry(transaction)}
+                    activeOpacity={0.6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${transaction.description}`}
                     className={cn(
                       'flex-row items-center gap-3 px-4 py-3.5',
                       index > 0 && 'border-t border-border'
@@ -526,7 +621,7 @@ export default function PersonDetailScreen() {
                       {isCredit ? '+' : '-'}
                       {formatCurrency(transaction.amount)}
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -571,39 +666,10 @@ export default function PersonDetailScreen() {
               >
                 {formatCurrency(currentBalance)}
               </Text>
-              {asOfDate ? (
-                <Text className="text-[13px] text-muted-foreground mt-0.5">
-                  as of <Text className="font-mono tabular-nums">{asOfDate}</Text>
-                  {': '}
-                  {balanceAsOf > 0
-                    ? 'they owe you '
-                    : balanceAsOf < 0
-                      ? 'you owe them '
-                      : 'settled '}
-                  <Text className="font-mono tabular-nums">
-                    {formatCurrency(balanceAsOf)}
-                  </Text>
-                </Text>
-              ) : null}
             </View>
 
             {/* Actions */}
             <View className="flex-row gap-2">
-              {currentBalance !== 0 && (
-                <TouchableOpacity
-                  onPress={handleSettleUp}
-                  disabled={isSettling}
-                  activeOpacity={0.7}
-                  className={cn(
-                    'flex-1 h-11 rounded-full bg-secondary items-center justify-center',
-                    isSettling && 'opacity-50'
-                  )}
-                >
-                  <Text className="text-[14px] font-medium text-foreground">
-                    {isSettling ? 'Settling...' : 'Settle up'}
-                  </Text>
-                </TouchableOpacity>
-              )}
               <TouchableOpacity
                 onPress={() => handleOpenForm('credit')}
                 activeOpacity={0.7}
@@ -628,12 +694,51 @@ export default function PersonDetailScreen() {
       {/* Transaction Form Bottom Sheet */}
       <AddTransactionSheet
         isOpen={showTransactionForm}
-        onClose={() => setShowTransactionForm(false)}
-        title={transactionType === 'credit'
-          ? `Receive from ${person.name}`
-          : `Send to ${person.name}`}
+        onClose={handleRequestClose}
+        title={
+          editingId
+            ? 'Edit entry'
+            : transactionType === 'credit'
+              ? `Receive from ${person.name}`
+              : `Send to ${person.name}`
+        }
       >
         <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
+          {/* Type toggle (edit only; add mode is picked by the button pressed) */}
+          {editingId ? (
+            <View className="flex-row bg-secondary rounded-full p-1 mb-2">
+              {(['credit', 'debit'] as const).map((type) => {
+                const isActive = transactionType === type;
+                return (
+                  <TouchableOpacity
+                    key={type}
+                    onPress={() => setTransactionType(type)}
+                    activeOpacity={0.7}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isActive }}
+                    className={cn(
+                      'flex-1 h-9 rounded-full items-center justify-center',
+                      isActive && 'bg-card'
+                    )}
+                  >
+                    <Text
+                      className={cn(
+                        'text-[14px] font-medium',
+                        isActive
+                          ? type === 'credit'
+                            ? 'text-success'
+                            : 'text-expense'
+                          : 'text-muted-foreground'
+                      )}
+                    >
+                      {type === 'credit' ? 'Received' : 'Sent'}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+
           {/* Amount display */}
           <View className="items-center justify-center pt-2 pb-5">
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
@@ -642,14 +747,29 @@ export default function PersonDetailScreen() {
             <Text
               className={cn(
                 'font-mono text-[36px] tabular-nums mt-1',
-                transactionType === 'credit' ? 'text-success' : 'text-foreground'
+                transactionType === 'credit' ? 'text-success' : 'text-expense'
               )}
               numberOfLines={1}
               adjustsFontSizeToFit
             >
+              {transactionType === 'credit' ? '+' : '-'}
               {format(Number(amount) || 0)}
             </Text>
           </View>
+
+          {/* Date */}
+          <TouchableOpacity
+            onPress={() => setShowDatePicker(true)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`Date, ${entryDateLabel(entryDate)}`}
+            className="flex-row items-center gap-2.5 h-11 px-4 rounded-xl bg-secondary mb-4"
+          >
+            <Icon as={Calendar} size={16} className="text-muted-foreground" />
+            <Text className="text-[15px] text-foreground">
+              {entryDateLabel(entryDate)}
+            </Text>
+          </TouchableOpacity>
 
           {/* Quick notes */}
           <View className="flex-row flex-wrap gap-2 mb-4">
@@ -726,7 +846,7 @@ export default function PersonDetailScreen() {
           {/* Numeric keypad */}
           <NumericKeypad value={amount} onChange={setAmount} />
 
-          {/* Submit */}
+          {/* Submit (+ delete when editing) */}
           <TouchableOpacity
             onPress={handleSubmitTransaction}
             disabled={!isAmountValid || isSubmitting}
@@ -738,13 +858,43 @@ export default function PersonDetailScreen() {
           >
             <Text className="text-[15px] font-semibold text-primary-foreground">
               {isSubmitting
-                ? 'Adding...'
-                : transactionType === 'credit'
-                  ? 'Confirm Received'
-                  : 'Confirm Sent'}
+                ? 'Saving...'
+                : editingId
+                  ? 'Save changes'
+                  : transactionType === 'credit'
+                    ? 'Confirm Received'
+                    : 'Confirm Sent'}
             </Text>
           </TouchableOpacity>
+          {editingId ? (
+            <TouchableOpacity
+              onPress={handleDeleteTransaction}
+              disabled={isSubmitting}
+              activeOpacity={0.8}
+              className={cn(
+                'mb-2 h-12 rounded-full bg-secondary items-center justify-center',
+                isSubmitting && 'opacity-50'
+              )}
+            >
+              <Text className="text-[15px] font-semibold text-expense">
+                Delete entry
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </ScrollView>
+
+        <DateTimePickerModal
+          isVisible={showDatePicker}
+          mode="date"
+          date={parseISO(entryDate)}
+          isDarkModeEnabled={isDark}
+          display={Platform.OS === 'ios' ? 'inline' : 'default'}
+          onConfirm={(selected) => {
+            setShowDatePicker(false);
+            setEntryDate(formatDateFns(selected, 'yyyy-MM-dd'));
+          }}
+          onCancel={() => setShowDatePicker(false)}
+        />
       </AddTransactionSheet>
 
       {/* Edit Person Sheet */}

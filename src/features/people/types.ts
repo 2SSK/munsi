@@ -211,14 +211,22 @@ export interface PeopleState {
   updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
   deletePerson: (id: string) => Promise<void>;
 
-  // Actions - Interest & Settle-up (ByajKhata pattern)
+  // Actions - Interest (ByajKhata pattern)
   recomputeInterest: (personId: string) => Promise<PersonTransaction>;
-  settleUp: (personId: string) => Promise<PersonTransaction>;
 
   // Actions - Person Transactions
   createPersonTransaction: (
     data: CreatePersonTransactionInput
   ) => Promise<PersonTransaction>;
+  updatePersonTransaction: (
+    personId: string,
+    transactionId: string,
+    data: UpdatePersonTransactionInput
+  ) => Promise<PersonTransaction>;
+  deletePersonTransaction: (
+    personId: string,
+    transactionId: string
+  ) => Promise<void>;
   
   // Actions - Selection
   setSelectedPerson: (id: string | null) => void;

@@ -120,16 +120,10 @@ function roundMoney(value: number): number {
  * Net balance (positive = they owe you) from a person's ledger.
  *
  * @param transactions - The person's ledger entries (any order)
- * @param asOfDate - Optional inclusive cutoff (ISO date); omitted = all entries
  */
-export function computeNetBalance(
-  transactions: PersonTransaction[],
-  asOfDate?: string
-): number {
-  const cutoff = asOfDate ? new Date(asOfDate).getTime() : null;
+export function computeNetBalance(transactions: PersonTransaction[]): number {
   let balance = 0;
   for (const t of transactions) {
-    if (cutoff !== null && new Date(t.date).getTime() > cutoff) continue;
     balance += personTransactionDelta(t);
   }
   return roundMoney(balance);

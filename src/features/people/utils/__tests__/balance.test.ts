@@ -60,12 +60,6 @@ describe('person balance convention', () => {
     it('should round to 2 decimals to avoid float drift', () => {
       expect(computeNetBalance([txn('a', 'debit', 0.1), txn('b', 'debit', 0.2)])).toBe(0.3);
     });
-
-    it('should only include entries on or before the as-of date', () => {
-      const ledger = [txn('a', 'debit', 100, '2026-02-01'), txn('b', 'credit', 30, '2026-02-15')];
-      expect(computeNetBalance(ledger, '2026-02-10')).toBe(100);
-      expect(computeNetBalance(ledger, '2026-02-15')).toBe(70);
-    });
   });
 
   describe('calculatePersonStats', () => {

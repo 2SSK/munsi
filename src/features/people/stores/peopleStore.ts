@@ -25,6 +25,7 @@ import type {
   CreatePersonInput,
   UpdatePersonInput,
   CreatePersonTransactionInput,
+  UpdatePersonTransactionInput,
   PersonFilters,
   PersonStats,
   PeopleByType,
@@ -70,14 +71,22 @@ export interface PeopleState {
   updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
   deletePerson: (id: string) => Promise<void>;
 
-  // Actions - Interest & Settle-up (ByajKhata pattern)
+  // Actions - Interest (ByajKhata pattern)
   recomputeInterest: (personId: string) => Promise<PersonTransaction>;
-  settleUp: (personId: string) => Promise<PersonTransaction>;
 
   // Actions - Person Transaction
   createPersonTransaction: (
     data: CreatePersonTransactionInput
   ) => Promise<PersonTransaction>;
+  updatePersonTransaction: (
+    personId: string,
+    transactionId: string,
+    data: UpdatePersonTransactionInput
+  ) => Promise<PersonTransaction>;
+  deletePersonTransaction: (
+    personId: string,
+    transactionId: string
+  ) => Promise<void>;
 
   // Actions - Selection
   setSelectedPerson: (id: string | null) => void;
@@ -419,7 +428,7 @@ export const usePeopleStore = create<PeopleState>()(
       },
 
       // ==========================================
-      // Interest & Settle-up Actions (ByajKhata)
+      // Interest Actions (ByajKhata)
       // ==========================================
 
       recomputeInterest: async (personId: string) => {
@@ -486,62 +495,6 @@ export const usePeopleStore = create<PeopleState>()(
         );
 
         // server recomputed balances/ledger — re-fetch to converge.
-        await refetchAfterWrite(get, personId);
-
-        return transaction;
-      },
-
-      settleUp: async (personId: string) => {
-        const { people, personTransactions } = get();
-        const person = people.find((p) => p.id === personId);
-        if (!person) {
-          throw new Error(`Person ${personId} not found`);
-        }
-        const balance = currentBalance(person, personTransactions[personId]);
-        if (balance === 0) {
-          throw new Error('This person is already settled');
-        }
-
-        // Settle by creating a balancing entry in the opposite direction:
-        // balance > 0 → they pay you → credit entry brings them back to 0
-        // balance < 0 → you pay them → debit entry brings you back to 0
-        const type = balance > 0 ? 'credit' : 'debit';
-        const amount = roundMoney(Math.abs(balance));
-
-        const now = new Date();
-        const transaction = await peopleApi.createTransaction({
-          personId,
-          description: 'Settle up',
-          amount,
-          type,
-          date: now.toISOString(),
-          category: 'principal',
-        });
-
-        set(
-          (state) => ({
-            personTransactions: {
-              ...state.personTransactions,
-              [personId]: [
-                transaction,
-                ...(state.personTransactions[personId] || []),
-              ],
-            },
-            people: state.people.map((p) =>
-              p.id === personId
-                ? {
-                    ...p,
-                    balance: 0,
-                    transactionCount: p.transactionCount + 1,
-                  }
-                : p
-            ),
-          }),
-          false,
-          'settleUp/success'
-        );
-
-        // server recomputed the ledger — re-fetch to converge.
         await refetchAfterWrite(get, personId);
 
         return transaction;
@@ -628,6 +581,143 @@ export const usePeopleStore = create<PeopleState>()(
             } as Partial<PeopleState>,
             false,
             'createPersonTransaction/rollback'
+          );
+
+          throw error;
+        }
+      },
+
+      updatePersonTransaction: async (
+        personId: string,
+        transactionId: string,
+        data: UpdatePersonTransactionInput
+      ) => {
+        const { people, personTransactions } = get();
+        const previous = (personTransactions[personId] || []).find(
+          (t) => t.id === transactionId
+        );
+        if (!previous) {
+          throw new Error(`Transaction ${transactionId} not found`);
+        }
+
+        // Only defined fields patch the entry (undefined = unchanged).
+        const patched: PersonTransaction = {
+          ...previous,
+          ...(data.description !== undefined ? { description: data.description } : {}),
+          ...(data.amount !== undefined ? { amount: data.amount } : {}),
+          ...(data.type !== undefined ? { type: data.type } : {}),
+          ...(data.date !== undefined ? { date: data.date } : {}),
+          ...(data.category !== undefined ? { category: data.category } : {}),
+        };
+        const balanceShift =
+          personTransactionDelta(patched) - personTransactionDelta(previous);
+
+        set(
+          (state) => ({
+            personTransactions: {
+              ...state.personTransactions,
+              [personId]: (state.personTransactions[personId] || []).map((t) =>
+                t.id === transactionId ? patched : t
+              ),
+            },
+            people: state.people.map((p) =>
+              p.id === personId
+                ? { ...p, balance: roundMoney(p.balance + balanceShift) }
+                : p
+            ),
+          }),
+          false,
+          'updatePersonTransaction/optimistic'
+        );
+
+        try {
+          const txn = await peopleApi.updateTransaction(transactionId, data);
+
+          set(
+            (state) => ({
+              personTransactions: {
+                ...state.personTransactions,
+                [personId]: (state.personTransactions[personId] || []).map(
+                  (t) => (t.id === transactionId ? txn : t)
+                ),
+              },
+            }),
+            false,
+            'updatePersonTransaction/success'
+          );
+
+          // Balance is recomputed server-side — converge ledger/person/list.
+          await refetchAfterWrite(get, personId);
+
+          return txn;
+        } catch (error) {
+          console.error('[People] Update transaction failed:', error);
+
+          set(
+            {
+              personTransactions,
+              people,
+              error: getErrorMessage(error),
+            } as Partial<PeopleState>,
+            false,
+            'updatePersonTransaction/rollback'
+          );
+
+          throw error;
+        }
+      },
+
+      deletePersonTransaction: async (
+        personId: string,
+        transactionId: string
+      ) => {
+        const { people, personTransactions } = get();
+        const previous = (personTransactions[personId] || []).find(
+          (t) => t.id === transactionId
+        );
+
+        set(
+          (state) => ({
+            personTransactions: {
+              ...state.personTransactions,
+              [personId]: (state.personTransactions[personId] || []).filter(
+                (t) => t.id !== transactionId
+              ),
+            },
+            people: previous
+              ? state.people.map((p) =>
+                  p.id === personId
+                    ? {
+                        ...p,
+                        balance: roundMoney(
+                          p.balance - personTransactionDelta(previous)
+                        ),
+                        transactionCount: Math.max(0, p.transactionCount - 1),
+                      }
+                    : p
+                )
+              : state.people,
+          }),
+          false,
+          'deletePersonTransaction/optimistic'
+        );
+
+        try {
+          await peopleApi.deleteTransaction(transactionId);
+
+          // Balance is recomputed server-side — converge ledger/person/list.
+          await refetchAfterWrite(get, personId);
+        } catch (error) {
+          console.error('[People] Delete transaction failed:', error);
+
+          set(
+            {
+              personTransactions,
+              people,
+              error: getErrorMessage(error),
+            } as Partial<PeopleState>,
+            false,
+            'deletePersonTransaction/rollback'
           );
 
           throw error;
@@ -805,28 +895,6 @@ export function useInterestSummary(personId: string): InterestSummary {
         accrued: roundMoney(net),
         net: roundMoney(net),
       };
-    })
-  );
-}
-
-/**
- * Net balance for a person as of a given date (inclusive)
- *
- * @param personId - Person ID
- * @param asOfDate - Balance cutoff date (ISO string); defaults to now
- * @returns Net balance at that date (positive = they owe you)
- */
-export function useBalanceAsOfDate(
-  personId: string,
-  asOfDate?: string
-): number {
-  return usePeopleStore(
-    useShallow((state) => {
-      const transactions = state.personTransactions[personId] || [];
-      return computeNetBalance(
-        transactions,
-        asOfDate ?? new Date().toISOString()
-      );
     })
   );
 }

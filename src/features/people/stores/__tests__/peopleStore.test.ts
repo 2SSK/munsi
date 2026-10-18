@@ -20,6 +20,8 @@ jest.mock('../../api/peopleApi', () => ({
     delete: jest.fn(),
     getTransactions: jest.fn(),
     createTransaction: jest.fn(),
+    updateTransaction: jest.fn(),
+    deleteTransaction: jest.fn(),
   },
 }));
 
@@ -593,7 +595,7 @@ describe('peopleStore', () => {
   });
 
   // ==========================================
-  // Interest & Settle-up Actions Tests
+  // Interest Actions Tests
   // ==========================================
 
   describe('recomputeInterest', () => {
@@ -739,122 +741,139 @@ describe('peopleStore', () => {
     });
   });
 
-  describe('settleUp', () => {
+  describe('updatePersonTransaction', () => {
     beforeEach(async () => {
       (peopleApi.list as jest.Mock).mockResolvedValueOnce(mockPeople);
+      (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce(mockTransactions);
       await act(async () => {
         await usePeopleStore.getState().fetchPeople();
+        await usePeopleStore.getState().fetchTransactions('person-1');
       });
     });
 
-    it('should settle a positive balance with a credit entry', async () => {
-      // person-1 owes you 500 → they pay you → credit 500
-      const settleTxn: PersonTransaction = {
-        id: 'ptxn-set-1',
-        personId: 'person-1',
-        description: 'Settle up',
-        amount: 500,
-        type: 'credit',
-        date: '2026-02-20',
-        category: 'principal',
-      };
-      (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(
-        settleTxn
+    it('should apply the patch optimistically before the API resolves', async () => {
+      let resolveUpdate: (txn: PersonTransaction) => void = () => {};
+      (peopleApi.updateTransaction as jest.Mock).mockImplementationOnce(
+        () => new Promise<PersonTransaction>((resolve) => { resolveUpdate = resolve; })
       );
 
-      await act(async () => {
-        await usePeopleStore.getState().settleUp('person-1');
+      let pending: Promise<PersonTransaction> = Promise.resolve(mockTransactions[0]);
+      act(() => {
+        pending = usePeopleStore.getState().updatePersonTransaction('person-1', 'ptxn-1', {
+          amount: 250,
+          type: 'debit',
+        });
       });
 
-      expect(peopleApi.createTransaction).toHaveBeenCalledWith({
-        personId: 'person-1',
-        description: 'Settle up',
-        amount: 500,
-        type: 'credit',
-        date: expect.any(String),
-        category: 'principal',
+      const optimistic = usePeopleStore.getState().personTransactions['person-1'].find((t) => t.id === 'ptxn-1');
+      expect(optimistic).toMatchObject({ amount: 250, type: 'debit', description: 'Payment received' });
+
+      await act(async () => {
+        resolveUpdate({ ...mockTransactions[0], amount: 250, type: 'debit' });
+        await pending;
+      });
+    });
+
+    it('should call the API with the patch and refetch ledger, person and list', async () => {
+      const updated: PersonTransaction = { ...mockTransactions[0], description: 'Rent', date: '2026-02-01' };
+      (peopleApi.updateTransaction as jest.Mock).mockResolvedValueOnce(updated);
+      (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce([updated, mockTransactions[1]]);
+      (peopleApi.getById as jest.Mock).mockResolvedValueOnce({
+        ...mockPeople[0],
+        balance: 200,
+        stats: { balance: 200, totalCredited: 300, totalDebited: 500, transactionCount: 2, lastActivity: null },
+      });
+
+      let result: PersonTransaction | undefined;
+      await act(async () => {
+        result = await usePeopleStore.getState().updatePersonTransaction('person-1', 'ptxn-1', {
+          description: 'Rent',
+          date: '2026-02-01',
+        });
+      });
+
+      expect(peopleApi.updateTransaction).toHaveBeenCalledWith('ptxn-1', { description: 'Rent', date: '2026-02-01' });
+      expect(result).toEqual(updated);
+      expect(peopleApi.getTransactions).toHaveBeenLastCalledWith('person-1');
+      expect(peopleApi.getById).toHaveBeenCalledWith('person-1');
+      expect(peopleApi.list).toHaveBeenCalled();
+      const state = usePeopleStore.getState();
+      expect(state.personTransactions['person-1'][0]).toEqual(updated);
+      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(200);
+    });
+
+    it('should roll back and set error when the API fails', async () => {
+      (peopleApi.updateTransaction as jest.Mock).mockRejectedValueOnce(new Error('Update failed'));
+      const before = usePeopleStore.getState().personTransactions['person-1'];
+
+      await act(async () => {
+        await expect(
+          usePeopleStore.getState().updatePersonTransaction('person-1', 'ptxn-1', { amount: 999 })
+        ).rejects.toThrow('Update failed');
       });
 
       const state = usePeopleStore.getState();
-      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(0);
-      expect(state.personTransactions['person-1']).toContainEqual(settleTxn);
+      expect(state.personTransactions['person-1']).toEqual(before);
+      expect(state.error).toBe('Update failed');
+    });
+  });
+
+  describe('deletePersonTransaction', () => {
+    beforeEach(async () => {
+      (peopleApi.list as jest.Mock).mockResolvedValueOnce(mockPeople);
+      (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      await act(async () => {
+        await usePeopleStore.getState().fetchPeople();
+        await usePeopleStore.getState().fetchTransactions('person-1');
+      });
     });
 
-    it('should settle a negative balance with a debit entry', async () => {
-      // you owe person-2 1200 → you pay them → debit 1200
-      const settleTxn: PersonTransaction = {
-        id: 'ptxn-set-2',
-        personId: 'person-2',
-        description: 'Settle up',
-        amount: 1200,
-        type: 'debit',
-        date: '2026-02-20',
-        category: 'principal',
-      };
-      (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(
-        settleTxn
+    it('should remove the entry optimistically before the API resolves', async () => {
+      let resolveDelete: () => void = () => {};
+      (peopleApi.deleteTransaction as jest.Mock).mockImplementationOnce(
+        () => new Promise<void>((resolve) => { resolveDelete = resolve; })
       );
 
-      await act(async () => {
-        await usePeopleStore.getState().settleUp('person-2');
+      let pending: Promise<void> = Promise.resolve();
+      act(() => {
+        pending = usePeopleStore.getState().deletePersonTransaction('person-1', 'ptxn-1');
       });
 
-      expect(peopleApi.createTransaction).toHaveBeenCalledWith({
-        personId: 'person-2',
-        description: 'Settle up',
-        amount: 1200,
-        type: 'debit',
-        date: expect.any(String),
-        category: 'principal',
+      expect(usePeopleStore.getState().personTransactions['person-1'].map((t) => t.id)).toEqual(['ptxn-2']);
+
+      await act(async () => {
+        resolveDelete();
+        await pending;
+      });
+    });
+
+    it('should call the API and refetch ledger, person and list', async () => {
+      (peopleApi.deleteTransaction as jest.Mock).mockResolvedValueOnce(undefined);
+      (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce([mockTransactions[1]]);
+
+      await act(async () => {
+        await usePeopleStore.getState().deletePersonTransaction('person-1', 'ptxn-1');
+      });
+
+      expect(peopleApi.deleteTransaction).toHaveBeenCalledWith('ptxn-1');
+      expect(peopleApi.getTransactions).toHaveBeenLastCalledWith('person-1');
+      expect(peopleApi.getById).toHaveBeenCalledWith('person-1');
+      expect(peopleApi.list).toHaveBeenCalled();
+      expect(usePeopleStore.getState().personTransactions['person-1']).toEqual([mockTransactions[1]]);
+    });
+
+    it('should roll back and set error when the API fails', async () => {
+      (peopleApi.deleteTransaction as jest.Mock).mockRejectedValueOnce(new Error('Delete failed'));
+
+      await act(async () => {
+        await expect(
+          usePeopleStore.getState().deletePersonTransaction('person-1', 'ptxn-1')
+        ).rejects.toThrow('Delete failed');
       });
 
       const state = usePeopleStore.getState();
-      expect(state.people.find((p) => p.id === 'person-2')?.balance).toBe(0);
-    });
-
-    it('should settle from the loaded ledger when the stored balance is stale', async () => {
-      // person-3's stored balance is 0, but the ledger says they owe you 95
-      // (sent 100, received 5) — the reported "All settled ₹0.00" case.
-      usePeopleStore.setState((state) => ({
-        personTransactions: {
-          ...state.personTransactions,
-          'person-3': [
-            { id: 'r', personId: 'person-3', description: 'Payment received', amount: 5, type: 'credit', date: '2026-02-01' },
-            { id: 'g', personId: 'person-3', description: 'Gift', amount: 100, type: 'debit', date: '2026-02-02' },
-          ],
-        },
-      }));
-      (peopleApi.createTransaction as jest.Mock).mockImplementationOnce(async (data) => ({ id: 'ptxn-set-3', ...data }));
-
-      await act(async () => {
-        await usePeopleStore.getState().settleUp('person-3');
-      });
-
-      expect(peopleApi.createTransaction).toHaveBeenCalledWith(
-        expect.objectContaining({ personId: 'person-3', amount: 95, type: 'credit' })
-      );
-    });
-
-    it('should throw if already settled', async () => {
-      await act(async () => {
-        try {
-          await usePeopleStore.getState().settleUp('person-3');
-          fail('Should have thrown');
-        } catch (e) {
-          expect((e as Error).message).toContain('already settled');
-        }
-      });
-    });
-
-    it('should throw if person not found', async () => {
-      await act(async () => {
-        try {
-          await usePeopleStore.getState().settleUp('non-existent');
-          fail('Should have thrown');
-        } catch (e) {
-          expect((e as Error).message).toContain('not found');
-        }
-      });
+      expect(state.personTransactions['person-1']).toEqual(mockTransactions);
+      expect(state.error).toBe('Delete failed');
     });
   });
 });
