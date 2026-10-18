@@ -6,9 +6,16 @@
  * directly; `buildStatementHtml` only renders that model into a print-ready
  * A4 document for expo-print. No side effects, no React Native imports.
  *
+ * Copy comes from `input.labels` (the `hisaab.statement` block of a locale
+ * file, English by default) and dates from `input.dateLocale`, so the builder
+ * stays pure: the caller picks the language (see exportStatement).
+ *
  * @module features/business/statement/buildStatementHtml
  */
 
+import { format, type Locale } from 'date-fns';
+import { enUS } from 'date-fns/locale/en-US';
+import en from '@/i18n/locales/en.json';
 import { UNCATEGORIZED_KEY } from '../utils';
 import type { Business, BusinessTransaction } from '../types';
 import { isCalendarMonth, type StatementPeriod } from './periods';
@@ -26,6 +33,12 @@ export interface StatementCategory {
   parent_id?: string | null;
 }
 
+/** Statement copy: the `hisaab.statement` block of a locale file. */
+export type StatementLabels = typeof en.hisaab.statement;
+
+/** English copy, used when no labels are passed. */
+export const DEFAULT_STATEMENT_LABELS: StatementLabels = en.hisaab.statement;
+
 export interface StatementInput {
   /** Sources (live-stats variants are fine; only id/name are read). */
   businesses: Business[];
@@ -39,6 +52,12 @@ export interface StatementInput {
   generatedAt: Date;
   /** 'all' sources, or a single businessId. */
   scope: 'all' | string;
+  /** Translated copy; defaults to English. */
+  labels?: StatementLabels;
+  /** date-fns locale for the generated-at stamp and row dates; defaults to en-US. */
+  dateLocale?: Locale;
+  /** BCP-47 code for `<html lang>`; defaults to 'en'. */
+  language?: string;
 }
 
 export interface StatementRow {
@@ -86,17 +105,23 @@ export interface StatementModel {
 // Helpers
 // ==========================================
 
-const SHORT_MONTHS = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-const UNCATEGORIZED_LABEL = 'Uncategorized';
-
 /** Round to paise/cents so float drift never reaches the page. */
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-const pad2 = (n: number): string => String(n).padStart(2, '0');
+/** Replace `{{name}}` placeholders (values are inserted as given). */
+function fill(template: string, vars: Record<string, string | number>): string {
+  return template.replace(/{{\s*(\w+)\s*}}/g, (match, key: string) =>
+    key in vars ? String(vars[key]) : match,
+  );
+}
+
+/**
+ * Fill a template for HTML: the template text is escaped, the values are
+ * inserted as given (escape them, or pass trusted markup).
+ */
+function fillHtml(template: string, vars: Record<string, string | number>): string {
+  return fill(escapeHtml(template), vars);
+}
 
 /** Escape text for safe interpolation into HTML content or attributes. */
 export function escapeHtml(value: string): string {
@@ -118,11 +143,12 @@ export function statementFileName(period: Pick<StatementPeriod, 'from' | 'to'>):
     : `hisaab-${period.from}_to_${period.to}.pdf`;
 }
 
-function categoryLabeler(categories: StatementCategory[]): (id?: string) => string {
+/** "Parent › Child" / name for a known category id, else undefined. */
+function categoryLabeler(categories: StatementCategory[]): (id?: string) => string | undefined {
   const byId = new Map(categories.map((c) => [c.id, c]));
   return (id) => {
     const cat = id ? byId.get(id) : undefined;
-    if (!cat) return UNCATEGORIZED_LABEL;
+    if (!cat) return undefined;
     const parent = cat.parent_id ? byId.get(cat.parent_id) : undefined;
     return parent ? `${parent.name} › ${cat.name}` : cat.name;
   };
@@ -145,8 +171,10 @@ function chronological(a: BusinessTransaction, b: BusinessTransaction): number {
  */
 export function buildStatementModel(input: StatementInput): StatementModel {
   const { businesses, transactions, categories, period, generatedAt, scope } = input;
+  const labels = input.labels ?? DEFAULT_STATEMENT_LABELS;
   const { from, to } = period;
-  const labelFor = categoryLabeler(categories);
+  const knownLabel = categoryLabeler(categories);
+  const labelFor = (id?: string): string => knownLabel(id) ?? labels.uncategorized;
 
   const scoped = scope === 'all' ? businesses : businesses.filter((b) => b.id === scope);
   const byBusiness = new Map<string, BusinessTransaction[]>(scoped.map((b) => [b.id, []]));
@@ -177,7 +205,7 @@ export function buildStatementModel(input: StatementInput): StatementModel {
       } else {
         totalOut += txn.amount;
         balance -= txn.amount;
-        const key = txn.categoryId && labelFor(txn.categoryId) !== UNCATEGORIZED_LABEL
+        const key = txn.categoryId && knownLabel(txn.categoryId) !== undefined
           ? txn.categoryId
           : UNCATEGORIZED_KEY;
         spend.set(key, (spend.get(key) ?? 0) + txn.amount);
@@ -209,19 +237,19 @@ export function buildStatementModel(input: StatementInput): StatementModel {
   const spendingByCategory: CategorySpend[] = [...spend.entries()]
     .map(([key, amount]) => ({
       key,
-      label: key === UNCATEGORIZED_KEY ? UNCATEGORIZED_LABEL : labelFor(key),
+      label: key === UNCATEGORIZED_KEY ? labels.uncategorized : labelFor(key),
       amount: round2(amount),
       percent: expense > 0 ? round2((amount / expense) * 100) : 0,
     }))
     .sort((a, b) => b.amount - a.amount || a.label.localeCompare(b.label));
 
   const scopeLabel =
-    scope === 'all' ? 'All sources' : (scoped[0]?.name ?? 'Unknown source');
+    scope === 'all' ? labels.allSources : (scoped[0]?.name ?? labels.unknownSource);
 
   return {
     period,
     periodLabel: period.label,
-    title: `Hisaab statement · ${period.label}`,
+    title: fill(labels.title, { period: period.label }),
     generatedAt,
     scopeLabel,
     totals: {
@@ -268,7 +296,8 @@ const STYLES = `
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Devanagari fallbacks (system fonts) so Hindi copy renders, not tofu. */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans Devanagari', 'Mukta', sans-serif;
   color: ${INK}; font-size: 10.5pt; line-height: 1.4;
   -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
@@ -308,14 +337,6 @@ tr.subtotal td { font-weight: 600; border-bottom: none; border-top: 1px solid ${
 footer { margin-top: 28px; color: ${META}; font-size: 8pt; text-align: center; }
 `;
 
-function formatTimestamp(d: Date): string {
-  return `${d.getDate()} ${SHORT_MONTHS[d.getMonth()]} ${d.getFullYear()}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-}
-
-function formatRowDate(key: string): string {
-  const [, m, d] = key.split('-').map(Number);
-  return `${pad2(d)} ${SHORT_MONTHS[m - 1] ?? ''}`;
-}
 
 /**
  * Render the statement as a self-contained A4 HTML document (light palette,
@@ -323,32 +344,44 @@ function formatRowDate(key: string): string {
  */
 export function buildStatementHtml(input: StatementInput): string {
   const model = buildStatementModel(input);
+  const labels = input.labels ?? DEFAULT_STATEMENT_LABELS;
+  const locale = input.dateLocale ?? enUS;
+  const L = (text: string): string => escapeHtml(text);
   const money = (n: number): string => escapeHtml(input.formatCurrency(Math.abs(n)));
   const signed = (n: number): string => `${n < 0 ? '-' : ''}${money(n)}`;
+  const entryCount = (count: number): string =>
+    escapeHtml(fill(count === 1 ? labels.entries_one : labels.entries_other, { count }));
+  const rowDate = (key: string): string => {
+    const [y, m, d] = key.split('-').map(Number);
+    return escapeHtml(format(new Date(y, m - 1, d), labels.rowDateFormat, { locale }));
+  };
   const { totals } = model;
-  const entries = `${totals.count} ${totals.count === 1 ? 'entry' : 'entries'}`;
-  const noEntries = isCalendarMonth(model.period) ? 'No entries this month' : 'No entries in this period';
+  const period = escapeHtml(model.periodLabel);
+  const noEntries = L(isCalendarMonth(model.period) ? labels.noEntriesMonth : labels.noEntriesPeriod);
+  const generated = fillHtml(labels.generated, {
+    date: escapeHtml(format(model.generatedAt, labels.timestampFormat, { locale })),
+  });
 
   const header = `<header>
 ${LOGO_SVG}
 <div>
 <h1>${escapeHtml(model.title)}</h1>
-<div class="meta">${escapeHtml(model.scopeLabel)} · Generated ${formatTimestamp(model.generatedAt)}</div>
+<div class="meta">${escapeHtml(model.scopeLabel)} · ${generated}</div>
 </div>
 </header>`;
 
   const summary = `<div class="summary">
-<div><div class="label">Income</div><div class="value num in">+${money(totals.income)}</div></div>
-<div><div class="label">Spent</div><div class="value num">-${money(totals.expense)}</div></div>
-<div><div class="label">Net</div><div class="value num${totals.net < 0 ? ' out' : ''}">${signed(totals.net)}</div></div>
+<div><div class="label">${L(labels.income)}</div><div class="value num in">+${money(totals.income)}</div></div>
+<div><div class="label">${L(labels.spent)}</div><div class="value num">-${money(totals.expense)}</div></div>
+<div><div class="label">${L(labels.net)}</div><div class="value num${totals.net < 0 ? ' out' : ''}">${signed(totals.net)}</div></div>
 </div>
-<div class="caption"><span class="mono">${entries}</span> in ${escapeHtml(model.periodLabel)}</div>`;
+<div class="caption">${fillHtml(labels.entriesIn, { entries: `<span class="mono">${entryCount(totals.count)}</span>`, period })}</div>`;
 
   if (totals.count === 0) {
     const body = `${header}
 ${summary}
-<div class="empty"><div class="title">${noEntries}</div><div class="sub">Nothing was recorded in ${escapeHtml(model.periodLabel)}.</div></div>`;
-    return wrapDocument(model.title, body);
+<div class="empty"><div class="title">${noEntries}</div><div class="sub">${fillHtml(labels.nothingRecorded, { period })}</div></div>`;
+    return wrapDocument(model.title, body, labels.footer, input.language);
   }
 
   const sections = model.sections
@@ -357,7 +390,7 @@ ${summary}
         ? section.rows
             .map(
               (r) => `<tr>
-<td class="date mono">${formatRowDate(r.date)}</td>
+<td class="date mono">${rowDate(r.date)}</td>
 <td>${escapeHtml(r.description)}</td>
 <td class="cat">${escapeHtml(r.category)}</td>
 <td class="num in">${r.amountIn ? money(r.amountIn) : ''}</td>
@@ -368,12 +401,12 @@ ${summary}
             .join('\n')
         : `<tr><td colspan="6" class="muted">${noEntries}</td></tr>`;
       return `<section class="source">
-<div class="source-head"><span class="name">${escapeHtml(section.name)}</span><span class="caption mono">${section.rows.length} ${section.rows.length === 1 ? 'entry' : 'entries'}</span></div>
+<div class="source-head"><span class="name">${escapeHtml(section.name)}</span><span class="caption mono">${entryCount(section.rows.length)}</span></div>
 <table>
-<thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th></tr></thead>
+<thead><tr><th>${L(labels.date)}</th><th>${L(labels.description)}</th><th>${L(labels.category)}</th><th class="num">${L(labels.in)}</th><th class="num">${L(labels.out)}</th><th class="num">${L(labels.balance)}</th></tr></thead>
 <tbody>
 ${rows}
-<tr class="subtotal"><td colspan="3">Subtotal</td><td class="num${section.totalIn ? ' in' : ''}">${money(section.totalIn)}</td><td class="num${section.totalOut ? ' out' : ''}">${money(section.totalOut)}</td><td class="num${section.net < 0 ? ' out' : ''}">${signed(section.net)}</td></tr>
+<tr class="subtotal"><td colspan="3">${L(labels.subtotal)}</td><td class="num${section.totalIn ? ' in' : ''}">${money(section.totalIn)}</td><td class="num${section.totalOut ? ' out' : ''}">${money(section.totalOut)}</td><td class="num${section.net < 0 ? ' out' : ''}">${signed(section.net)}</td></tr>
 </tbody>
 </table>
 </section>`;
@@ -381,9 +414,9 @@ ${rows}
     .join('\n');
 
   const categories = model.spendingByCategory.length
-    ? `<h2>Spending by category</h2>
+    ? `<h2>${L(labels.spendingByCategory)}</h2>
 <table>
-<thead><tr><th>Category</th><th class="num">Amount</th><th class="num">Share</th></tr></thead>
+<thead><tr><th>${L(labels.category)}</th><th class="num">${L(labels.amount)}</th><th class="num">${L(labels.share)}</th></tr></thead>
 <tbody>
 ${model.spendingByCategory
   .map(
@@ -398,12 +431,12 @@ ${model.spendingByCategory
 ${summary}
 ${sections}
 ${categories}`;
-  return wrapDocument(model.title, body);
+  return wrapDocument(model.title, body, labels.footer, input.language);
 }
 
-function wrapDocument(title: string, body: string): string {
+function wrapDocument(title: string, body: string, footer: string, language = 'en'): string {
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${escapeHtml(language)}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -412,7 +445,7 @@ function wrapDocument(title: string, body: string): string {
 </head>
 <body>
 ${body}
-<footer>Kept by Munsi ji · Munsi</footer>
+<footer>${escapeHtml(footer)}</footer>
 </body>
 </html>`;
 }

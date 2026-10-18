@@ -7,6 +7,7 @@ import {
   buildSmsUrl,
   buildReminderMessage,
 } from '../reminder';
+import i18n from '@/i18n';
 
 const fmt = (n: number): string => `₹${n.toLocaleString('en-IN')}`;
 
@@ -82,5 +83,16 @@ describe('buildReminderMessage', () => {
     const msg = buildReminderMessage('Ravi', 0, fmt);
     expect(msg).toMatch(/^Hi Ravi/);
     expect(msg).not.toContain('₹');
+  });
+
+  it('should write the reminder in Hindi when the UI language is Hindi', async () => {
+    await i18n.changeLanguage('hi');
+    try {
+      const msg = buildReminderMessage('Ravi', 500, fmt);
+      expect(msg).toContain('नमस्ते Ravi');
+      expect(msg).toContain('₹500');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

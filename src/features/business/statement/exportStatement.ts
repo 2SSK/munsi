@@ -9,7 +9,22 @@ import { Alert, Platform } from 'react-native';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
-import { buildStatementHtml, statementFileName, type StatementInput } from './buildStatementHtml';
+import i18n, { getDateLocale, getLanguage } from '@/i18n';
+import {
+  buildStatementHtml,
+  statementFileName,
+  type StatementInput,
+  type StatementLabels,
+} from './buildStatementHtml';
+
+/** The statement copy, date locale and `<html lang>` for the UI language. */
+function currentLanguageOptions(): Pick<StatementInput, 'labels' | 'dateLocale' | 'language'> {
+  return {
+    labels: i18n.t('hisaab.statement', { returnObjects: true }) as StatementLabels,
+    dateLocale: getDateLocale(),
+    language: getLanguage(),
+  };
+}
 
 /**
  * printToFileAsync writes a random UUID name; give the PDF a readable one
@@ -37,7 +52,7 @@ function renameForSharing(uri: string, fileName: string): string {
  */
 export async function exportStatement(input: StatementInput): Promise<boolean> {
   try {
-    const html = buildStatementHtml(input);
+    const html = buildStatementHtml({ ...currentLanguageOptions(), ...input });
 
     if (Platform.OS === 'web') {
       // No file system on web: open the browser's print dialog (Save as PDF).
@@ -46,7 +61,10 @@ export async function exportStatement(input: StatementInput): Promise<boolean> {
     }
 
     if (!(await Sharing.isAvailableAsync())) {
-      Alert.alert('Sharing unavailable', "This device can't share files.");
+      Alert.alert(
+        i18n.t('hisaab.export.sharingUnavailableTitle'),
+        i18n.t('hisaab.export.sharingUnavailableBody'),
+      );
       return false;
     }
 
@@ -57,14 +75,14 @@ export async function exportStatement(input: StatementInput): Promise<boolean> {
     await Sharing.shareAsync(shareUri, {
       mimeType: 'application/pdf',
       UTI: 'com.adobe.pdf',
-      dialogTitle: `Share ${fileName}`,
+      dialogTitle: i18n.t('hisaab.export.shareDialogTitle', { file: fileName }),
     });
     return true;
   } catch (err) {
     console.error('[Hisaab] Export statement failed:', err);
     Alert.alert(
-      "Couldn't export statement",
-      err instanceof Error ? err.message : 'Please try again.',
+      i18n.t('hisaab.export.failedTitle'),
+      err instanceof Error ? err.message : i18n.t('common.pleaseTryAgain'),
     );
     return false;
   }

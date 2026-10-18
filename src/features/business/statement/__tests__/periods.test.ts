@@ -8,6 +8,7 @@ import {
   thisWeek,
   toDateKey,
 } from '../periods';
+import { hi } from 'date-fns/locale/hi';
 
 describe('statement periods', () => {
   describe('toDateKey', () => {
@@ -124,6 +125,12 @@ describe('statement periods', () => {
       expect(isCalendarMonth({ from: '2026-10-01', to: '2026-10-30' })).toBe(false);
       expect(isCalendarMonth({ from: '2026-10-02', to: '2026-10-31' })).toBe(false);
       expect(isCalendarMonth({ from: '2026-09-01', to: '2026-10-31' })).toBe(false);
+    });
+  });
+
+  describe('localised labels', () => {
+    it('uses the given date-fns locale for month names', () => {
+      expect(periodLabel('2026-10-01', '2026-10-31', hi)).toBe('अक्टूबर 2026');
     });
   });
 });

@@ -8,6 +8,8 @@
 
 import { act, renderHook } from '@testing-library/react-native';
 import { useTransactionForm } from '../useTransactionForm';
+import i18n from '@/i18n';
+import hi from '@/i18n/locales/hi.json';
 import { usePersonalStore } from '../../stores/personalStore';
 import { personalApi } from '../../api';
 
@@ -87,6 +89,30 @@ describe('useTransactionForm', () => {
 
       expect(success).toBe(false);
       expect(personalApi.transactions.create).not.toHaveBeenCalled();
+    });
+    it('reports translated validation messages (English when pinned)', () => {
+      const { result } = renderHook(() => useTransactionForm());
+      expect(result.current.errors.amount).toBe('Amount is required');
+      expect(result.current.errors.categoryId).toBe('Category is required');
+
+      act(() => {
+        result.current.setAmount('0');
+      });
+      expect(result.current.errors.amount).toBe('Amount must be greater than 0');
+    });
+
+    it('follows a switch to Hindi', async () => {
+      const { result } = renderHook(() => useTransactionForm());
+      await act(async () => {
+        await i18n.changeLanguage('hi');
+      });
+      try {
+        expect(result.current.errors.amount).toBe(hi.transactionForm.errors.amountRequired);
+      } finally {
+        await act(async () => {
+          await i18n.changeLanguage('en');
+        });
+      }
     });
   });
 

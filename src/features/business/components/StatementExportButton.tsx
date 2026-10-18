@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/providers';
 import { getColors } from '@/shared/theme';
 import { cn } from '@/shared/utils';
+import { useTranslation } from 'react-i18next';
 import type { StatementPeriod } from '../statement/periods';
 import { StatementPeriodSheet, type StatementPeriodOption } from './StatementPeriodSheet';
 
@@ -35,10 +36,11 @@ export function StatementExportButton({
   onSelectPeriod,
   isExporting,
   extraOptions,
-  accessibilityLabel = 'Download statement',
+  accessibilityLabel,
   className,
 }: StatementExportButtonProps) {
   const { isDark } = useTheme();
+  const { t } = useTranslation();
   const colors = getColors(isDark);
   const [sheetOpen, setSheetOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,7 +67,7 @@ export function StatementExportButton({
         disabled={isExporting}
         activeOpacity={0.6}
         accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
+        accessibilityLabel={accessibilityLabel ?? t('hisaab.period.sheetTitle')}
         accessibilityState={{ busy: isExporting, disabled: isExporting }}
         hitSlop={4}
         className={cn('w-10 h-10 rounded-full bg-secondary items-center justify-center', className)}

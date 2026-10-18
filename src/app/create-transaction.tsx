@@ -46,7 +46,6 @@ import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { format, isToday, isYesterday } from "date-fns";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { getDateLocale, getLanguageInfo } from "@/i18n";
 import {
   ArrowDownUp,
@@ -87,26 +86,6 @@ const STORAGE_KEYS = {
 };
 
 const MAX_ATTACHMENTS = 5;
-
-/**
- * useTransactionForm reports validation errors as English strings; map the
- * known ones to locale keys (unknown messages pass through unchanged).
- */
-const FORM_ERROR_KEYS = {
-  "Amount is required": "transactionForm.errors.amountRequired",
-  "Amount must be greater than 0": "transactionForm.errors.amountPositive",
-  "Category is required": "transactionForm.errors.categoryRequired",
-  "Source account is required": "transactionForm.errors.fromRequired",
-  "Destination account is required": "transactionForm.errors.toRequired",
-  "Source and destination accounts must be different": "transactionForm.errors.sameAccount",
-  "Account is required": "transactionForm.errors.accountRequired",
-} as const;
-
-function translateFormError(t: TFunction, message: string | undefined): string | undefined {
-  if (!message) return message;
-  const key = FORM_ERROR_KEYS[message as keyof typeof FORM_ERROR_KEYS];
-  return key ? t(key) : message;
-}
 
 type AccountSheetMode = "account" | "from" | "to";
 
@@ -978,7 +957,7 @@ export default function CreateTransactionScreen() {
               color={amountColor}
               onChange={setAmount}
               onSubmitEditing={() => descriptionInputRef.current?.focus()}
-              error={amountErrorVisible ? translateFormError(t, errors.amount) : undefined}
+              error={amountErrorVisible ? errors.amount : undefined}
               currencyFormatter={currencyFormatter}
             />
 
@@ -1045,11 +1024,11 @@ export default function CreateTransactionScreen() {
             ) : null}
 
             {categoryErrorVisible && errors.categoryId ? (
-              <Text className="text-[12px] text-expense px-1">{translateFormError(t, errors.categoryId)}</Text>
+              <Text className="text-[12px] text-expense px-1">{errors.categoryId}</Text>
             ) : null}
             {accountErrorVisible ? (
               <Text className="text-[12px] text-expense px-1">
-                {translateFormError(t, errors.sameAccount ?? errors.accountId ?? errors.fromAccountId ?? errors.toAccountId)}
+                {errors.sameAccount ?? errors.accountId ?? errors.fromAccountId ?? errors.toAccountId}
               </Text>
             ) : null}
 

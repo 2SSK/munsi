@@ -26,7 +26,8 @@ import {
 } from "@/features/personal/stores/personalStore";
 import { computeAvailableCredit } from "@/features/personal/utils";
 import { useCurrency } from "@/features/settings";
-import AccountEditorModal, { ACCOUNT_TYPE_LABELS } from "@/features/settings/components/AccountEditorModal";
+import AccountEditorModal from "@/features/settings/components/AccountEditorModal";
+import { useTranslation } from "react-i18next";
 
 const accountTypeIcons: Record<AccountType, typeof Building2> = {
   bank: Building2,
@@ -52,6 +53,7 @@ interface AccountRowProps {
  * of a component (not inside a `.map()` lambda), keeping Rules of Hooks happy.
  */
 function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: AccountRowProps) {
+  const { t } = useTranslation();
   const { format: formatCurrency } = useCurrency();
   const balance = useComputedBalance(account.id);
 
@@ -69,7 +71,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
         disabled={isPending}
         activeOpacity={0.6}
         accessibilityRole="button"
-        accessibilityLabel={`Edit ${account.name}`}
+        accessibilityLabel={t("common.editItemA11y", { name: account.name })}
         accessibilityState={{ disabled: isPending }}
         // Inactive (or still-saving) accounts are dimmed but stay listed so
         // they can be re-enabled.
@@ -87,9 +89,11 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
             {account.name}
           </Text>
           <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
-            {ACCOUNT_TYPE_LABELS[account.type]}
+            {t(`accountTypes.${account.type}`)}
             {isCredit && available !== null ? (
-              <Text className="font-mono tabular-nums">{` · ${formatCurrency(available)} available`}</Text>
+              <Text className="font-mono tabular-nums">
+                {` · ${t("accounts.available", { amount: formatCurrency(available) })}`}
+              </Text>
             ) : null}
           </Text>
         </View>
@@ -114,7 +118,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
             onCheckedChange={(next) => onToggleActive(account, next)}
             nativeID={`account-active-${account.id}`}
           />
-          <Text className="text-[13px] text-muted-foreground">Active</Text>
+          <Text className="text-[13px] text-muted-foreground">{t("common.active")}</Text>
         </View>
         <TouchableOpacity
           onPress={() => onEdit(account)}
@@ -122,7 +126,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
           activeOpacity={0.6}
           className={cn("h-11 px-3 items-center justify-center", isPending && "opacity-50")}
         >
-          <Text className="text-[13px] font-medium text-foreground">Edit</Text>
+          <Text className="text-[13px] font-medium text-foreground">{t("common.edit")}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => onDelete(account)}
@@ -130,7 +134,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
           activeOpacity={0.6}
           className={cn("h-11 px-3 items-center justify-center", isPending && "opacity-50")}
         >
-          <Text className="text-[13px] font-medium text-expense">Delete</Text>
+          <Text className="text-[13px] font-medium text-expense">{t("common.delete")}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -139,6 +143,7 @@ function AccountRow({ account, isFirst, onEdit, onDelete, onToggleActive }: Acco
 
 export default function AccountsScreen() {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
 
@@ -182,23 +187,25 @@ export default function AccountsScreen() {
       } catch (error) {
         console.error('[Accounts] Toggle active failed:', error);
         Alert.alert(
-          "Couldn't update account",
-          `${account.name} could not be ${next ? "activated" : "deactivated"}. Please try again.`,
+          t("accounts.toggleFailedTitle"),
+          next
+            ? t("accounts.activateFailed", { name: account.name })
+            : t("accounts.deactivateFailed", { name: account.name }),
         );
       }
     },
-    [updateAccount]
+    [updateAccount, t]
   );
 
   const handleDelete = useCallback(
     (account: Account) => {
       Alert.alert(
-        `Delete "${account.name}"?`,
-        "Transactions linked to this account will keep their account label.",
+        t("accounts.deleteTitle", { name: account.name }),
+        t("accounts.deleteBody"),
         [
-          { text: "Cancel", style: "cancel" },
+          { text: t("common.cancel"), style: "cancel" },
           {
-            text: "Delete",
+            text: t("common.delete"),
             style: "destructive",
             onPress: async () => {
               // Removed optimistically; restored by the store on failure.
@@ -206,14 +213,17 @@ export default function AccountsScreen() {
                 await deleteAccount(account.id);
               } catch (error) {
                 console.error('[Accounts] Delete failed:', error);
-                Alert.alert("Couldn't delete account", `${account.name} was restored. Please try again.`);
+                Alert.alert(
+                  t("accounts.deleteFailedTitle"),
+                  t("accounts.deleteFailedBody", { name: account.name }),
+                );
               }
             },
           },
         ]
       );
     },
-    [deleteAccount]
+    [deleteAccount, t]
   );
 
   // Settings lists ALL accounts (inactive ones dimmed) so they can be
@@ -223,7 +233,7 @@ export default function AccountsScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
       <SettingsHeader
-        title="Accounts"
+        title={t("accounts.title")}
         className={CONTENT_COLUMN_CLASS}
         rightElement={
           <TouchableOpacity
@@ -231,7 +241,7 @@ export default function AccountsScreen() {
             activeOpacity={0.6}
             className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
             accessibilityRole="button"
-            accessibilityLabel="Add account"
+            accessibilityLabel={t("accounts.addAccount")}
           >
             <Icon as={Plus} size={22} className="text-foreground" />
           </TouchableOpacity>
@@ -252,15 +262,17 @@ export default function AccountsScreen() {
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={Wallet} size={28} className="text-muted-foreground" />
             </View>
-            <Text className="text-[15px] font-medium text-foreground mb-1">No accounts yet</Text>
+            <Text className="text-[15px] font-medium text-foreground mb-1">
+              {t("accounts.emptyTitle")}
+            </Text>
             <Text className="text-[13px] text-muted-foreground text-center">
-              Add your bank accounts, cash, credit cards, and wallets to track balances.
+              {t("accounts.emptyBody")}
             </Text>
           </View>
         ) : (
           <>
             <Text className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Your accounts
+              {t("accounts.yourAccounts")}
             </Text>
             <View className="bg-card rounded-2xl border border-border overflow-hidden">
               {accounts.map((account, index) => (
@@ -278,7 +290,7 @@ export default function AccountsScreen() {
         )}
 
         <Text className="px-1 pt-1 text-[13px] text-muted-foreground">
-          Balances are recomputed live from transactions (opening balance + income − expenses).
+          {t("accounts.footer")}
         </Text>
 
         <TouchableOpacity
@@ -288,7 +300,7 @@ export default function AccountsScreen() {
           className="mt-4 bg-secondary rounded-full h-12 flex-row items-center justify-center gap-2"
         >
           <Icon as={Plus} size={18} className="text-foreground" />
-          <Text className="text-[15px] font-semibold text-foreground">Add account</Text>
+          <Text className="text-[15px] font-semibold text-foreground">{t("accounts.addAccount")}</Text>
         </TouchableOpacity>
       </ScrollView>
 

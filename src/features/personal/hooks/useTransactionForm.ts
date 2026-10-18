@@ -43,6 +43,7 @@ import {
 import { usePersonalStore } from '../stores/personalStore';
 import type { CreateTransactionInput, UpdateTransactionInput } from '../types';
 import i18n from '@/i18n';
+import { useTranslation } from 'react-i18next';
 
 // ==========================================
 // Reducer
@@ -157,36 +158,37 @@ export interface TransactionFormOptions {
 // Validation
 // ==========================================
 
+/** Messages are translated here, in the UI language at validation time. */
 function validateForm(state: TransactionFormState): TransactionFormErrors {
   const errors: TransactionFormErrors = {};
 
   // Amount validation
   const amount = parseFloat(state.amount);
   if (!state.amount || state.amount.trim() === '') {
-    errors.amount = 'Amount is required';
+    errors.amount = i18n.t('transactionForm.errors.amountRequired');
   } else if (isNaN(amount) || amount <= 0) {
-    errors.amount = 'Amount must be greater than 0';
+    errors.amount = i18n.t('transactionForm.errors.amountPositive');
   }
 
   // Category validation (required for expense/income)
   if (state.type !== 'transfer' && !state.categoryId) {
-    errors.categoryId = 'Category is required';
+    errors.categoryId = i18n.t('transactionForm.errors.categoryRequired');
   }
 
   // Account validation
   if (state.type === 'transfer') {
     if (!state.fromAccountId) {
-      errors.fromAccountId = 'Source account is required';
+      errors.fromAccountId = i18n.t('transactionForm.errors.fromRequired');
     }
     if (!state.toAccountId) {
-      errors.toAccountId = 'Destination account is required';
+      errors.toAccountId = i18n.t('transactionForm.errors.toRequired');
     }
     if (state.fromAccountId && state.toAccountId && state.fromAccountId === state.toAccountId) {
-      errors.sameAccount = 'Source and destination accounts must be different';
+      errors.sameAccount = i18n.t('transactionForm.errors.sameAccount');
     }
   } else {
     if (!state.accountId) {
-      errors.accountId = 'Account is required';
+      errors.accountId = i18n.t('transactionForm.errors.accountRequired');
     }
   }
 
@@ -222,7 +224,10 @@ export function useTransactionForm(
   // Computed Values
   // ==========================================
 
-  const errors = useMemo(() => validateForm(formState), [formState]);
+  // The language keys the memo so messages follow a language switch.
+  const { i18n: i18nInstance } = useTranslation();
+  const language = i18nInstance.language;
+  const errors = useMemo(() => validateForm(formState), [formState, language]);
   const isValid = useMemo(() => Object.keys(errors).length === 0, [errors]);
 
   // ==========================================
@@ -384,7 +389,7 @@ export function useTransactionForm(
       // Show first error
       const firstError = Object.values(errors)[0];
       if (firstError) {
-        Alert.alert('Validation Error', firstError);
+        Alert.alert(i18n.t('transactionForm.validationErrorTitle'), firstError);
       }
       return false;
     }
@@ -396,8 +401,8 @@ export function useTransactionForm(
     const reportFailure = (error: unknown) => {
       console.error('[TransactionForm] Save failed:', error);
       Alert.alert(
-        'Not saved',
-        error instanceof Error ? error.message : 'Failed to save transaction'
+        i18n.t('transactionForm.notSaved'),
+        error instanceof Error ? error.message : i18n.t('transactionForm.saveFailed')
       );
     };
 

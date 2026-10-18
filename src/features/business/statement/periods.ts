@@ -4,9 +4,14 @@
  * Periods are inclusive `YYYY-MM-DD` keys in local time, compared as text
  * against a transaction's date (first 10 chars), the same way the rest of the
  * app buckets entries. Weeks run Monday–Sunday (Indian convention).
+ * Labels use date-fns month names in the UI language (`getDateLocale()`),
+ * or in the locale passed in.
  *
  * @module features/business/statement/periods
  */
+
+import { format, type Locale } from 'date-fns';
+import { getDateLocale } from '@/i18n';
 
 export interface StatementPeriod {
   /** 'YYYY-MM-DD', inclusive */
@@ -17,11 +22,6 @@ export interface StatementPeriod {
   label: string;
 }
 
-const MONTHS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-const SHORT_MONTHS = MONTHS.map((m) => m.slice(0, 3));
 
 const pad2 = (n: number): string => String(n).padStart(2, '0');
 
@@ -51,14 +51,17 @@ export function isCalendarMonth(period: Pick<StatementPeriod, 'from' | 'to'>): b
  * "October 2026" · "13 Oct 2026" · "13–19 Oct 2026" · "1 Sep – 15 Oct 2026"
  * · "28 Dec 2026 – 3 Jan 2027".
  */
-export function periodLabel(from: string, to: string): string {
+export function periodLabel(from: string, to: string, locale: Locale = getDateLocale()): string {
   const a = parseKey(from);
   const b = parseKey(to);
-  if (isCalendarMonth({ from, to })) return `${MONTHS[a.m - 1]} ${a.y}`;
-  if (from === to) return `${a.d} ${SHORT_MONTHS[a.m - 1]} ${a.y}`;
-  if (a.y === b.y && a.m === b.m) return `${a.d}–${b.d} ${SHORT_MONTHS[b.m - 1]} ${b.y}`;
-  if (a.y === b.y) return `${a.d} ${SHORT_MONTHS[a.m - 1]} – ${b.d} ${SHORT_MONTHS[b.m - 1]} ${b.y}`;
-  return `${a.d} ${SHORT_MONTHS[a.m - 1]} ${a.y} – ${b.d} ${SHORT_MONTHS[b.m - 1]} ${b.y}`;
+  const start = new Date(a.y, a.m - 1, a.d);
+  const end = new Date(b.y, b.m - 1, b.d);
+  const fmt = (date: Date, pattern: string): string => format(date, pattern, { locale });
+  if (isCalendarMonth({ from, to })) return fmt(start, 'MMMM yyyy');
+  if (from === to) return fmt(start, 'd MMM yyyy');
+  if (a.y === b.y && a.m === b.m) return `${fmt(start, 'd')}–${fmt(end, 'd MMM yyyy')}`;
+  if (a.y === b.y) return `${fmt(start, 'd MMM')} – ${fmt(end, 'd MMM yyyy')}`;
+  return `${fmt(start, 'd MMM yyyy')} – ${fmt(end, 'd MMM yyyy')}`;
 }
 
 function makePeriod(from: string, to: string): StatementPeriod {

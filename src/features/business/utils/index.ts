@@ -27,6 +27,7 @@
  * ```
  */
 
+import i18n from '@/i18n';
 import {
   formatCurrency as formatCurrencyShared,
   formatCurrencyCompact as formatCurrencyCompactShared,
@@ -49,17 +50,15 @@ import type {
 // Type Label Utilities
 // ==========================================
 
-/**
- * Map of income source types to display labels
- */
-export const INCOME_TYPE_LABELS: Record<IncomeSourceType, string> = {
-  salary: 'Salary',
-  business: 'Business',
-  freelance: 'Freelance',
-  investment: 'Investment',
-  rental: 'Rental',
-  other: 'Other',
-};
+/** Income source types, in display order. Labels live in `incomeTypes.*`. */
+export const INCOME_SOURCE_TYPES: readonly IncomeSourceType[] = [
+  'salary',
+  'business',
+  'freelance',
+  'investment',
+  'rental',
+  'other',
+];
 
 /**
  * Map of income source types to colors
@@ -94,7 +93,7 @@ export const UNCATEGORIZED_KEY = 'uncategorized';
  * @returns Human-readable label
  */
 export function getTypeLabel(type: IncomeSourceType): string {
-  return INCOME_TYPE_LABELS[type] || type;
+  return INCOME_SOURCE_TYPES.includes(type) ? i18n.t(`incomeTypes.${type}`) : type;
 }
 
 /**
@@ -159,19 +158,16 @@ export function formatLastActivity(dateString: string): string {
   const diffMs = now.getTime() - date.getTime();
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays === 0) return i18n.t('common.today');
+  if (diffDays === 1) return i18n.t('common.yesterday');
+  if (diffDays < 7) return i18n.t('relativeTime.daysAgo', { count: diffDays });
   if (diffDays < 30) {
-    const weeks = Math.floor(diffDays / 7);
-    return `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+    return i18n.t('relativeTime.weeksAgo', { count: Math.floor(diffDays / 7) });
   }
   if (diffDays < 365) {
-    const months = Math.floor(diffDays / 30);
-    return `${months} month${months > 1 ? 's' : ''} ago`;
+    return i18n.t('relativeTime.monthsAgo', { count: Math.floor(diffDays / 30) });
   }
-  const years = Math.floor(diffDays / 365);
-  return `${years} year${years > 1 ? 's' : ''} ago`;
+  return i18n.t('relativeTime.yearsAgo', { count: Math.floor(diffDays / 365) });
 }
 
 /**

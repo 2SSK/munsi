@@ -14,6 +14,16 @@
  * @module features/people/utils/reminder
  */
 
+import i18n from '@/i18n';
+
+/** Translator for the reminder text; defaults to the app's i18n instance. */
+export type ReminderTranslate = (
+  key: 'people.reminder.owed' | 'people.reminder.owing' | 'people.reminder.settled',
+  vars: { name: string; amount?: string }
+) => string;
+
+const defaultTranslate: ReminderTranslate = (key, vars) => i18n.t(key, vars);
+
 export type ReminderPlatform = 'ios' | 'android';
 
 /** Country code assumed for bare 10-digit numbers (India). */
@@ -52,20 +62,25 @@ export function buildSmsUrl(
 }
 
 /**
- * Prefilled reminder text for a person's net balance (positive = they owe you).
- * `formatAmount` receives the absolute amount (use useCurrency().format).
+ * Prefilled reminder text for a person's net balance (positive = they owe you),
+ * in the UI language. `formatAmount` receives the absolute amount (use
+ * useCurrency().format). Pass `translate` to pin a language (e.g. in tests).
  */
 export function buildReminderMessage(
   name: string,
   balance: number,
-  formatAmount: (amount: number) => string
+  formatAmount: (amount: number) => string,
+  translate: ReminderTranslate = defaultTranslate
 ): string {
   const firstName = name.trim();
   if (balance > 0) {
-    return `Hi ${firstName}, a friendly reminder that ${formatAmount(balance)} is pending. — sent from Munsi`;
+    return translate('people.reminder.owed', { name: firstName, amount: formatAmount(balance) });
   }
   if (balance < 0) {
-    return `Hi ${firstName}, just a note that I haven't forgotten — I'll settle ${formatAmount(Math.abs(balance))} soon. — sent from Munsi`;
+    return translate('people.reminder.owing', {
+      name: firstName,
+      amount: formatAmount(Math.abs(balance)),
+    });
   }
-  return `Hi ${firstName}, hope you're doing well! — sent from Munsi`;
+  return translate('people.reminder.settled', { name: firstName });
 }

@@ -20,6 +20,7 @@ import { DURATION, EASE_OUT_WORKLET } from '@/shared/theme/motion';
 import { useTheme } from '@/providers';
 import { CURRENCIES } from '@/features/settings/constants';
 import type { Account } from '@/types';
+import { useTranslation } from 'react-i18next';
 import type { CreateAccountInput, UpdateAccountInput } from '@/features/personal/types';
 
 const ACCOUNT_TYPES: Account['type'][] = [
@@ -30,15 +31,6 @@ const ACCOUNT_TYPES: Account['type'][] = [
   'investment',
   'other',
 ];
-
-export const ACCOUNT_TYPE_LABELS: Record<Account['type'], string> = {
-  cash: 'Cash',
-  bank: 'Bank',
-  credit: 'Credit',
-  wallet: 'Wallet',
-  investment: 'Investment',
-  other: 'Other',
-};
 
 const LABEL_CLASS =
   'px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
@@ -85,6 +77,7 @@ interface Props {
 
 export default function AccountEditorModal({ visible, onClose, editing }: Props) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
   const createAccount = usePersonalStore((s) => s.createAccount);
@@ -135,7 +128,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
       }
       updateAccount(editing.id, payload).catch((error: unknown) => {
         console.error('[Accounts] Update failed:', error);
-        Alert.alert("Couldn't save account", 'Your changes were not saved. Please try again.');
+        Alert.alert(t('accounts.editor.saveFailedTitle'), t('accounts.editor.saveFailedBody'));
       });
     } else {
       const payload: CreateAccountInput = {
@@ -149,11 +142,11 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
       }
       createAccount(payload).catch((error: unknown) => {
         console.error('[Accounts] Create failed:', error);
-        Alert.alert("Couldn't create account", 'The account was not created. Please try again.');
+        Alert.alert(t('accounts.editor.createFailedTitle'), t('accounts.editor.createFailedBody'));
       });
     }
     onClose();
-  }, [balance, createAccount, creditLimit, currency, editing, name, onClose, type, updateAccount]);
+  }, [balance, createAccount, creditLimit, currency, editing, name, onClose, type, updateAccount, t]);
 
   const canSave = !!name.trim();
 
@@ -168,7 +161,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
           style={{ backgroundColor: colors.overlay }}
           onPress={onClose}
           accessibilityRole="button"
-          accessibilityLabel="Close"
+          accessibilityLabel={t('common.close')}
         />
         <Animated.View
           entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
@@ -179,7 +172,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
             <View className="w-9 h-1 rounded-full bg-border" />
           </View>
           <Text className="px-5 pt-1 pb-3 text-[17px] font-semibold text-foreground">
-            {editing ? 'Edit account' : 'New account'}
+            {editing ? t('accounts.editor.editTitle') : t('accounts.editor.newTitle')}
           </Text>
 
           <ScrollView
@@ -189,32 +182,32 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
             contentContainerClassName="px-5 gap-5 pb-2"
           >
             <View className="gap-2">
-              <Text className={LABEL_CLASS}>Name</Text>
+              <Text className={LABEL_CLASS}>{t('common.name')}</Text>
               <TextInput
                 value={name}
                 onChangeText={setName}
                 className={INPUT_CLASS}
-                placeholder="e.g. HDFC Savings"
+                placeholder={t('accounts.editor.namePlaceholder')}
                 placeholderClassName="text-muted-foreground"
               />
             </View>
 
             <View className="gap-2">
-              <Text className={LABEL_CLASS}>Type</Text>
+              <Text className={LABEL_CLASS}>{t('common.type')}</Text>
               <View className="flex-row flex-wrap gap-2">
-                {ACCOUNT_TYPES.map((t) => (
+                {ACCOUNT_TYPES.map((option) => (
                   <Chip
-                    key={t}
-                    label={ACCOUNT_TYPE_LABELS[t]}
-                    selected={type === t}
-                    onPress={() => setType(t)}
+                    key={option}
+                    label={t(`accountTypes.${option}`)}
+                    selected={type === option}
+                    onPress={() => setType(option)}
                   />
                 ))}
               </View>
             </View>
 
             <View className="gap-2">
-              <Text className={LABEL_CLASS}>Currency</Text>
+              <Text className={LABEL_CLASS}>{t('accounts.editor.currency')}</Text>
               <View className="flex-row flex-wrap gap-2">
                 {CURRENCIES.map((c) => (
                   <Chip
@@ -230,7 +223,9 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
 
             <View className="gap-2">
               <Text className={LABEL_CLASS}>
-                Opening balance{editing ? ' (optional)' : ''}
+                {editing
+                  ? t('accounts.editor.openingBalanceOptional')
+                  : t('accounts.editor.openingBalance')}
               </Text>
               <TextInput
                 value={balance}
@@ -244,13 +239,13 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
 
             {type === 'credit' && (
               <View className="gap-2">
-                <Text className={LABEL_CLASS}>Credit limit (optional)</Text>
+                <Text className={LABEL_CLASS}>{t('accounts.editor.creditLimit')}</Text>
                 <TextInput
                   value={creditLimit}
                   onChangeText={setCreditLimit}
                   keyboardType="decimal-pad"
                   className={cn(INPUT_CLASS, 'font-mono')}
-                  placeholder="e.g. 50000"
+                  placeholder={t('accounts.editor.creditLimitPlaceholder')}
                   placeholderClassName="text-muted-foreground"
                 />
               </View>
@@ -264,7 +259,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
               accessibilityRole="button"
               className="flex-1 bg-secondary rounded-full h-12 items-center justify-center"
             >
-              <Text className="text-[15px] font-semibold text-foreground">Cancel</Text>
+              <Text className="text-[15px] font-semibold text-foreground">{t('common.cancel')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={handleSave}
@@ -278,7 +273,7 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
               )}
             >
               <Text className="text-[15px] font-semibold text-primary-foreground">
-                {editing ? 'Save' : 'Create'}
+                {editing ? t('common.save') : t('common.create')}
               </Text>
             </TouchableOpacity>
           </View>

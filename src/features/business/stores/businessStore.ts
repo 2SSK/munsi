@@ -19,6 +19,7 @@
 
 import { useMemo } from 'react';
 import { create } from 'zustand';
+import i18n from '@/i18n';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import type {
@@ -104,14 +105,14 @@ function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     // Convert technical errors to user-friendly messages
     if (error.message.includes('not found')) {
-      return 'Item not found. It may have been deleted.';
+      return i18n.t('errors.notFound');
     }
     if (error.message.includes('network') || error.message.includes('fetch')) {
-      return 'Network error. Please check your connection.';
+      return i18n.t('errors.network');
     }
     return error.message;
   }
-  return 'An unexpected error occurred. Please try again.';
+  return i18n.t('errors.unexpected');
 }
 
 // ==========================================

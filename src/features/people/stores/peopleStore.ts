@@ -18,6 +18,7 @@
  */
 
 import { create } from 'zustand';
+import i18n from '@/i18n';
 import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import type { Person, PersonTransaction } from '@/types';
@@ -126,14 +127,14 @@ function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     // Convert technical errors to user-friendly messages
     if (error.message.includes('not found')) {
-      return 'Item not found. It may have been deleted.';
+      return i18n.t('errors.notFound');
     }
     if (error.message.includes('network') || error.message.includes('fetch')) {
-      return 'Network error. Please check your connection.';
+      return i18n.t('errors.network');
     }
     return error.message;
   }
-  return 'An unexpected error occurred. Please try again.';
+  return i18n.t('errors.unexpected');
 }
 
 /**
@@ -339,7 +340,7 @@ export const usePeopleStore = create<PeopleState>()(
           // server is the source of truth — re-fetch the people list.
           await get().fetchPeople();
 
-          // Caller shows phoneNotSaved (PHONE_NOT_SAVED_MESSAGE) if set.
+          // Caller shows phoneNotSaved (i18n key people.phoneNotSavedBody) if set.
           return result;
         } catch (error) {
           console.error('[People] Create person failed:', error);
@@ -492,11 +493,11 @@ export const usePeopleStore = create<PeopleState>()(
           throw new Error(`Person ${personId} not found`);
         }
         if (!person.interestRate || person.interestRate <= 0) {
-          throw new Error('Set an interest rate on this person first');
+          throw new Error(i18n.t('people.errors.interestRateMissing'));
         }
         const balance = currentBalance(person, personTransactions[personId]);
         if (balance === 0) {
-          throw new Error('Nothing to accrue interest on (balance is 0)');
+          throw new Error(i18n.t('people.errors.nothingToAccrue'));
         }
 
         // Interest grows whichever side holds the debt:

@@ -27,6 +27,7 @@
 
 import { useEffect, useCallback, useState } from 'react';
 import type { PersonTransaction } from '@/types';
+import i18n from '@/i18n';
 import type { CreatePersonTransactionInput } from '../types';
 import { usePeopleStore, useIsLoading } from '../stores/peopleStore';
 import { peopleApi } from '../api/peopleApi';
@@ -91,7 +92,7 @@ export function usePersonTransactions(
         return transaction;
       } catch (err) {
         const errorMessage =
-          err instanceof Error ? err.message : 'Failed to add transaction';
+          err instanceof Error ? err.message : i18n.t('transactionForm.saveFailed');
         setAddError(errorMessage);
         throw err;
       }

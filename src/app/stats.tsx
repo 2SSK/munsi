@@ -27,6 +27,9 @@ import { useCurrency } from "@/features/settings";
 import { useTheme } from "@/providers";
 import { getColors, type ColorScheme } from "@/shared/theme";
 import { cn } from "@/shared/utils";
+import { useTranslation } from "react-i18next";
+import { format as formatDate } from "date-fns";
+import { getDateLocale } from "@/i18n";
 
 const MICRO_LABEL =
   "text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
@@ -110,6 +113,7 @@ function DonutChart({
 
 export default function StatsScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
   const palette = chartPalette(colors);
@@ -152,8 +156,9 @@ export default function StatsScreen() {
   const isCurrentMonth =
     year === now.getFullYear() && month - 1 === now.getMonth();
 
+  // Same pill format as the Personal tab, in the UI language.
   const formatMonthLabel = (date: Date) =>
-    date.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    formatDate(date, t("personal.monthPillFormat"), { locale: getDateLocale() });
 
   const previousMonthDate = new Date(year, month - 2, 1);
   const previousMonthKey = `${previousMonthDate.getFullYear()}-${String(previousMonthDate.getMonth() + 1).padStart(2, "0")}`;
@@ -258,7 +263,7 @@ export default function StatsScreen() {
       <SafeAreaView className="flex-1 items-center justify-center bg-background px-6">
         <Stack.Screen options={{ headerShown: false }} />
         <Text className="text-[15px] font-medium text-foreground">
-          Couldn't load your data
+          {t("stats.loadFailed")}
         </Text>
         <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-4">
           {error}
@@ -271,7 +276,7 @@ export default function StatsScreen() {
           className="px-5 h-10 items-center justify-center bg-primary rounded-full active:opacity-80"
         >
           <Text className="text-sm font-semibold text-primary-foreground">
-            Try again
+            {t("common.tryAgain")}
           </Text>
         </Pressable>
       </SafeAreaView>
@@ -292,12 +297,12 @@ export default function StatsScreen() {
         <Pressable
           onPress={() => router.back()}
           hitSlop={4}
-          accessibilityLabel="Go back"
+          accessibilityLabel={t("common.goBack")}
           className="w-10 h-10 rounded-full items-center justify-center active:bg-muted"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
         </Pressable>
-        <Text className="text-[17px] font-semibold text-foreground">Insights</Text>
+        <Text className="text-[17px] font-semibold text-foreground">{t("stats.title")}</Text>
         <View className="w-10" />
       </View>
 
@@ -309,7 +314,7 @@ export default function StatsScreen() {
         {/* ── Net Worth ── */}
         <View className="bg-card rounded-2xl border border-border overflow-hidden">
           <View className="p-5">
-            <Text className={cn(MICRO_LABEL, "mb-2")}>Net worth</Text>
+            <Text className={cn(MICRO_LABEL, "mb-2")}>{t("stats.netWorth")}</Text>
             <Text
               className={cn(
                 "font-mono text-[30px] tabular-nums",
@@ -323,7 +328,7 @@ export default function StatsScreen() {
           </View>
           <View className="flex-row border-t border-border">
             <View className="flex-1 px-4 py-3">
-              <Text className={cn(MICRO_LABEL, "mb-1")}>Accounts</Text>
+              <Text className={cn(MICRO_LABEL, "mb-1")}>{t("stats.accounts")}</Text>
               <Text
                 className={cn(
                   "font-mono text-[14px] tabular-nums",
@@ -335,7 +340,7 @@ export default function StatsScreen() {
               </Text>
             </View>
             <View className="flex-1 px-4 py-3 border-l border-border">
-              <Text className={cn(MICRO_LABEL, "mb-1")}>Lend / borrow</Text>
+              <Text className={cn(MICRO_LABEL, "mb-1")}>{t("stats.lendBorrow")}</Text>
               <Text
                 className={cn(
                   "font-mono text-[14px] tabular-nums",
@@ -353,7 +358,7 @@ export default function StatsScreen() {
         <View className="flex-row items-center justify-center gap-1">
           <Pressable
             onPress={() => changeMonth("prev")}
-            accessibilityLabel="Previous month"
+            accessibilityLabel={t("common.previousMonth")}
             className="w-10 h-10 rounded-full items-center justify-center active:bg-muted"
           >
             <Icon as={ChevronLeft} size={20} className="text-foreground" />
@@ -367,7 +372,7 @@ export default function StatsScreen() {
           <Pressable
             onPress={() => changeMonth("next")}
             disabled={isCurrentMonth}
-            accessibilityLabel="Next month"
+            accessibilityLabel={t("common.nextMonth")}
             className={cn(
               "w-10 h-10 rounded-full items-center justify-center active:bg-muted",
               isCurrentMonth && "opacity-30",
@@ -380,7 +385,7 @@ export default function StatsScreen() {
         {/* ── Spending by Category ── */}
         <View>
           <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>
-            Spending by category
+            {t("stats.spendingByCategory")}
           </Text>
           <View className="bg-card rounded-2xl border border-border p-5">
             {/* SVG donut with real category slices */}
@@ -388,7 +393,7 @@ export default function StatsScreen() {
               <View className="relative">
                 <DonutChart items={donutItems} trackColor={colors.muted} />
                 <View className="absolute inset-0 items-center justify-center">
-                  <Text className={MICRO_LABEL}>Total</Text>
+                  <Text className={MICRO_LABEL}>{t("stats.total")}</Text>
                   <Text className="font-mono text-[18px] tabular-nums text-foreground mt-0.5">
                     {formatCurrency(totalSpending)}
                   </Text>
@@ -424,14 +429,14 @@ export default function StatsScreen() {
 
         {/* ── Monthly Comparison (real deltas) ── */}
         <View>
-          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>vs last month</Text>
+          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>{t("stats.vsLastMonth")}</Text>
           <View className="flex-row bg-card rounded-2xl border border-border">
             <View className="flex-1 px-4 py-3.5">
-              <Text className={cn(MICRO_LABEL, "mb-1")}>Spending</Text>
+              <Text className={cn(MICRO_LABEL, "mb-1")}>{t("stats.spending")}</Text>
               {renderDelta(expenseDelta, true)}
             </View>
             <View className="flex-1 px-4 py-3.5 border-l border-border">
-              <Text className={cn(MICRO_LABEL, "mb-1")}>Income</Text>
+              <Text className={cn(MICRO_LABEL, "mb-1")}>{t("common.income")}</Text>
               {renderDelta(incomeDelta, false)}
             </View>
           </View>
@@ -440,12 +445,12 @@ export default function StatsScreen() {
         {/* ── Top Payees ── */}
         <View>
           <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>
-            Top payees · {formatMonthLabel(currentMonth)}
+            {t("stats.topPayees", { month: formatMonthLabel(currentMonth) })}
           </Text>
           {topPayees.length === 0 ? (
             <View className="bg-card rounded-2xl border border-border px-4 py-5">
               <Text className="text-[13px] text-muted-foreground text-center">
-                No expenses recorded this month.
+                {t("stats.noExpenses")}
               </Text>
             </View>
           ) : (
@@ -495,7 +500,7 @@ export default function StatsScreen() {
         {/* ── Account Balances (live recomputed) ── */}
         <View>
           <View className="flex-row items-center justify-between mb-2 px-1">
-            <Text className={MICRO_LABEL}>Account balances</Text>
+            <Text className={MICRO_LABEL}>{t("stats.accountBalances")}</Text>
             <Text
               className={cn(
                 "font-mono text-[13px] tabular-nums",
@@ -554,7 +559,7 @@ export default function StatsScreen() {
 
         {/* ── Cash Flow ── */}
         <View>
-          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>Cash flow</Text>
+          <Text className={cn(MICRO_LABEL, "mb-2 px-1")}>{t("stats.cashFlow")}</Text>
           <View className="bg-card rounded-2xl border border-border overflow-hidden">
             <View className="px-4 pt-4 pb-3">
               {/* Stacked bar: income vs expense share */}
@@ -573,7 +578,7 @@ export default function StatsScreen() {
               <View className="flex-1 px-4 py-3">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <View className="w-2 h-2 rounded-full bg-success" />
-                  <Text className={MICRO_LABEL}>In</Text>
+                  <Text className={MICRO_LABEL}>{t("stats.in")}</Text>
                 </View>
                 <Text
                   className="font-mono text-[14px] tabular-nums text-success"
@@ -585,7 +590,7 @@ export default function StatsScreen() {
               <View className="flex-1 px-4 py-3 border-l border-border">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <View className="w-2 h-2 rounded-full bg-expense" />
-                  <Text className={MICRO_LABEL}>Out</Text>
+                  <Text className={MICRO_LABEL}>{t("stats.out")}</Text>
                 </View>
                 <Text
                   className="font-mono text-[14px] tabular-nums text-foreground"
@@ -604,10 +609,10 @@ export default function StatsScreen() {
             <Icon as={BarChart3} size={18} className="text-secondary-foreground" />
           </View>
           <Text className="text-[15px] font-medium text-foreground mb-1">
-            More analytics coming
+            {t("stats.moreComing")}
           </Text>
           <Text className="text-[13px] text-muted-foreground text-center">
-            Track trends over time as you log more transactions.
+            {t("stats.moreComingBody")}
           </Text>
         </View>
       </ScrollView>

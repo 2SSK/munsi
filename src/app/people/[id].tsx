@@ -34,6 +34,8 @@ import { cn } from '@/shared/utils';
 import { getColors } from '@/shared/theme';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useCurrency } from '@/features/settings';
+import { useTranslation } from 'react-i18next';
+import i18n, { getDateLocale } from '@/i18n';
 import {
   usePeopleStore,
   useInterestSummary,
@@ -41,7 +43,6 @@ import {
   buildReminderMessage,
   buildWhatsAppUrl,
   buildSmsUrl,
-  PHONE_NOT_SAVED_MESSAGE,
   type UpdatePersonTransactionInput,
 } from '@/features/people';
 import type { PersonTransaction } from '@/types';
@@ -66,9 +67,9 @@ function todayKey(): string {
 
 function entryDateLabel(key: string): string {
   const date = parseISO(key);
-  if (isToday(date)) return 'Today';
-  if (isYesterday(date)) return 'Yesterday';
-  return formatDateFns(date, 'EEE, d MMM yyyy');
+  if (isToday(date)) return i18n.t('common.today');
+  if (isYesterday(date)) return i18n.t('common.yesterday');
+  return formatDateFns(date, i18n.t('common.longDateFormat'), { locale: getDateLocale() });
 }
 
 function formsEqual(a: EntryForm, b: EntryForm): boolean {
@@ -81,11 +82,14 @@ function formsEqual(a: EntryForm, b: EntryForm): boolean {
 }
 
 function fallbackDescription(type: EntryType): string {
-  return type === 'credit' ? 'Payment received' : 'Payment sent';
+  return type === 'credit'
+    ? i18n.t('people.detail.paymentReceived')
+    : i18n.t('people.detail.paymentSent');
 }
 
 export default function PersonDetailScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
@@ -180,9 +184,17 @@ export default function PersonDetailScreen() {
   const { format } = useCurrency();
   const formatCurrency = (value: number) => format(Math.abs(value));
 
+  // Chips fill the note with text in the current language (it is stored as typed).
   const quickNotes = useMemo(
-    () => ['Payment', 'Loan', 'Refund', 'Gift', 'Shared expense', 'Services'],
-    []
+    () => [
+      t('people.quickNotes.payment'),
+      t('people.quickNotes.loan'),
+      t('people.quickNotes.refund'),
+      t('people.quickNotes.gift'),
+      t('people.quickNotes.sharedExpense'),
+      t('people.quickNotes.services'),
+    ],
+    [t]
   );
 
   // Net balance, positive = they owe you. Derived from the loaded ledger (the
@@ -201,7 +213,7 @@ export default function PersonDetailScreen() {
     // Dialers accept digits, +, *, #; strip spaces/dashes/brackets.
     const dialable = phone.replace(/[^\d+*#,;]/g, '');
     if (!/\d/.test(dialable)) {
-      Alert.alert("Can't place a call", `"${phone}" isn't a phone number.`);
+      Alert.alert(t('people.detail.callFailedTitle'), t('people.detail.notAPhone', { phone }));
       return;
     }
     const url = `tel:${dialable}`;
@@ -212,16 +224,19 @@ export default function PersonDetailScreen() {
       await Linking.openURL(url);
     } catch (error) {
       console.error('[People] Call failed:', error);
-      Alert.alert("Can't place a call", `This device can't dial ${phone}.`);
+      Alert.alert(t('people.detail.callFailedTitle'), t('people.detail.cannotDial', { phone }));
     }
-  }, [person?.phone]);
+  }, [person?.phone, t]);
 
   /** Open a reminder deep link; no canOpenURL gate (false negatives). */
   const openReminderUrl = useCallback(
     async (url: string | null, channel: 'WhatsApp' | 'SMS') => {
       const phone = person?.phone?.trim() ?? '';
       if (!url) {
-        Alert.alert(`Can't open ${channel}`, `"${phone}" isn't a phone number.`);
+        Alert.alert(
+          t('people.detail.openFailedTitle', { channel }),
+          t('people.detail.notAPhone', { phone })
+        );
         return;
       }
       try {
@@ -229,14 +244,14 @@ export default function PersonDetailScreen() {
       } catch (error) {
         console.error(`[People] ${channel} reminder failed:`, error);
         Alert.alert(
-          `Can't open ${channel}`,
+          t('people.detail.openFailedTitle', { channel }),
           channel === 'WhatsApp'
-            ? 'WhatsApp could not be opened on this device.'
-            : 'No messaging app could be opened on this device.'
+            ? t('people.detail.whatsappFailed')
+            : t('people.detail.smsFailed')
         );
       }
     },
-    [person?.phone]
+    [person?.phone, t]
   );
 
   const handleRemind = useCallback(() => {
@@ -255,8 +270,13 @@ export default function PersonDetailScreen() {
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          title: `Remind ${person.name}`,
-          options: ['Call', 'WhatsApp', 'SMS', 'Cancel'],
+          title: t('people.detail.remindTitle', { name: person.name }),
+          options: [
+            t('people.detail.call'),
+            t('people.detail.whatsapp'),
+            t('people.detail.sms'),
+            t('common.cancel'),
+          ],
           cancelButtonIndex: 3,
         },
         (index) => {
@@ -267,12 +287,12 @@ export default function PersonDetailScreen() {
       );
       return;
     }
-    Alert.alert(`Remind ${person.name}`, message, [
-      { text: 'WhatsApp', onPress: sendWhatsApp },
-      { text: 'SMS', onPress: sendSms },
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('people.detail.remindTitle', { name: person.name }), message, [
+      { text: t('people.detail.whatsapp'), onPress: sendWhatsApp },
+      { text: t('people.detail.sms'), onPress: sendSms },
+      { text: t('common.cancel'), style: 'cancel' },
     ]);
-  }, [person, currentBalance, format, openReminderUrl, handleCall]);
+  }, [person, currentBalance, format, openReminderUrl, handleCall, t]);
 
   const handleOpenEdit = useCallback(() => {
     if (!person) return;
@@ -287,14 +307,14 @@ export default function PersonDetailScreen() {
     if (!id) return;
     const name = editName.trim();
     if (!name) {
-      Alert.alert('Name required', 'Enter a name for this person.');
+      Alert.alert(t('people.nameRequiredTitle'), t('people.nameRequiredEditBody'));
       return;
     }
     let interestRate: number | null = null;
     if (editRate.trim()) {
       const parsed = Number(editRate.trim());
       if (Number.isNaN(parsed) || parsed < 0 || parsed > 100) {
-        Alert.alert('Invalid interest rate', 'Enter a rate between 0 and 100.');
+        Alert.alert(t('people.invalidRateTitle'), t('people.invalidRateBody'));
         return;
       }
       interestRate = parsed;
@@ -310,18 +330,18 @@ export default function PersonDetailScreen() {
       .then((result) => {
         setShowEditSheet(false);
         if (result.phoneNotSaved) {
-          Alert.alert('Phone not saved', PHONE_NOT_SAVED_MESSAGE);
+          Alert.alert(t('people.phoneNotSavedTitle'), t('people.phoneNotSavedBody'));
         }
       })
       .catch((error) => {
         console.error('[People] Update person failed:', error);
         Alert.alert(
-          'Error',
-          error instanceof Error ? error.message : 'Failed to save person'
+          t('common.error'),
+          error instanceof Error ? error.message : t('people.saveFailed')
         );
       })
       .finally(() => setIsSavingPerson(false));
-  }, [id, editName, editNote, editPhone, editRate, updatePerson]);
+  }, [id, editName, editNote, editPhone, editRate, updatePerson, t]);
 
   const openForm = useCallback((form: EntryForm, txnId: string | null) => {
     setTransactionType(form.type);
@@ -380,11 +400,11 @@ export default function PersonDetailScreen() {
       closeForm();
       return;
     }
-    Alert.alert('Discard changes?', 'You have unsaved edits.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: closeForm },
+    Alert.alert(t('common.discardChangesTitle'), t('common.unsavedEditsBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.discard'), style: 'destructive', onPress: closeForm },
     ]);
-  }, [isDirty, isSubmitting, closeForm]);
+  }, [isDirty, isSubmitting, closeForm, t]);
 
   const handleSubmitTransaction = useCallback(() => {
     if (!id || !person) return;
@@ -424,8 +444,8 @@ export default function PersonDetailScreen() {
       .catch((error: unknown) => {
         console.error('[People] Save transaction failed:', error);
         Alert.alert(
-          "Couldn't save",
-          error instanceof Error ? error.message : 'Please try again.'
+          t('common.couldntSave'),
+          error instanceof Error ? error.message : t('common.pleaseTryAgain')
         );
       })
       .finally(() => setIsSubmitting(false));
@@ -441,15 +461,16 @@ export default function PersonDetailScreen() {
     closeForm,
     createPersonTransaction,
     updatePersonTransaction,
+    t,
   ]);
 
   const handleDeleteTransaction = useCallback(() => {
     if (!id || !editingId) return;
     const targetId = editingId;
-    Alert.alert('Delete entry?', 'This action cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('people.detail.deleteEntryTitle'), t('common.cannotUndo'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => {
           setIsSubmitting(true);
@@ -458,15 +479,15 @@ export default function PersonDetailScreen() {
             .catch((error: unknown) => {
               console.error('[People] Delete transaction failed:', error);
               Alert.alert(
-                "Couldn't delete",
-                error instanceof Error ? error.message : 'Please try again.'
+                t('common.couldntDelete'),
+                error instanceof Error ? error.message : t('common.pleaseTryAgain')
               );
             })
             .finally(() => setIsSubmitting(false));
         },
       },
     ]);
-  }, [id, editingId, closeForm, deletePersonTransaction]);
+  }, [id, editingId, closeForm, deletePersonTransaction, t]);
 
   const handleAccrueInterest = useCallback(() => {
     if (!id) return;
@@ -476,12 +497,12 @@ export default function PersonDetailScreen() {
       .catch((error) => {
         console.error('[People] Interest accrual failed:', error);
         Alert.alert(
-          'Error',
-          error instanceof Error ? error.message : 'Failed to accrue interest'
+          t('common.error'),
+          error instanceof Error ? error.message : t('people.detail.accrueFailed')
         );
       })
       .finally(() => setIsAccruing(false));
-  }, [id, recomputeInterest]);
+  }, [id, recomputeInterest, t]);
 
 
   if ((isLoading || isDetailLoading) && !person) {
@@ -498,7 +519,7 @@ export default function PersonDetailScreen() {
         {error ? (
           <>
             <Text className="text-[15px] font-medium text-foreground">
-              Couldn't load this person
+              {t('people.detail.loadFailed')}
             </Text>
             <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-5">
               {error}
@@ -514,21 +535,21 @@ export default function PersonDetailScreen() {
               className="px-5 h-10 rounded-full bg-primary items-center justify-center"
             >
               <Text className="text-[14px] font-semibold text-primary-foreground">
-                Retry
+                {t('common.retry')}
               </Text>
             </TouchableOpacity>
           </>
         ) : (
           <>
             <Text className="text-[15px] font-medium text-foreground mb-5">
-              Person not found
+              {t('people.detail.notFound')}
             </Text>
             <TouchableOpacity
               onPress={() => router.back()}
               activeOpacity={0.7}
               className="px-5 h-10 rounded-full bg-secondary items-center justify-center"
             >
-              <Text className="text-[14px] font-medium text-foreground">Go back</Text>
+              <Text className="text-[14px] font-medium text-foreground">{t('common.goBack')}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -546,7 +567,7 @@ export default function PersonDetailScreen() {
           onPress={() => router.back()}
           activeOpacity={0.6}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={t('common.goBack')}
           className="w-10 h-10 -ml-2 rounded-full items-center justify-center"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
@@ -566,7 +587,7 @@ export default function PersonDetailScreen() {
             onPress={handleCall}
             activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel={`Call ${person.name}`}
+            accessibilityLabel={t('people.detail.callA11y', { name: person.name })}
             className="w-10 h-10 rounded-full bg-secondary items-center justify-center"
           >
             <Icon as={Phone} size={18} className="text-secondary-foreground" />
@@ -577,7 +598,7 @@ export default function PersonDetailScreen() {
             onPress={handleRemind}
             activeOpacity={0.6}
             accessibilityRole="button"
-            accessibilityLabel={`Send ${person.name} a reminder`}
+            accessibilityLabel={t('people.detail.remindA11y', { name: person.name })}
             className="w-10 h-10 rounded-full bg-secondary items-center justify-center"
           >
             <Icon as={BellRing} size={18} className="text-secondary-foreground" />
@@ -587,7 +608,7 @@ export default function PersonDetailScreen() {
           onPress={handleOpenEdit}
           activeOpacity={0.6}
           accessibilityRole="button"
-          accessibilityLabel={`Edit ${person.name}`}
+          accessibilityLabel={t('common.editItemA11y', { name: person.name })}
           className="w-10 h-10 -mr-2 rounded-full items-center justify-center"
         >
           <Icon as={Pencil} size={18} className="text-muted-foreground" />
@@ -608,16 +629,16 @@ export default function PersonDetailScreen() {
                 <View className="flex-row items-center gap-2">
                   <Icon as={Cable} size={14} className="text-muted-foreground" />
                   <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    Monthly interest
+                    {t('people.detail.monthlyInterest')}
                   </Text>
                 </View>
                 <Text className="font-mono text-[13px] tabular-nums text-muted-foreground">
-                  {interest.rate}%/mo
+                  {t('people.ratePerMonth', { rate: interest.rate })}
                 </Text>
               </View>
 
               <View className="flex-row items-baseline justify-between mt-3">
-                <Text className="text-[13px] text-muted-foreground">Accrued</Text>
+                <Text className="text-[13px] text-muted-foreground">{t('people.detail.accrued')}</Text>
                 <Text
                   className={cn(
                     'font-mono text-[20px] tabular-nums',
@@ -644,19 +665,19 @@ export default function PersonDetailScreen() {
                   )}
                 >
                   <Text className="text-[14px] font-medium text-foreground">
-                    {isAccruing ? 'Accruing...' : 'Accrue interest for this month'}
+                    {isAccruing ? t('people.detail.accruing') : t('people.detail.accrue')}
                   </Text>
                 </TouchableOpacity>
               ) : (
                 <Text className="text-[13px] text-muted-foreground mt-3">
-                  Balance is settled — nothing to accrue interest on.
+                  {t('people.detail.settledNoInterest')}
                 </Text>
               )}
             </View>
           )}
 
           <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mt-6 mb-2 px-1">
-            Transaction history
+            {t('people.detail.history')}
           </Text>
 
           {isLoadingTransactions && transactions.length === 0 ? (
@@ -674,7 +695,7 @@ export default function PersonDetailScreen() {
                     onPress={() => handleOpenEntry(transaction)}
                     activeOpacity={0.6}
                     accessibilityRole="button"
-                    accessibilityLabel={`Edit ${transaction.description}`}
+                    accessibilityLabel={t('common.editItemA11y', { name: transaction.description })}
                     className={cn(
                       'flex-row items-center gap-3 px-4 py-3.5',
                       index > 0 && 'border-t border-border'
@@ -698,7 +719,7 @@ export default function PersonDetailScreen() {
                         {transaction.description}
                       </Text>
                       <Text className="font-mono text-[12px] text-muted-foreground mt-0.5">
-                        {isInterest ? 'interest · ' : ''}
+                        {isInterest ? `${t('people.detail.interestTag')} · ` : ''}
                         {transaction.date}
                       </Text>
                     </View>
@@ -719,10 +740,10 @@ export default function PersonDetailScreen() {
           ) : (
             <View className="py-12 items-center justify-center gap-1">
               <Text className="text-[15px] font-medium text-foreground">
-                No transactions yet
+                {t('people.detail.emptyTitle')}
               </Text>
               <Text className="text-[13px] text-muted-foreground">
-                Add your first transaction with this person
+                {t('people.detail.emptyBody')}
               </Text>
             </View>
           )}
@@ -740,10 +761,10 @@ export default function PersonDetailScreen() {
             <View className="bg-card rounded-2xl border border-border px-4 py-3.5">
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
                 {currentBalance > 0
-                  ? 'They owe you'
+                  ? t('people.detail.theyOweYou')
                   : currentBalance < 0
-                    ? 'You owe them'
-                    : 'All settled'}
+                    ? t('people.detail.youOweThem')
+                    : t('people.detail.allSettled')}
               </Text>
               <Text
                 className={cn(
@@ -767,7 +788,7 @@ export default function PersonDetailScreen() {
                 className="flex-1 h-11 rounded-full bg-secondary flex-row items-center justify-center gap-1.5"
               >
                 <Icon as={ArrowDownLeft} size={16} className="text-success" />
-                <Text className="text-[14px] font-medium text-success">Receive</Text>
+                <Text className="text-[14px] font-medium text-success">{t('people.detail.receive')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => handleOpenForm('debit')}
@@ -775,7 +796,7 @@ export default function PersonDetailScreen() {
                 className="flex-1 h-11 rounded-full bg-secondary flex-row items-center justify-center gap-1.5"
               >
                 <Icon as={ArrowUpRight} size={16} className="text-expense" />
-                <Text className="text-[14px] font-medium text-expense">Send</Text>
+                <Text className="text-[14px] font-medium text-expense">{t('people.detail.send')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -788,10 +809,10 @@ export default function PersonDetailScreen() {
         onClose={handleRequestClose}
         title={
           editingId
-            ? 'Edit entry'
+            ? t('people.detail.editEntry')
             : transactionType === 'credit'
-              ? `Receive from ${person.name}`
-              : `Send to ${person.name}`
+              ? t('people.detail.receiveFrom', { name: person.name })
+              : t('people.detail.sendTo', { name: person.name })
         }
       >
         <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
@@ -822,7 +843,7 @@ export default function PersonDetailScreen() {
                           : 'text-muted-foreground'
                       )}
                     >
-                      {type === 'credit' ? 'Received' : 'Sent'}
+                      {type === 'credit' ? t('people.detail.received') : t('people.detail.sent')}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -833,7 +854,7 @@ export default function PersonDetailScreen() {
           {/* Amount display */}
           <View className="items-center justify-center pt-2 pb-5">
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Amount
+              {t('common.amount')}
             </Text>
             <Text
               className={cn(
@@ -853,7 +874,7 @@ export default function PersonDetailScreen() {
             onPress={() => setShowDatePicker(true)}
             activeOpacity={0.7}
             accessibilityRole="button"
-            accessibilityLabel={`Date, ${entryDateLabel(entryDate)}`}
+            accessibilityLabel={t('common.dateA11y', { date: entryDateLabel(entryDate) })}
             className="flex-row items-center gap-2.5 h-11 px-4 rounded-xl bg-secondary mb-4"
           >
             <Icon as={Calendar} size={16} className="text-muted-foreground" />
@@ -905,16 +926,16 @@ export default function PersonDetailScreen() {
                   )}
                   numberOfLines={1}
                 >
-                  {description || 'Add a note...'}
+                  {description || t('people.detail.addNote')}
                 </Text>
                 {description ? (
-                  <Text className="text-[13px] text-primary font-medium">Edit</Text>
+                  <Text className="text-[13px] text-primary font-medium">{t('common.edit')}</Text>
                 ) : null}
               </TouchableOpacity>
             ) : (
               <View className="bg-secondary rounded-xl px-4 pt-3 pb-2">
                 <TextInput
-                  placeholder="Add context or details..."
+                  placeholder={t('people.detail.notePlaceholder')}
                   placeholderClassName="text-muted-foreground"
                   value={description}
                   onChangeText={setDescription}
@@ -928,7 +949,7 @@ export default function PersonDetailScreen() {
                   activeOpacity={0.6}
                   className="self-end py-1.5 pl-3"
                 >
-                  <Text className="text-[13px] text-primary font-medium">Done</Text>
+                  <Text className="text-[13px] text-primary font-medium">{t('common.done')}</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -949,12 +970,12 @@ export default function PersonDetailScreen() {
           >
             <Text className="text-[15px] font-semibold text-primary-foreground">
               {isSubmitting
-                ? 'Saving...'
+                ? t('common.saving')
                 : editingId
-                  ? 'Save changes'
+                  ? t('common.saveChanges')
                   : transactionType === 'credit'
-                    ? 'Confirm Received'
-                    : 'Confirm Sent'}
+                    ? t('people.detail.confirmReceived')
+                    : t('people.detail.confirmSent')}
             </Text>
           </TouchableOpacity>
           {editingId ? (
@@ -968,7 +989,7 @@ export default function PersonDetailScreen() {
               )}
             >
               <Text className="text-[15px] font-semibold text-expense">
-                Delete entry
+                {t('people.detail.deleteEntry')}
               </Text>
             </TouchableOpacity>
           ) : null}
@@ -992,18 +1013,18 @@ export default function PersonDetailScreen() {
       <AddTransactionSheet
         isOpen={showEditSheet}
         onClose={() => setShowEditSheet(false)}
-        title="Edit person"
+        title={t('people.detail.editPerson')}
       >
         <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
           <View className="gap-4">
             <View>
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
-                Name
+                {t('common.name')}
               </Text>
               <TextInput
                 value={editName}
                 onChangeText={setEditName}
-                placeholder="Enter name"
+                placeholder={t('people.form.namePlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 {...inputColors}
                 className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
@@ -1011,12 +1032,12 @@ export default function PersonDetailScreen() {
             </View>
             <View>
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
-                Phone (optional)
+                {t('people.form.phone')}
               </Text>
               <TextInput
                 value={editPhone}
                 onChangeText={setEditPhone}
-                placeholder="e.g., +91 98765 43210"
+                placeholder={t('people.form.phonePlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 {...inputColors}
                 keyboardType="phone-pad"
@@ -1027,12 +1048,12 @@ export default function PersonDetailScreen() {
             </View>
             <View>
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
-                Note (optional)
+                {t('people.form.note')}
               </Text>
               <TextInput
                 value={editNote}
                 onChangeText={setEditNote}
-                placeholder="e.g., Roommate, Friend"
+                placeholder={t('people.form.notePlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 {...inputColors}
                 className="bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
@@ -1040,12 +1061,12 @@ export default function PersonDetailScreen() {
             </View>
             <View>
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
-                Monthly interest rate % (optional)
+                {t('people.form.rate')}
               </Text>
               <TextInput
                 value={editRate}
                 onChangeText={setEditRate}
-                placeholder="e.g., 2 for 2% per month"
+                placeholder={t('people.form.ratePlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 {...inputColors}
                 keyboardType="decimal-pad"
@@ -1064,7 +1085,7 @@ export default function PersonDetailScreen() {
             )}
           >
             <Text className="text-[15px] font-semibold text-primary-foreground">
-              {isSavingPerson ? 'Saving...' : 'Save'}
+              {isSavingPerson ? t('common.saving') : t('common.save')}
             </Text>
           </TouchableOpacity>
         </ScrollView>

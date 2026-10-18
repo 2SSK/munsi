@@ -45,12 +45,9 @@ export interface CreatePersonInput {
  * Result of a person create/update. `phoneNotSaved` is true when a phone
  * number was given but the database could not store it yet (people.phone is
  * added by migration 013); everything else was saved. Never stored in state.
+ * Screens explain it with the `people.phoneNotSavedBody` translation.
  */
 export type PersonSaveResult = Person & { phoneNotSaved?: boolean };
-
-/** User-facing explanation for a PersonSaveResult with phoneNotSaved. */
-export const PHONE_NOT_SAVED_MESSAGE =
-  "Saved, but the phone number couldn't be stored yet — the database update (migration 013) hasn't been applied.";
 
 /**
  * Input for updating an existing person

@@ -50,11 +50,8 @@ import {
 } from '@/features/business/statement';
 import { useCategories } from '@/features/categories';
 import { useCurrency } from '@/features/settings';
-
-const MONTH_LABELS = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
+import { useTranslation } from 'react-i18next';
+import i18n, { getDateLocale } from '@/i18n';
 
 const MICRO_LABEL =
   'text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground';
@@ -79,9 +76,9 @@ function todayKey(): string {
 
 function dateLabel(key: string): string {
   const d = parseISO(key);
-  if (isToday(d)) return 'Today';
-  if (isYesterday(d)) return 'Yesterday';
-  return formatDateFns(d, 'EEE, d MMM yyyy');
+  if (isToday(d)) return i18n.t('common.today');
+  if (isYesterday(d)) return i18n.t('common.yesterday');
+  return formatDateFns(d, i18n.t('common.longDateFormat'), { locale: getDateLocale() });
 }
 
 function formsEqual(a: TxnForm, b: TxnForm): boolean {
@@ -104,13 +101,17 @@ function shiftMonth(key: string, delta: number): string {
   return monthKey(d);
 }
 
+/** "October 2026" / "अक्टूबर 2026" in the UI language. */
 function monthLabel(key: string): string {
   const [y, m] = key.split('-').map(Number);
-  return `${MONTH_LABELS[m - 1]} ${y}`;
+  return formatDateFns(new Date(y, m - 1, 1), i18n.t('hisaab.detail.monthFormat'), {
+    locale: getDateLocale(),
+  });
 }
 
 export default function BusinessDetailScreen() {
   const router = useRouter();
+  const { t, i18n: i18nInstance } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { isDark } = useTheme();
@@ -148,7 +149,7 @@ export default function BusinessDetailScreen() {
     [categories],
   );
   const categoryLabel = (catId: string | undefined): string =>
-    (catId && categoryNames.get(catId)) || 'Uncategorized';
+    (catId && categoryNames.get(catId)) || t('common.uncategorized');
 
   const expenseCategories = useMemo(
     () => categories.filter((c) => c.parent_id === BUSINESS_EXPENSE_PARENT_ID),
@@ -187,11 +188,12 @@ export default function BusinessDetailScreen() {
         : [
             {
               key: 'selected-month',
-              title: `Selected month (${monthLabel(pnlMonth)})`,
+              title: t('hisaab.detail.selectedMonth', { month: monthLabel(pnlMonth) }),
               period: monthPeriod(pnlMonth),
             },
           ],
-    [pnlMonth],
+    // The language keys the memo so the label and period follow a switch.
+    [pnlMonth, t, i18nInstance.language],
   );
 
   // The list follows the month switcher, newest first — same filter as the P&L.
@@ -226,9 +228,9 @@ export default function BusinessDetailScreen() {
       if (!isSaving) closeForm();
       return;
     }
-    Alert.alert('Discard changes?', 'You have unsaved edits.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: closeForm },
+    Alert.alert(t('common.discardChangesTitle'), t('common.unsavedEditsBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.discard'), style: 'destructive', onPress: closeForm },
     ]);
   };
 
@@ -250,7 +252,7 @@ export default function BusinessDetailScreen() {
     return (
       <View className="flex-1 items-center justify-center bg-background gap-3">
         <ActivityIndicator size="small" color={colors['muted-foreground']} />
-        <Text className="text-[13px] text-muted-foreground">Loading source...</Text>
+        <Text className="text-[13px] text-muted-foreground">{t('hisaab.detail.loading')}</Text>
       </View>
     );
   }
@@ -261,7 +263,7 @@ export default function BusinessDetailScreen() {
         {error ? (
           <>
             <Text className="text-[15px] font-medium text-foreground">
-              Couldn't load this source
+              {t('hisaab.detail.loadFailed')}
             </Text>
             <Text className="text-[13px] text-muted-foreground text-center mt-1 mb-4">
               {error}
@@ -271,20 +273,20 @@ export default function BusinessDetailScreen() {
               activeOpacity={0.8}
               className="px-5 h-10 items-center justify-center bg-primary rounded-full"
             >
-              <Text className="text-sm font-semibold text-primary-foreground">Retry</Text>
+              <Text className="text-sm font-semibold text-primary-foreground">{t('common.retry')}</Text>
             </TouchableOpacity>
           </>
         ) : (
           <>
             <Text className="text-[15px] font-medium text-foreground mb-4">
-              Source not found
+              {t('hisaab.detail.notFound')}
             </Text>
             <TouchableOpacity
               onPress={() => router.back()}
               activeOpacity={0.8}
               className="px-5 h-10 items-center justify-center bg-secondary rounded-full"
             >
-              <Text className="text-sm font-semibold text-foreground">Go back</Text>
+              <Text className="text-sm font-semibold text-foreground">{t('common.goBack')}</Text>
             </TouchableOpacity>
           </>
         )}
@@ -333,7 +335,8 @@ export default function BusinessDetailScreen() {
   const handleSubmitTransaction = () => {
     const parsed = parseFloat(amount);
     if (!amount || Number.isNaN(parsed) || parsed <= 0) return;
-    const fallbackDescription = transactionType === 'income' ? 'Income' : 'Expense';
+    const fallbackDescription =
+      transactionType === 'income' ? t('common.income') : t('common.expense');
 
     let request: Promise<unknown>;
     if (editingId && initialForm) {
@@ -367,7 +370,10 @@ export default function BusinessDetailScreen() {
       .then(closeForm)
       .catch((err: unknown) => {
         console.error('[Business] Save transaction failed:', err);
-        Alert.alert("Couldn't save", err instanceof Error ? err.message : 'Please try again.');
+        Alert.alert(
+          t('common.couldntSave'),
+          err instanceof Error ? err.message : t('common.pleaseTryAgain'),
+        );
       })
       .finally(() => setIsSaving(false));
   };
@@ -375,10 +381,10 @@ export default function BusinessDetailScreen() {
   const handleDeleteTransaction = () => {
     if (!editingId) return;
     const targetId = editingId;
-    Alert.alert('Delete transaction?', 'This action cannot be undone.', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(t('hisaab.detail.deleteTitle'), t('common.cannotUndo'), [
+      { text: t('common.cancel'), style: 'cancel' },
       {
-        text: 'Delete',
+        text: t('common.delete'),
         style: 'destructive',
         onPress: () => {
           setIsSaving(true);
@@ -386,7 +392,10 @@ export default function BusinessDetailScreen() {
             .then(closeForm)
             .catch((err: unknown) => {
               console.error('[Business] Delete transaction failed:', err);
-              Alert.alert("Couldn't delete", err instanceof Error ? err.message : 'Please try again.');
+              Alert.alert(
+                t('common.couldntDelete'),
+                err instanceof Error ? err.message : t('common.pleaseTryAgain'),
+              );
             })
             .finally(() => setIsSaving(false));
         },
@@ -407,7 +416,7 @@ export default function BusinessDetailScreen() {
         <TouchableOpacity
           onPress={() => router.back()}
           activeOpacity={0.6}
-          accessibilityLabel="Go back"
+          accessibilityLabel={t('common.goBack')}
           className="w-10 h-10 rounded-full items-center justify-center"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
@@ -436,12 +445,12 @@ export default function BusinessDetailScreen() {
         >
           {/* Month switcher */}
           <View className="mt-2 flex-row items-center justify-between mb-2 px-1">
-            <Text className={MICRO_LABEL}>This month</Text>
+            <Text className={MICRO_LABEL}>{t('hisaab.detail.thisMonth')}</Text>
             <View className="flex-row items-center">
               <TouchableOpacity
                 onPress={() => setPnlMonth((m) => shiftMonth(m, -1))}
                 activeOpacity={0.6}
-                accessibilityLabel="Previous month"
+                accessibilityLabel={t('common.previousMonth')}
                 className="w-8 h-8 rounded-full items-center justify-center"
               >
                 <Icon as={ChevronLeft} size={16} className="text-muted-foreground" />
@@ -452,7 +461,7 @@ export default function BusinessDetailScreen() {
               <TouchableOpacity
                 onPress={() => setPnlMonth((m) => shiftMonth(m, 1))}
                 activeOpacity={0.6}
-                accessibilityLabel="Next month"
+                accessibilityLabel={t('common.nextMonth')}
                 className="w-8 h-8 rounded-full items-center justify-center"
               >
                 <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
@@ -463,7 +472,7 @@ export default function BusinessDetailScreen() {
           {/* Summary — hairline-divided columns */}
           <View className="flex-row bg-card rounded-2xl border border-border">
             <View className="flex-1 px-3 py-3">
-              <Text className={cn(MICRO_LABEL, 'mb-1')}>Income</Text>
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.income')}</Text>
               <Text
                 className="font-mono text-[14px] tabular-nums text-success"
                 numberOfLines={1}
@@ -473,7 +482,7 @@ export default function BusinessDetailScreen() {
               </Text>
             </View>
             <View className="flex-1 px-3 py-3 border-l border-border">
-              <Text className={cn(MICRO_LABEL, 'mb-1')}>Spent</Text>
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.spent')}</Text>
               <Text
                 className="font-mono text-[14px] tabular-nums text-foreground"
                 numberOfLines={1}
@@ -483,7 +492,7 @@ export default function BusinessDetailScreen() {
               </Text>
             </View>
             <View className="flex-1 px-3 py-3 border-l border-border">
-              <Text className={cn(MICRO_LABEL, 'mb-1')}>Net</Text>
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.net')}</Text>
               <Text
                 className={cn(
                   'font-mono text-[14px] tabular-nums',
@@ -499,7 +508,7 @@ export default function BusinessDetailScreen() {
           </View>
 
           {/* Transactions for the selected month */}
-          <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>Transactions</Text>
+          <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>{t('hisaab.detail.transactions')}</Text>
 
           {monthTransactions.length > 0 ? (
             <View className="bg-card rounded-2xl border border-border overflow-hidden">
@@ -511,7 +520,7 @@ export default function BusinessDetailScreen() {
                     onPress={() => handleOpenEdit(transaction)}
                     activeOpacity={0.6}
                     accessibilityRole="button"
-                    accessibilityLabel={`Edit ${transaction.description}`}
+                    accessibilityLabel={t('common.editItemA11y', { name: transaction.description })}
                     className={cn(
                       'px-4 py-3.5 flex-row items-center gap-3',
                       index > 0 && 'border-t border-border',
@@ -554,12 +563,12 @@ export default function BusinessDetailScreen() {
           ) : (
             <View className="bg-card rounded-2xl border border-border px-4 py-8 items-center gap-1">
               <Text className="text-[15px] font-medium text-foreground">
-                No transactions in {monthLabel(pnlMonth)}
+                {t('hisaab.detail.emptyMonth', { month: monthLabel(pnlMonth) })}
               </Text>
               <Text className="text-[13px] text-muted-foreground text-center">
                 {transactions.length > 0
-                  ? 'Switch months or add one below'
-                  : 'Add your first transaction for this source'}
+                  ? t('hisaab.detail.emptySwitch')
+                  : t('hisaab.detail.emptyFirst')}
               </Text>
             </View>
           )}
@@ -567,7 +576,7 @@ export default function BusinessDetailScreen() {
           {/* Expense breakdown by category */}
           {pnlByCategoryEntries.length > 0 && (
             <>
-              <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>By category</Text>
+              <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>{t('hisaab.detail.byCategory')}</Text>
               <View className="bg-card rounded-2xl border border-border overflow-hidden">
                 {pnlByCategoryEntries.map(([cat, value], index) => (
                   <View
@@ -602,7 +611,7 @@ export default function BusinessDetailScreen() {
               className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
             >
               <Icon as={ArrowDownLeft} size={18} className="text-success" />
-              <Text className="text-[15px] font-semibold text-foreground">Income</Text>
+              <Text className="text-[15px] font-semibold text-foreground">{t('common.income')}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => handleOpenForm('expense')}
@@ -610,7 +619,7 @@ export default function BusinessDetailScreen() {
               className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
             >
               <Icon as={ArrowUpRight} size={18} className="text-expense" />
-              <Text className="text-[15px] font-semibold text-foreground">Expense</Text>
+              <Text className="text-[15px] font-semibold text-foreground">{t('common.expense')}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -622,10 +631,10 @@ export default function BusinessDetailScreen() {
         onClose={handleRequestClose}
         title={
           editingId
-            ? 'Edit Transaction'
+            ? t('hisaab.detail.editTransaction')
             : transactionType === 'income'
-              ? 'Add Income'
-              : 'Add Expense'
+              ? t('hisaab.detail.addIncome')
+              : t('hisaab.detail.addExpense')
         }
       >
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -657,7 +666,7 @@ export default function BusinessDetailScreen() {
                             : 'text-muted-foreground',
                         )}
                       >
-                        {type === 'income' ? 'Income' : 'Expense'}
+                        {type === 'income' ? t('common.income') : t('common.expense')}
                       </Text>
                     </TouchableOpacity>
                   );
@@ -667,7 +676,7 @@ export default function BusinessDetailScreen() {
 
             {/* Amount display */}
             <View className="items-center justify-center py-6 rounded-2xl mb-5 bg-secondary">
-              <Text className={cn(MICRO_LABEL, 'mb-2')}>Amount</Text>
+              <Text className={cn(MICRO_LABEL, 'mb-2')}>{t('common.amount')}</Text>
               <Text
                 className={cn(
                   'font-mono text-[34px] tabular-nums',
@@ -683,12 +692,12 @@ export default function BusinessDetailScreen() {
 
             {/* Date */}
             <View className="mb-5">
-              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>Date</Text>
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('common.date')}</Text>
               <TouchableOpacity
                 onPress={() => setShowDatePicker(true)}
                 activeOpacity={0.7}
                 accessibilityRole="button"
-                accessibilityLabel={`Date, ${dateLabel(txnDate)}`}
+                accessibilityLabel={t('common.dateA11y', { date: dateLabel(txnDate) })}
                 className="w-full bg-secondary rounded-xl h-11 px-4 flex-row items-center gap-2.5"
               >
                 <Icon as={Calendar} size={16} className="text-muted-foreground" />
@@ -698,9 +707,9 @@ export default function BusinessDetailScreen() {
 
             {/* Description input */}
             <View className="mb-5">
-              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>Description (optional)</Text>
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('hisaab.detail.descriptionOptional')}</Text>
               <TextInput
-                placeholder="What's this for?"
+                placeholder={t('hisaab.detail.descriptionPlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 value={description}
                 onChangeText={setDescription}
@@ -710,7 +719,7 @@ export default function BusinessDetailScreen() {
 
             {/* Category chips */}
             <View className="mb-5">
-              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>Category</Text>
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('common.category')}</Text>
               <View className="flex-row flex-wrap gap-2">
                 {availableCategories.map((cat) => {
                   const isSelected = categoryId === cat.id;
@@ -754,12 +763,12 @@ export default function BusinessDetailScreen() {
               >
                 <Text className="text-[15px] text-primary-foreground font-semibold">
                   {isSaving
-                    ? 'Saving...'
+                    ? t('common.saving')
                     : editingId
-                      ? 'Save Changes'
+                      ? t('common.saveChanges')
                       : transactionType === 'income'
-                        ? 'Confirm Income'
-                        : 'Confirm Expense'}
+                        ? t('hisaab.detail.confirmIncome')
+                        : t('hisaab.detail.confirmExpense')}
                 </Text>
               </TouchableOpacity>
               {editingId && (
@@ -772,7 +781,9 @@ export default function BusinessDetailScreen() {
                     isSaving && 'opacity-50',
                   )}
                 >
-                  <Text className="text-[15px] text-expense font-semibold">Delete Transaction</Text>
+                  <Text className="text-[15px] text-expense font-semibold">
+                    {t('hisaab.detail.deleteTransaction')}
+                  </Text>
                 </TouchableOpacity>
               )}
             </View>

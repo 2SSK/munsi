@@ -19,16 +19,14 @@ import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Icon } from "@/components/ui/icon";
 import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 import { getColors } from "@/shared/theme";
 import { useTheme } from "@/providers";
-import {
-  usePeopleStore,
-  useFilteredPeople,
-  PHONE_NOT_SAVED_MESSAGE,
-} from "@/features/people";
+import { usePeopleStore, useFilteredPeople } from "@/features/people";
 
 export default function PeopleScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const tabBarHeight = useBottomTabBarHeight();
   const [showAddSheet, setShowAddSheet] = useState(false);
   const [newPersonName, setNewPersonName] = useState("");
@@ -77,7 +75,7 @@ export default function PeopleScreen() {
   const handleAddPerson = useCallback(() => {
     const name = newPersonName.trim();
     if (!name) {
-      Alert.alert("Name required", "Enter a name to add a person.");
+      Alert.alert(t("people.nameRequiredTitle"), t("people.nameRequiredBody"));
       return;
     }
 
@@ -86,10 +84,7 @@ export default function PeopleScreen() {
     if (newPersonInterestRate.trim()) {
       const parsed = Number(newPersonInterestRate.trim());
       if (Number.isNaN(parsed) || parsed < 0 || parsed > 100) {
-        Alert.alert(
-          "Invalid interest rate",
-          "Enter a rate between 0 and 100."
-        );
+        Alert.alert(t("people.invalidRateTitle"), t("people.invalidRateBody"));
         return;
       }
       interestRate = parsed;
@@ -104,7 +99,7 @@ export default function PeopleScreen() {
     })
       .then((result) => {
         if (result.phoneNotSaved) {
-          Alert.alert("Phone not saved", PHONE_NOT_SAVED_MESSAGE);
+          Alert.alert(t("people.phoneNotSavedTitle"), t("people.phoneNotSavedBody"));
         }
         setShowAddSheet(false);
         setNewPersonName("");
@@ -115,12 +110,12 @@ export default function PeopleScreen() {
       .catch((error) => {
         console.error("[People] Add person failed:", error);
         Alert.alert(
-          "Error",
-          error instanceof Error ? error.message : "Failed to add person"
+          t("common.error"),
+          error instanceof Error ? error.message : t("people.addFailed")
         );
       })
       .finally(() => setIsSaving(false));
-  }, [createPerson, newPersonName, newPersonInterestRate, newPersonNote, newPersonPhone]);
+  }, [createPerson, newPersonName, newPersonInterestRate, newPersonNote, newPersonPhone, t]);
 
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
@@ -132,7 +127,7 @@ export default function PeopleScreen() {
         )}
       >
         <Text className="text-[28px] font-semibold tracking-tight text-foreground mb-3">
-          People
+          {t("people.title")}
         </Text>
         <View className="relative">
           <View className="absolute left-3 top-3 z-10">
@@ -141,7 +136,7 @@ export default function PeopleScreen() {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search people..."
+            placeholder={t("people.searchPlaceholder")}
             placeholderClassName="text-muted-foreground"
             {...inputColors}
             className="w-full bg-secondary text-foreground rounded-xl pl-9 pr-4 h-10 text-[15px] border-0"
@@ -163,7 +158,7 @@ export default function PeopleScreen() {
               <Icon as={User} size={28} className="text-muted-foreground" />
             </View>
             <Text className="font-medium text-foreground mb-1">
-              Couldn't load people
+              {t("people.loadFailed")}
             </Text>
             <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
               {error}
@@ -174,7 +169,7 @@ export default function PeopleScreen() {
               className="px-4 py-2 bg-primary rounded-full"
             >
               <Text className="text-sm font-medium text-primary-foreground">
-                Try again
+                {t("common.tryAgain")}
               </Text>
             </TouchableOpacity>
           </View>
@@ -208,9 +203,9 @@ export default function PeopleScreen() {
                     {person.name}
                   </Text>
                   <Text className="text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
-                    {person.transactionCount} transactions
+                    {t("people.transactionCount", { count: person.transactionCount })}
                     {person.interestRate
-                      ? ` · ${person.interestRate}%/mo`
+                      ? ` · ${t("people.ratePerMonth", { rate: person.interestRate })}`
                       : ""}
                   </Text>
                 </View>
@@ -228,7 +223,11 @@ export default function PeopleScreen() {
                     </Text>
                   ) : null}
                   <Text className="text-[12px] text-muted-foreground mt-0.5">
-                    {net > 0 ? "owes you" : net < 0 ? "you owe" : "settled"}
+                    {net > 0
+                      ? t("people.owesYou")
+                      : net < 0
+                        ? t("people.youOwe")
+                        : t("people.settled")}
                   </Text>
                 </View>
 
@@ -246,9 +245,9 @@ export default function PeopleScreen() {
             <View className="w-16 h-16 bg-muted rounded-full items-center justify-center mb-4">
               <Icon as={Search} size={28} className="text-muted-foreground" />
             </View>
-            <Text className="font-medium text-foreground mb-1">No results</Text>
+            <Text className="font-medium text-foreground mb-1">{t("common.noResults")}</Text>
             <Text className="text-sm text-muted-foreground text-center">
-              No people found matching "{searchQuery}"
+              {t("people.nothingMatches", { query: searchQuery })}
             </Text>
           </View>
         ) : (
@@ -257,10 +256,10 @@ export default function PeopleScreen() {
               <Icon as={User} size={28} className="text-muted-foreground" />
             </View>
             <Text className="font-medium text-foreground mb-1">
-              No people yet
+              {t("people.emptyTitle")}
             </Text>
             <Text className="text-sm text-muted-foreground text-center px-10">
-              Add people to track shared expenses and balances
+              {t("people.emptyBody")}
             </Text>
           </View>
         )}
@@ -271,7 +270,7 @@ export default function PeopleScreen() {
         bottomOffset={tabBarHeight + 16}
         icon={Plus}
         onPress={() => setShowAddSheet(true)}
-        accessibilityLabel="Add person"
+        accessibilityLabel={t("people.addPerson")}
         className="z-50"
       />
 
@@ -279,17 +278,17 @@ export default function PeopleScreen() {
       <AddTransactionSheet
         isOpen={showAddSheet}
         onClose={() => setShowAddSheet(false)}
-        title="Add Person"
+        title={t("people.addPerson")}
       >
         <View className="px-5 gap-4">
           <View>
             <Text className="text-sm text-muted-foreground mb-2 font-medium">
-              Name
+              {t("common.name")}
             </Text>
             <TextInput
               value={newPersonName}
               onChangeText={setNewPersonName}
-              placeholder="Enter name"
+              placeholder={t("people.form.namePlaceholder")}
               placeholderClassName="text-muted-foreground"
               {...inputColors}
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
@@ -298,12 +297,12 @@ export default function PeopleScreen() {
 
           <View>
             <Text className="text-sm text-muted-foreground mb-2 font-medium">
-              Phone (optional)
+              {t("people.form.phone")}
             </Text>
             <TextInput
               value={newPersonPhone}
               onChangeText={setNewPersonPhone}
-              placeholder="e.g., +91 98765 43210"
+              placeholder={t("people.form.phonePlaceholder")}
               placeholderClassName="text-muted-foreground"
               {...inputColors}
               keyboardType="phone-pad"
@@ -315,12 +314,12 @@ export default function PeopleScreen() {
 
           <View>
             <Text className="text-sm text-muted-foreground mb-2 font-medium">
-              Note (optional)
+              {t("people.form.note")}
             </Text>
             <TextInput
               value={newPersonNote}
               onChangeText={setNewPersonNote}
-              placeholder="e.g., Roommate, Friend"
+              placeholder={t("people.form.notePlaceholder")}
               placeholderClassName="text-muted-foreground"
               {...inputColors}
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
@@ -329,12 +328,12 @@ export default function PeopleScreen() {
 
           <View>
             <Text className="text-sm text-muted-foreground mb-2 font-medium">
-              Monthly interest rate % (optional)
+              {t("people.form.rate")}
             </Text>
             <TextInput
               value={newPersonInterestRate}
               onChangeText={setNewPersonInterestRate}
-              placeholder="e.g., 2 for 2% per month"
+              placeholder={t("people.form.ratePlaceholder")}
               placeholderClassName="text-muted-foreground"
               {...inputColors}
               keyboardType="decimal-pad"
@@ -345,7 +344,7 @@ export default function PeopleScreen() {
           <View className="mt-2">
             <Button size="lg" onPress={handleAddPerson} disabled={isSaving}>
               <Text className="text-primary-foreground font-medium">
-                {isSaving ? "Adding..." : "Add Person"}
+                {isSaving ? t("common.adding") : t("people.addPerson")}
               </Text>
             </Button>
           </View>

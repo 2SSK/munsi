@@ -15,6 +15,8 @@ import type { LucideIcon } from 'lucide-react-native';
 import { Icon } from '@/components/ui/icon';
 import { useTheme } from '@/providers';
 import { cn } from '@/shared/utils';
+import { useTranslation } from 'react-i18next';
+import { getDateLocale } from '@/i18n';
 // Generic bottom sheet (no transaction-form coupling); reused rather than duplicated.
 import { Sheet } from '@/shared/ui/sheet';
 import {
@@ -61,6 +63,7 @@ export function StatementPeriodSheet({
   extraOptions,
 }: StatementPeriodSheetProps) {
   const { isDark } = useTheme();
+  const { t, i18n } = useTranslation();
   const [showCustom, setShowCustom] = useState(false);
   const [from, setFrom] = useState<Date>(() => firstOfMonth(new Date()));
   const [to, setTo] = useState<Date>(() => new Date());
@@ -80,15 +83,15 @@ export function StatementPeriodSheet({
     const now = new Date();
     return [
       ...(extraOptions ?? []).map((o) => ({ ...o, icon: History })),
-      { key: 'this-month', title: 'This month', period: thisMonth(now), icon: Calendar },
-      { key: 'last-month', title: 'Last month', period: lastMonth(now), icon: Calendar },
-      { key: 'this-week', title: 'This week', period: thisWeek(now), icon: CalendarDays },
+      { key: 'this-month', title: t('hisaab.period.thisMonth'), period: thisMonth(now), icon: Calendar },
+      { key: 'last-month', title: t('hisaab.period.lastMonth'), period: lastMonth(now), icon: Calendar },
+      { key: 'this-week', title: t('hisaab.period.thisWeek'), period: thisWeek(now), icon: CalendarDays },
     ];
-    // Recomputed per open so labels follow the current date.
-  }, [extraOptions, visible]);
+    // Recomputed per open so labels follow the current date (and language).
+  }, [extraOptions, visible, t, i18n.language]);
 
   const isValid = toDateKey(from) <= toDateKey(to);
-  const custom = useMemo(() => customPeriod(from, to), [from, to]);
+  const custom = useMemo(() => customPeriod(from, to), [from, to, i18n.language]);
 
   const choose = (period: StatementPeriod): void => {
     Haptics.selectionAsync().catch(() => undefined);
@@ -97,7 +100,7 @@ export function StatementPeriodSheet({
   };
 
   return (
-    <Sheet visible={visible} title="Download statement" onClose={onClose}>
+    <Sheet visible={visible} title={t('hisaab.period.sheetTitle')} onClose={onClose}>
       <View className="px-4 pb-2 gap-3">
         <View className="bg-background rounded-2xl border border-border overflow-hidden">
           {presets.map((row, index) => (
@@ -105,7 +108,10 @@ export function StatementPeriodSheet({
               key={row.key}
               onPress={() => choose(row.period)}
               accessibilityRole="button"
-              accessibilityLabel={`${row.title}, ${row.period.label}`}
+              accessibilityLabel={t('hisaab.period.optionA11y', {
+                title: row.title,
+                period: row.period.label,
+              })}
               className={cn(
                 'flex-row items-center gap-3 px-4 py-3.5 active:opacity-60',
                 index > 0 && 'border-t border-border',
@@ -129,15 +135,19 @@ export function StatementPeriodSheet({
             onPress={() => setShowCustom((v) => !v)}
             accessibilityRole="button"
             accessibilityState={{ expanded: showCustom }}
-            accessibilityLabel="Custom range"
+            accessibilityLabel={t('hisaab.period.customRange')}
             className="flex-row items-center gap-3 px-4 py-3.5 border-t border-border active:opacity-60"
           >
             <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center">
               <Icon as={CalendarRange} size={18} className="text-secondary-foreground" />
             </View>
             <View className="flex-1">
-              <Text className="text-[15px] font-medium text-foreground">Custom range</Text>
-              <Text className="text-[13px] text-muted-foreground">Pick a start and end date</Text>
+              <Text className="text-[15px] font-medium text-foreground">
+                {t('hisaab.period.customRange')}
+              </Text>
+              <Text className="text-[13px] text-muted-foreground">
+                {t('hisaab.period.customHint')}
+              </Text>
             </View>
             <Icon
               as={showCustom ? ChevronDown : ChevronRight}
@@ -150,26 +160,33 @@ export function StatementPeriodSheet({
         {showCustom && (
           <>
             <View className="bg-background rounded-2xl border border-border overflow-hidden">
-              <DateRow label="From" date={from} onPress={() => setPicker('from')} />
-              <DateRow label="To" date={to} onPress={() => setPicker('to')} bordered />
+              <DateRow label={t('hisaab.period.from')} date={from} onPress={() => setPicker('from')} />
+              <DateRow
+                label={t('hisaab.period.to')}
+                date={to}
+                onPress={() => setPicker('to')}
+                bordered
+              />
             </View>
             {!isValid && (
               <Text className="text-[13px] text-destructive px-1">
-                Start date must be on or before the end date.
+                {t('hisaab.period.rangeInvalid')}
               </Text>
             )}
             <Pressable
               onPress={() => choose(custom)}
               disabled={!isValid}
               accessibilityRole="button"
-              accessibilityLabel={`Download statement for ${custom.label}`}
+              accessibilityLabel={t('hisaab.period.downloadFor', { period: custom.label })}
               accessibilityState={{ disabled: !isValid }}
               className={cn(
                 'bg-primary rounded-full h-12 items-center justify-center active:opacity-60',
                 !isValid && 'opacity-50',
               )}
             >
-              <Text className="text-[15px] text-primary-foreground font-semibold">Download</Text>
+              <Text className="text-[15px] text-primary-foreground font-semibold">
+                {t('hisaab.period.download')}
+              </Text>
             </Pressable>
           </>
         )}
@@ -200,12 +217,13 @@ interface DateRowProps {
 }
 
 function DateRow({ label, date, onPress, bordered }: DateRowProps) {
-  const text = formatDate(date, 'EEE, d MMM yyyy');
+  const { t } = useTranslation();
+  const text = formatDate(date, t('common.longDateFormat'), { locale: getDateLocale() });
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${text}`}
+      accessibilityLabel={t('hisaab.period.dateRowA11y', { label, date: text })}
       className={cn(
         'flex-row items-center gap-3 px-4 h-12 active:opacity-60',
         bordered && 'border-t border-border',

@@ -8,6 +8,8 @@ import {
   type StatementInput,
 } from '../buildStatementHtml';
 import { monthPeriod, periodLabel } from '../periods';
+import { hi as hiDateLocale } from 'date-fns/locale/hi';
+import hi from '@/i18n/locales/hi.json';
 
 const OCT = monthPeriod('2026-10');
 const range = (from: string, to: string) => ({ from, to, label: periodLabel(from, to) });
@@ -350,5 +352,24 @@ describe('buildStatementHtml', () => {
     expect(html).toContain('No entries this month');
     expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
     expect(html).toContain('</html>');
+  });
+
+  it('renders Hindi copy with a Devanagari-capable font and lang="hi" when given the hi labels', () => {
+    const html = buildStatementHtml({
+      ...input,
+      labels: hi.hisaab.statement,
+      dateLocale: hiDateLocale,
+      language: 'hi',
+      period: monthPeriod('2026-10'),
+    });
+    expect(html).toContain('<html lang="hi">');
+    expect(html).toContain('श्रेणी के अनुसार खर्च');
+    expect(html).toContain('हिसाब स्टेटमेंट');
+    expect(html).toContain("'Noto Sans Devanagari', 'Mukta', sans-serif");
+    expect(html).not.toContain('Spending by category');
+  });
+
+  it('defaults to English and lang="en"', () => {
+    expect(buildStatementHtml(input)).toContain('<html lang="en">');
   });
 });

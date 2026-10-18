@@ -21,6 +21,7 @@ import {
   useBusinessesWithStats,
   getTypeLabel,
   formatLastActivity,
+  INCOME_SOURCE_TYPES,
   IncomeSourceType,
 } from "@/features/business";
 import { StatementExportButton } from "@/features/business/components/StatementExportButton";
@@ -28,9 +29,11 @@ import { useStatementExport, type StatementPeriod } from "@/features/business/st
 import useCategoryStore from "@/features/categories/stores/useCategoryStore";
 import { useCurrency } from "@/features/settings";
 import { cn } from "@/lib/utils";
+import { useTranslation } from "react-i18next";
 
 export default function BusinessScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const navigation = useNavigation();
   const tabBarHeight = useBottomTabBarHeight();
   const [showAddSheet, setShowAddSheet] = useState(false);
@@ -127,7 +130,7 @@ export default function BusinessScreen() {
           <View className="flex-row bg-card rounded-2xl border border-border">
             <View className="flex-1 px-3 py-3">
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
-                Income
+                {t("common.income")}
               </Text>
               <Text
                 className="font-mono text-[14px] tabular-nums text-success"
@@ -139,7 +142,7 @@ export default function BusinessScreen() {
             </View>
             <View className="flex-1 px-3 py-3 border-l border-border">
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
-                Spent
+                {t("common.spent")}
               </Text>
               <Text
                 className="font-mono text-[14px] tabular-nums text-foreground"
@@ -151,7 +154,7 @@ export default function BusinessScreen() {
             </View>
             <View className="flex-1 px-3 py-3 border-l border-border">
               <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
-                Net
+                {t("common.net")}
               </Text>
               <Text
                 className={cn(
@@ -167,8 +170,7 @@ export default function BusinessScreen() {
             </View>
           </View>
           <Text className="text-[13px] text-muted-foreground mt-2 px-1">
-            This month · {businesses.length}{" "}
-            {businesses.length === 1 ? "source" : "sources"}
+            {t("hisaab.thisMonthSources", { count: businesses.length })}
           </Text>
         </View>
 
@@ -176,14 +178,14 @@ export default function BusinessScreen() {
         <View className="px-5">
           <View className="flex-row items-center justify-between mb-2 px-1">
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Sources
+              {t("hisaab.sources")}
             </Text>
             <TouchableOpacity
               onPress={() => setShowAddSheet(true)}
               activeOpacity={0.7}
             >
               <Text className="text-sm text-primary font-medium">
-                Add
+                {t("common.add")}
               </Text>
             </TouchableOpacity>
           </View>
@@ -192,7 +194,7 @@ export default function BusinessScreen() {
             <View className="py-20 items-center">
               <ActivityIndicator size="small" className="text-muted-foreground" />
               <Text className="text-sm text-muted-foreground mt-3">
-                Loading sources...
+                {t("hisaab.loading")}
               </Text>
             </View>
           ) : error ? (
@@ -205,7 +207,7 @@ export default function BusinessScreen() {
                 />
               </View>
               <Text className="font-medium text-foreground mb-1">
-                Couldn't load income sources
+                {t("hisaab.loadFailed")}
               </Text>
               <Text className="text-sm text-muted-foreground text-center px-10 mb-4">
                 {error}
@@ -216,7 +218,7 @@ export default function BusinessScreen() {
                 className="px-4 py-2 bg-primary rounded-full"
               >
                 <Text className="text-sm font-medium text-primary-foreground">
-                  Try again
+                  {t("common.tryAgain")}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -267,8 +269,10 @@ export default function BusinessScreen() {
                       {formatCurrency(source.monthlyNet)}
                     </Text>
                     <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5">
-                      in {formatCurrency(source.monthlyIncome)} · out{" "}
-                      {formatCurrency(source.monthlyExpense)}
+                      {t("hisaab.inOut", {
+                        income: formatCurrency(source.monthlyIncome),
+                        expense: formatCurrency(source.monthlyExpense),
+                      })}
                     </Text>
                   </View>
 
@@ -290,10 +294,10 @@ export default function BusinessScreen() {
                 />
               </View>
               <Text className="font-medium text-foreground mb-1">
-                No income sources yet
+                {t("hisaab.emptyTitle")}
               </Text>
               <Text className="text-sm text-muted-foreground text-center px-10">
-                Add your salary, business, or freelance income
+                {t("hisaab.emptyBody")}
               </Text>
             </View>
           )}
@@ -305,7 +309,7 @@ export default function BusinessScreen() {
         bottomOffset={tabBarHeight + 16}
         icon={Plus}
         onPress={() => setShowAddSheet(true)}
-        accessibilityLabel="Add income source"
+        accessibilityLabel={t("hisaab.addSource")}
         className="z-50"
       />
 
@@ -313,17 +317,17 @@ export default function BusinessScreen() {
       <AddTransactionSheet
         isOpen={showAddSheet}
         onClose={() => setShowAddSheet(false)}
-        title="Add Income Source"
+        title={t("hisaab.addSource")}
       >
         <View className="px-5 gap-4">
           <View>
             <Text className="text-sm text-muted-foreground mb-2 font-medium">
-              Name
+              {t("common.name")}
             </Text>
             <TextInput
               value={newSourceName}
               onChangeText={setNewSourceName}
-              placeholder="e.g., Primary Salary"
+              placeholder={t("hisaab.namePlaceholder")}
               placeholderClassName="text-muted-foreground"
               className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
             />
@@ -331,12 +335,10 @@ export default function BusinessScreen() {
 
           <View>
             <Text className="text-sm text-muted-foreground mb-2 font-medium">
-              Type
+              {t("common.type")}
             </Text>
             <View className="flex-row flex-wrap gap-2">
-              {(
-                ["salary", "business", "freelance", "investment", "rental", "other"] as IncomeSourceType[]
-              ).map((type) => (
+              {INCOME_SOURCE_TYPES.map((type) => (
                 <TouchableOpacity
                   key={type}
                   onPress={() => setNewSourceType(type)}
@@ -366,7 +368,7 @@ export default function BusinessScreen() {
           <View className="mt-2">
             <Button size="lg" onPress={handleAddSource} disabled={isSaving}>
               <Text className="text-primary-foreground font-medium">
-                {isSaving ? "Adding..." : "Add Source"}
+                {isSaving ? t("common.adding") : t("hisaab.addSourceButton")}
               </Text>
             </Button>
           </View>
