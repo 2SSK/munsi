@@ -27,7 +27,7 @@ git commit           # small, focused commits per task
 | 3 — Supabase integration | 🔄 Cutover done (3.4); signed-in device pass + second-user RLS check open |
 | 3.5 — Deferred Phase 1 gaps | ✅ Complete (2026-10-17) |
 | UI — Design system (Tokyo Night) | ✅ All screens (2026-10-17); Inter + `components/ui` dedupe open |
-| 4 — Backup + export/import | ⬜ |
+| 4 — Backup + export/import | 🔄 Hisaab PDF statements shipped; backup/restore, xlsx, khata PDF, passcode in progress |
 | 5 — v2 backlog | ⬜ |
 
 ---
@@ -342,19 +342,19 @@ existed in real mode — `useUserId` lived in MockDataProvider (so
 `interestRate` and the ledger `category` — all fixed in the same commit.
 
 - [x] Remove the flag (always real). Login → tabs boot verified on Waydroid (dev-client build).
-- [ ] Signed-in manual pass of every screen on device (needs the owner's Google sign-in).
+- [x] Signed-in pass on device (Waydroid, owner's account, 2026-10-18): Personal, People, Hisaab, Settings, add/edit forms, statements, language switch.
 - [x] Delete mock services + mock-mode code paths + the flag (AGENTS.md: no compatibility layers). `src/services/mock/*`, mock branches in feature apis, `mock-api/` json-server file if unused.
   - Also delete `src/services/api/client.ts` (dead — zero consumers, only re-exported by the barrels at `src/services/api/index.ts:37` and `src/services/index.ts:149`) and the now-unused `mock-api` npm script in `package.json`.
   - **Before cutover**, close the categories seam gap listed under 3.2 — otherwise deleting the mocks leaves `useCategories` as the only feature still talking to the real DB, and `EXPO_PUBLIC_USE_API=false` would stop meaning "no network".
 - [x] `grep -rn "mockTransactions\|mockPeople\|mockAccounts\|mockIncomeSources" src` → zero. (`mock-api` script + json-server dependency removed too.)
-- [ ] Confirm RLS: a second (different) Supabase user can't read the first user's rows.
+- [ ] Confirm RLS: a second (different) Supabase user can't read the first user's rows. → run `supabase/tests/rls_isolation.sql` (transaction, always rolled back; impersonates a random user and the owner).
 
 ### Phase 3 — Acceptance
 
 - [ ] All data on-device comes from Supabase (verify network tab / remove airplane mode test).
 - [ ] RLS enforced (cross-user isolation verified in console). → trigger-function EXECUTE grants verified per role (3.0); **cross-user row isolation still needs a manual console check with a second user.**
-- [ ] Zero mock imports remain; `EXPO_PUBLIC_USE_API` flag deleted. → one non-runtime type import fixed already (`src/components/TransactionRow.tsx` was pulling `Transaction` from `@/services/mock`).
-- [ ] `npm run validate` green. → **42 suites / 571 tests passing, type-check clean.**
+- [x] Zero mock imports remain; `EXPO_PUBLIC_USE_API` flag deleted (3.4 cutover, `063d91f`). → one non-runtime type import fixed already (`src/components/TransactionRow.tsx` was pulling `Transaction` from `@/services/mock`).
+- [x] `npm run validate` green. → **52 suites / 619 tests, type-check clean (2026-10-18).**
 
 ---
 
@@ -444,6 +444,25 @@ ones store category **ids**. The two cannot share a tree until that is unified.
 
 ---
 
+
+## Shipped beyond the original plan (2026-10-17 → 18)
+
+- [x] **Hisaab** (Business tab renamed; ledger icon): monthly Income | Spent | Net, per-source net with in/out, editable/deletable records, records ordered summary → transactions → by category.
+- [x] **Statements:** PDF passbook per Hisaab (all sources or one), period picker (this/last month, this week, custom), Munsi ji header, en + hi.
+- [x] **Transfers** between own accounts: type `transfer` legs linked by `metadata.transfer_id`, excluded from income/spend, one list row, delete both legs.
+- [x] **Optimistic saves** everywhere (transactions, people entries, accounts): UI updates immediately, writes + refetch in background, rollback + alert.
+- [x] **People:** net balance on the list (client-side ledger aggregate), edit/delete entries, phone (013), call + WhatsApp/SMS reminders with balance-aware text; "balance as of" and settle-up removed.
+- [x] **Accounts:** active toggle fixed (empty-update bug), inactive accounts listed but excluded from pickers/defaults, cached list for instant load, live balances.
+- [x] **i18n:** English + हिन्दी (i18next), language picker, typed keys, PDF statements localized (docs/i18n.md).
+- [x] **Brand:** Munsi ji line-art mark (light/dark), iOS light/dark/tinted icons, Android adaptive + monochrome, light/dark splash (`scripts/generate-brand-assets.sh`).
+- [x] **Privacy:** per-user data cleared from memory/persisted categories on sign-out or account switch.
+- [x] **DB:** 013 (people.phone) + 014 (balance trigger restored; live function had drifted to 'lent'/'borrowed') applied 2026-10-18.
+
+### Known gaps (tracked)
+- [ ] Receipt photos picked in the form are never uploaded/saved → in progress.
+- [ ] Theme: two sources of truth (below) → in progress.
+- [ ] RLS cross-user check → `supabase/tests/rls_isolation.sql` to run.
+- [ ] Advisors (pre-existing): pg_graphql exposes 12 tables to anon/authenticated (app doesn't use GraphQL — disable); review 5 SECURITY DEFINER RPCs; leaked-password protection off (irrelevant while Google-only).
 
 ## Cross-cutting — UI design system (Tokyo Night)
 
