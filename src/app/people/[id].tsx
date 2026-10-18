@@ -46,6 +46,9 @@ import {
   type UpdatePersonTransactionInput,
 } from '@/features/people';
 import type { PersonTransaction } from '@/types';
+// Deep import: the statement module pulls in expo-print/expo-sharing, so it
+// stays out of the people barrel.
+import { KhataExportButton } from '@/features/people/statement';
 
 // Stable fallback: a fresh `[]` per selector call is a new snapshot every
 // read, which React flags ("getSnapshot should be cached") and can loop.
@@ -582,6 +585,11 @@ export default function PersonDetailScreen() {
             </Text>
           ) : null}
         </View>
+        <KhataExportButton
+          person={person}
+          transactions={transactions}
+          formatCurrency={format}
+        />
         {person.phone ? (
           <TouchableOpacity
             onPress={handleCall}
