@@ -61,15 +61,14 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 function RootLayoutNav() {
-  const { isDark } = useTheme();
+  const { isDark, isLoading: isThemeLoading } = useTheme();
 
-  // Note: We don't need to manually toggle the "dark" class here.
-  // NativeWind's colorScheme.set() (called in ThemeProvider) handles
-  // the dark mode CSS variable application automatically.
-  // This avoids the CSS Interop race condition that was causing
-  // the "Couldn't find a navigation context" error.
-  //
-  // @see https://github.com/nativewind/nativewind/issues/1432
+  // Theme: NativeWind's colour scheme is the single source of truth (see the
+  // comment block in ThemeProvider.tsx). On native, `.dark` CSS variables and
+  // `dark:` classes are selected by that scheme, not by a className, so no
+  // `dark` class is needed. On web, css-interop only toggles `dark` on <html>
+  // for an explicit 'dark' choice, so system-dark needs it on this wrapper.
+  const webDarkClass = Platform.OS === "web" && isDark ? "dark" : undefined;
 
   const customDarkTheme = {
     ...DarkTheme,
@@ -97,9 +96,13 @@ function RootLayoutNav() {
     },
   };
 
+  // Hold the first paint until the saved theme is applied, so a saved choice
+  // never flashes the OS scheme (bounded by a timeout inside ThemeProvider).
+  if (isThemeLoading) return null;
+
   return (
     <NavThemeProvider value={isDark ? customDarkTheme : customLightTheme}>
-      <View className={cn("flex-1", isDark && "dark")}
+      <View className={cn("flex-1", webDarkClass)}
         testID="root-theme-wrapper"
       >
         <View className="flex-1 bg-background">
