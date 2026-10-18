@@ -35,6 +35,7 @@ import type {
   UpdateCategoryInput,
 } from '../types';
 import { resolveCategoryIcon, DEFAULT_CATEGORY_ICON } from '../constants/categoryIcons';
+import { monthStartIso, accountNetFromRows, computeAccountNet } from '../utils/transactionWindow';
 import { normalizeCategoryColor } from '../constants/categoryColors';
 import {
   apiTransactionService,
@@ -59,6 +60,8 @@ interface CategoryWithIcon {
   color: string;
   type: 'expense' | 'income' | 'transfer';
   parentId?: string | null;
+  /** Icon key, kept so a cached category can re-resolve `icon` on hydrate. */
+  iconName?: string;
 }
 
 /**
@@ -69,6 +72,7 @@ function toCategoryWithIconFromEntity(category: CategoryEntity): CategoryWithIco
     id: category.id,
     name: category.name,
     icon: resolveCategoryIcon(category.iconName ?? DEFAULT_CATEGORY_ICON),
+    iconName: category.iconName ?? DEFAULT_CATEGORY_ICON,
     color: normalizeCategoryColor(category.color ?? ''),
     type: category.type,
     parentId: category.parentId ?? null,
@@ -128,6 +132,19 @@ const transactionApi = {
       type: filters?.type,
       startDate: filters?.startDate,
       endDate: filters?.endDate,
+    });
+  },
+
+  /**
+   * Transactions in the month range `[fromMonth, toMonth)` (`YYYY-MM` keys;
+   * `toMonth = null` → open-ended, so future-dated rows are included).
+   * Boundaries are UTC midnights to match `Transaction.date` — see
+   * utils/transactionWindow for why.
+   */
+  async listRange(fromMonth: string, toMonth: string | null): Promise<Transaction[]> {
+    return apiTransactionService.list({
+      startDate: monthStartIso(fromMonth),
+      endDate: toMonth ? new Date(Date.parse(monthStartIso(toMonth)) - 1).toISOString() : undefined,
     });
   },
 
@@ -236,6 +253,16 @@ const accountApi = {
    */
   async list(): Promise<Account[]> {
     return apiAccountService.list();
+  },
+
+  /**
+   * All-time net per account id (balance = opening balance + net), from the
+   * `account_balance_deltas()` RPC or, until migration 018 is applied, netted
+   * client-side from light rows.
+   */
+  async netByAccount(): Promise<Record<string, number>> {
+    const result = await apiTransactionService.accountNet();
+    return result.kind === 'rpc' ? accountNetFromRows(result.rows) : computeAccountNet(result.rows);
   },
 
   /**

@@ -73,7 +73,7 @@ describe('ApiAttachmentService', () => {
   describe('upload', () => {
     it('uploads to {userId}/{transactionId}/{uuid}.{ext} and inserts the row', async () => {
       const file = makeFile(1234);
-      const service = new ApiAttachmentService({ openFile: () => file, generateId: () => 'id-1' });
+      const service = new ApiAttachmentService({ openFile: () => file, generateId: () => 'id-1', compress: async (u) => u });
       const insertBuilder = makeBuilder({ data: row, error: null });
       supabase.from.mockReturnValue(insertBuilder);
 
@@ -99,8 +99,32 @@ describe('ApiAttachmentService', () => {
       );
     });
 
+    it('uploads the compressed copy (JPEG) and applies the size guard to it', async () => {
+      const opened: string[] = [];
+      const compress = jest.fn(async () => 'file:///cache/compressed.jpg');
+      const service = new ApiAttachmentService({
+        openFile: (uri) => {
+          opened.push(uri);
+          return makeFile(200_000);
+        },
+        generateId: () => 'id-c',
+        compress,
+      });
+      supabase.from.mockReturnValue(makeBuilder({ data: row, error: null }));
+
+      await service.upload('file:///cache/IMG_9.PNG', { userId: 'u1', transactionId: 't1' });
+
+      expect(compress).toHaveBeenCalledWith('file:///cache/IMG_9.PNG');
+      expect(opened).toEqual(['file:///cache/compressed.jpg']);
+      expect(bucket.upload).toHaveBeenCalledWith(
+        'u1/t1/id-c.jpg',
+        expect.anything(),
+        expect.objectContaining({ contentType: 'image/jpeg' })
+      );
+    });
+
     it('derives the content type from the extension (png)', async () => {
-      const service = new ApiAttachmentService({ openFile: () => makeFile(10), generateId: () => 'id-2' });
+      const service = new ApiAttachmentService({ openFile: () => makeFile(10), generateId: () => 'id-2', compress: async (u) => u });
       supabase.from.mockReturnValue(makeBuilder({ data: { ...row, object_key: 'u1/t1/id-2.png' }, error: null }));
 
       await service.upload('file:///cache/receipt.png', { userId: 'u1', transactionId: 't1' });
@@ -114,7 +138,7 @@ describe('ApiAttachmentService', () => {
 
     it('rejects files over the size limit without uploading', async () => {
       const file = makeFile(MAX_ATTACHMENT_BYTES + 1);
-      const service = new ApiAttachmentService({ openFile: () => file, generateId: () => 'id-3' });
+      const service = new ApiAttachmentService({ openFile: () => file, generateId: () => 'id-3', compress: async (u) => u });
 
       await expect(
         service.upload('file:///cache/huge.jpg', { userId: 'u1', transactionId: 't1' })
@@ -125,7 +149,7 @@ describe('ApiAttachmentService', () => {
 
     it('surfaces a storage upload error and inserts nothing', async () => {
       bucket.upload.mockResolvedValueOnce({ data: null, error: { message: 'Payload too large' } });
-      const service = new ApiAttachmentService({ openFile: () => makeFile(10), generateId: () => 'id-4' });
+      const service = new ApiAttachmentService({ openFile: () => makeFile(10), generateId: () => 'id-4', compress: async (u) => u });
 
       await expect(
         service.upload('file:///cache/a.jpg', { userId: 'u1', transactionId: 't1' })
@@ -134,7 +158,7 @@ describe('ApiAttachmentService', () => {
     });
 
     it('removes the uploaded object when the row insert fails', async () => {
-      const service = new ApiAttachmentService({ openFile: () => makeFile(10), generateId: () => 'id-5' });
+      const service = new ApiAttachmentService({ openFile: () => makeFile(10), generateId: () => 'id-5', compress: async (u) => u });
       supabase.from.mockReturnValue(makeBuilder({ data: null, error: { message: 'permission denied' } }));
 
       await expect(

@@ -1,18 +1,22 @@
 /**
- * People store: `netByPerson` (positive = they owe you), netted client-side
- * from every ledger row (one query) so the People list never depends on
- * people.balance, plus the phone-not-saved signal on person writes.
+ * People store: `netByPerson` (positive = they owe you), fetched as one
+ * aggregate (person_net_balances, falling back to netting ledger rows) so the
+ * People list never depends on people.balance; writes converge the net from
+ * the loaded ledger instead of refetching. Plus the phone-not-saved signal.
  */
 import { act } from '@testing-library/react-native';
 import { usePeopleStore } from '../peopleStore';
 import { peopleApi } from '../../api/peopleApi';
 import type { Person, PersonTransaction } from '@/types';
+import { computeNetByPerson } from '../../utils';
 
 jest.mock('../../api/peopleApi', () => ({
   peopleApi: {
     list: jest.fn(),
     listLedgerRows: jest.fn(),
+    netByPerson: jest.fn(),
     getById: jest.fn(),
+    getPerson: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
@@ -60,25 +64,33 @@ describe('peopleStore netByPerson', () => {
     ];
     api.list.mockResolvedValue(people);
     api.listLedgerRows.mockImplementation(async () => serverRows);
+    api.netByPerson.mockImplementation(async () => computeNetByPerson(serverRows));
     api.getById.mockResolvedValue(null);
-    api.getTransactions.mockImplementation(async (id: string) => (id === 'a' ? ledgerA : []));
+    api.getPerson.mockImplementation(async (id: string) => people.find((p) => p.id === id) ?? null);
+    api.getTransactions.mockImplementation(async (id: string) =>
+      id === 'a'
+        ? ledgerA
+        : serverRows
+            .filter((r) => r.personId === id)
+            .map((r, i) => ({ ...r, id: `s${i}`, description: '', date: '2026-10-01' }))
+    );
   });
 
   it('should start empty', () => {
     expect(usePeopleStore.getState().netByPerson).toEqual({});
   });
 
-  it('should net every ledger row per person on fetchPeople (one query)', async () => {
+  it('should fetch the net per person as one aggregate on fetchPeople', async () => {
     await act(async () => {
       await usePeopleStore.getState().fetchPeople();
     });
 
-    expect(api.listLedgerRows).toHaveBeenCalledTimes(1);
+    expect(api.netByPerson).toHaveBeenCalledTimes(1);
     expect(usePeopleStore.getState().netByPerson).toEqual({ a: 70, b: -50 });
   });
 
-  it('should keep the people list when the ledger query fails', async () => {
-    api.listLedgerRows.mockRejectedValueOnce(new Error('boom'));
+  it('should keep the people list when the net query fails', async () => {
+    api.netByPerson.mockRejectedValueOnce(new Error('boom'));
 
     await act(async () => {
       await usePeopleStore.getState().fetchPeople();
@@ -88,7 +100,7 @@ describe('peopleStore netByPerson', () => {
     expect(usePeopleStore.getState().error).toBeNull();
   });
 
-  it('should shift the net optimistically on createPersonTransaction, then refresh', async () => {
+  it('should shift the net optimistically on createPersonTransaction, then converge from the ledger', async () => {
     await act(async () => {
       await usePeopleStore.getState().fetchPeople();
     });
@@ -116,7 +128,9 @@ describe('peopleStore netByPerson', () => {
     });
 
     expect(usePeopleStore.getState().netByPerson.b).toBe(-30);
-    expect(api.listLedgerRows).toHaveBeenCalledTimes(2);
+    // No people-list / all-people net refetch after a write.
+    expect(api.netByPerson).toHaveBeenCalledTimes(1);
+    expect(api.list).toHaveBeenCalledTimes(1);
   });
 
   it('should roll the net back when createPersonTransaction fails', async () => {
@@ -194,6 +208,7 @@ describe('peopleStore phone not saved', () => {
     usePeopleStore.getState().reset();
     api.list.mockImplementation(async () => usePeopleStore.getState().people);
     api.listLedgerRows.mockResolvedValue([]);
+    api.netByPerson.mockResolvedValue({});
   });
 
   it('should report phoneNotSaved from createPerson without storing the flag', async () => {

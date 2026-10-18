@@ -4,11 +4,20 @@ import { categoriesApi } from '../api';
 import { Category, CategoryTreeNode } from '../types';
 import { useUserId } from '@/providers';
 
+/**
+ * Fetch the category tree into the store. Concurrent callers (preload, every
+ * mounted useCategories) share one request (see apiCategoryService.list).
+ * Exported for the launch preload.
+ */
+export async function loadCategories(userId: string): Promise<void> {
+  const data = await categoriesApi.list(userId);
+  useCategoryStore.getState().set(data);
+}
+
 export function useCategories() {
   const userId = useUserId();
 
   const categories = useCategoryStore((s) => s.categories);
-  const set = useCategoryStore((s) => s.set);
   const addLocal = useCategoryStore((s) => s.add);
   const updateLocal = useCategoryStore((s) => s.update);
   const removeLocal = useCategoryStore((s) => s.remove);
@@ -19,17 +28,17 @@ export function useCategories() {
 
   const fetch = useCallback(async () => {
     if (!userId) return;
-    setLoading(true);
+    // Spinner only when nothing is cached yet; otherwise refresh quietly.
+    setLoading(useCategoryStore.getState().categories.length === 0);
     setError(null);
     try {
-      const data = await categoriesApi.list(userId);
-      set(data);
+      await loadCategories(userId);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
-  }, [userId, set]);
+  }, [userId]);
 
   // NOTE: categories realtime (the deleted useRealtimeCategories no-op) is
   // intentionally absent — a subscription would have to live outside the

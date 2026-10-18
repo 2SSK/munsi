@@ -14,12 +14,14 @@ jest.mock('../../api', () => ({
   personalApi: {
     transactions: {
       list: jest.fn(),
+      listRange: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     },
     accounts: {
       list: jest.fn(),
+      netByAccount: jest.fn(async () => ({})),
     },
     categories: {
       list: jest.fn(),
@@ -80,7 +82,7 @@ describe('useTransactions', () => {
     });
 
     it('should fetch transactions via store action', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -92,7 +94,7 @@ describe('useTransactions', () => {
     });
 
     it('should calculate monthly stats correctly', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -116,7 +118,7 @@ describe('useTransactions', () => {
     });
 
     it('should handle fetch errors', async () => {
-      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
+      (personalApi.transactions.listRange as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -128,7 +130,7 @@ describe('useTransactions', () => {
     });
 
     it('should handle empty transactions', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce([]);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce([]);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -140,26 +142,26 @@ describe('useTransactions', () => {
     });
 
     it('should support refetch', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValue(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValue(mockTransactions);
 
       // First fetch
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
       });
 
-      expect(personalApi.transactions.list).toHaveBeenCalledTimes(1);
+      expect(personalApi.transactions.listRange).toHaveBeenCalledTimes(1);
 
       // Refetch
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
       });
 
-      expect(personalApi.transactions.list).toHaveBeenCalledTimes(2);
+      expect(personalApi.transactions.listRange).toHaveBeenCalledTimes(2);
     });
 
     it('should clear error on successful refetch', async () => {
       // First call fails
-      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
+      (personalApi.transactions.listRange as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -168,7 +170,7 @@ describe('useTransactions', () => {
       expect(usePersonalStore.getState().error).toBe('Network error. Please check your connection.');
 
       // Second call succeeds
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -200,7 +202,7 @@ describe('useTransactions', () => {
         },
       ];
       
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(transactionsWithJan);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(transactionsWithJan);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -218,7 +220,7 @@ describe('useTransactions', () => {
     });
 
     it('should filter by account', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -232,7 +234,7 @@ describe('useTransactions', () => {
     });
 
     it('should filter by category', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -246,7 +248,7 @@ describe('useTransactions', () => {
     });
 
     it('should clear all filters', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();

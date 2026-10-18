@@ -18,12 +18,14 @@ jest.mock('../../api', () => ({
   personalApi: {
     transactions: {
       list: jest.fn(),
+      listRange: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     },
     accounts: {
       list: jest.fn(),
+      netByAccount: jest.fn(async () => ({})),
     },
     categories: {
       list: jest.fn(),
@@ -162,7 +164,7 @@ describe('useTransactionForm', () => {
     };
 
     beforeEach(async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce([
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce([
         existing,
       ]);
       await act(async () => {
@@ -260,7 +262,7 @@ describe('useTransactionForm', () => {
 
     it('uploads picked photos to the created transaction after it is saved', async () => {
       (personalApi.transactions.create as jest.Mock).mockResolvedValueOnce({ ...existingTxn, id: 'txn_new' });
-      (personalApi.transactions.list as jest.Mock).mockResolvedValue([]);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValue([]);
 
       const { result } = renderHook(() => useTransactionForm());
       fillValidExpense(result);
@@ -286,7 +288,7 @@ describe('useTransactionForm', () => {
         ...existingTxn,
         id: input.transferDirection === 'out' ? 'leg_out' : 'leg_in',
       }));
-      (personalApi.transactions.list as jest.Mock).mockResolvedValue([]);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValue([]);
 
       const { result } = renderHook(() => useTransactionForm());
       act(() => {
@@ -331,7 +333,7 @@ describe('useTransactionForm', () => {
 
     describe('edit mode', () => {
       beforeEach(async () => {
-        (personalApi.transactions.list as jest.Mock).mockResolvedValue([existingTxn]);
+        (personalApi.transactions.listRange as jest.Mock).mockResolvedValue([existingTxn]);
         (personalApi.attachments.listForTransaction as jest.Mock).mockResolvedValue([remote]);
         await act(async () => {
           await usePersonalStore.getState().fetchTransactions();

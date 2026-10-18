@@ -19,6 +19,7 @@ import { useCurrency } from '@/features/settings';
 import { useTranslation } from 'react-i18next';
 import { format as formatDate, isToday, isYesterday, parseISO } from 'date-fns';
 import { getDateLocale } from '@/i18n';
+import { markPerf, perfSource } from '@/shared/utils/perfMarks';
 
 export default function ExpensesScreen() {
   const router = useRouter();
@@ -27,7 +28,10 @@ export default function ExpensesScreen() {
   const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
   const searchQuery = usePersonalStore((state) => state.searchQuery);
   const setSearchQuery = usePersonalStore((state) => state.setSearchQuery);
+  // Both are true only when there is nothing cached to show: the first ever
+  // load, or an older month the user just navigated back to.
   const isLoading = usePersonalStore((state) => state.isLoading);
+  const isLoadingOlder = usePersonalStore((state) => state.isLoadingOlder);
   const error = usePersonalStore((state) => state.error);
   const fetchAll = usePersonalStore((state) => state.fetchAll);
 
@@ -36,7 +40,8 @@ export default function ExpensesScreen() {
   const visibleTransactions = useFilteredTransactions();
   const stats = useMonthlyStats();
 
-  // Hydrate from the service layer on mount
+  // Revalidate on mount. Cached data (DataCacheGate) is already on screen and
+  // the preload is usually in flight, which this call joins (no 2nd request).
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
@@ -47,6 +52,14 @@ export default function ExpensesScreen() {
     () => new Map(categories.map((c) => [c.id, c])),
     [categories],
   );
+  // Dev-only launch timing: first render that has data (cache or network).
+  const hasAnyData = allTransactions.length > 0 || categories.length > 0;
+  useEffect(() => {
+    if (hasAnyData) {
+      markPerf('personal:first-data', { source: perfSource('personal'), rows: allTransactions.length });
+    }
+  }, [hasAnyData, allTransactions.length]);
+
   // Transfer legs by pair id, to show the other side's account.
   const legsByTransfer = useMemo(() => {
     const map = new Map<string, typeof allTransactions>();
@@ -233,7 +246,7 @@ export default function ExpensesScreen() {
         stickySectionHeadersEnabled={false}
         style={contentColumnStyle}
         ListEmptyComponent={
-          isLoading && visibleTransactions.length === 0 ? (
+          (isLoading || isLoadingOlder) && visibleTransactions.length === 0 ? (
             <View className="items-center justify-center py-20 px-5">
               <ActivityIndicator className="text-muted-foreground" />
             </View>

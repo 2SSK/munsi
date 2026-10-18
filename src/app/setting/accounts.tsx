@@ -151,7 +151,7 @@ export default function AccountsScreen() {
   const isLoadingAccounts = usePersonalStore((state) => state.isLoadingAccounts);
   const isLoadingAll = usePersonalStore((state) => state.isLoading);
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
-  const fetchTransactions = usePersonalStore((state) => state.fetchTransactions);
+  const fetchBalances = usePersonalStore((state) => state.fetchBalances);
   const updateAccount = usePersonalStore((state) => state.updateAccount);
   const deleteAccount = usePersonalStore((state) => state.deleteAccount);
 
@@ -161,12 +161,13 @@ export default function AccountsScreen() {
   // Render straight from the store (already filled by the Personal tab's
   // fetchAll, or by the cold-start accounts cache) and refresh in the
   // background on every focus. Neither fetch blanks the list while in flight.
-  // Transactions are refreshed too: balances are recomputed from them.
+  // Balances come from the all-time aggregate (one small query), not from
+  // re-downloading the transaction history.
   useFocusEffect(
     useCallback(() => {
       void fetchAccounts();
-      void fetchTransactions();
-    }, [fetchAccounts, fetchTransactions]),
+      void fetchBalances();
+    }, [fetchAccounts, fetchBalances]),
   );
 
   const openAdd = useCallback(() => {

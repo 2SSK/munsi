@@ -1,3 +1,5 @@
+// First import: perfMarks measures launch timings from its own evaluation.
+import "@/shared/utils/perfMarks";
 import { Loader } from "@/shared/components/Loader";
 import { Stack, useSegments, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -16,6 +18,7 @@ import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/providers/AuthProvider";
 import { PasscodeGate } from "@/features/security";
+import { DataCacheGate } from "@/providers/DataCacheGate";
 import { resolveAuthRedirect } from "@/services/auth";
 
 import { Providers, useTheme } from "@/providers";
@@ -112,10 +115,14 @@ function RootLayoutNav() {
       >
         <View className="flex-1 bg-background">
         <AuthGate>
-          {/* Inside AuthGate: needs the session; never locks the login screen. */}
-          <PasscodeGate>
-            <Stack screenOptions={{ headerShown: false }} />
-          </PasscodeGate>
+          {/* Hydrates every store from its per-user cache before the screens
+              render, then preloads all tabs (cache-first launch). */}
+          <DataCacheGate>
+            {/* Inside AuthGate: needs the session; never locks the login screen. */}
+            <PasscodeGate>
+              <Stack screenOptions={{ headerShown: false }} />
+            </PasscodeGate>
+          </DataCacheGate>
         </AuthGate>
       </View>
       </View>

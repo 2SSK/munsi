@@ -16,17 +16,25 @@ import useCategoryStore from '@/features/categories/stores/useCategoryStore';
 // Direct module import (not the security barrel): the barrel's PasscodeGate
 // imports useAuth from here, which would make the two modules circular.
 import { clearPasscode } from '@/features/security/passcodeService';
+import { clearAllStoreCaches } from './data/clearCaches';
+import { resetPerfMarks } from '@/shared/utils/perfMarks';
 
 /**
- * Drop every per-user dataset held in memory (and the persisted category
- * list). The provider is the composition root that knows when the user
- * changes; device preferences (theme, currency, language) are kept.
+ * Drop every per-user dataset held in memory AND the persisted store caches
+ * (`munsi:cache:*`, see DataCacheGate). The provider is the composition root
+ * that knows when the user changes; device preferences (theme, currency,
+ * language) are kept. `nextUserId` (a direct account switch) keeps only the
+ * incoming user's own cache.
  */
-function clearUserData() {
+function clearUserData(nextUserId: string | null = null) {
   usePersonalStore.getState().reset();
   usePeopleStore.getState().reset();
   useBusinessStore.getState().reset();
   useCategoryStore.getState().set([]);
+  resetPerfMarks();
+  clearAllStoreCaches(nextUserId ?? undefined).catch((err) =>
+    console.error('[AuthProvider] clearAllStoreCaches failed', err)
+  );
   // The next user must not inherit the previous user's app passcode.
   clearPasscode().catch((err) => console.error('[AuthProvider] clearPasscode failed', err));
 }
@@ -216,7 +224,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const previous = previousUserIdRef.current;
     previousUserIdRef.current = userId;
     if (previous !== null && previous !== userId) {
-      clearUserData();
+      clearUserData(userId);
     }
   }, [userId]);
 

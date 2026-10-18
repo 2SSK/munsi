@@ -29,6 +29,9 @@ import type {
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
 import { requireUserId, toServiceError } from './supabaseUtils';
+import { createInflight } from '@/shared/utils/inflight';
+
+const categoryListInflight = createInflight();
 
 const CATEGORY_TYPE_VALUES = ['expense', 'income', 'transfer'];
 
@@ -118,7 +121,16 @@ export class ApiCategoryService implements ICategoryService {
   /**
    * List the user's categories plus readable system defaults (no deleted rows)
    */
+  /**
+   * The personal store and the categories feature store both list the same
+   * table on launch; concurrent calls for one user share a single request.
+   */
   async list(userId?: string): Promise<CategoryEntity[]> {
+    const uid = await requireUserId(userId);
+    return categoryListInflight.run(uid, () => this.listUncached(uid));
+  }
+
+  private async listUncached(userId?: string): Promise<CategoryEntity[]> {
     const uid = await requireUserId(userId);
 
     const { data, error } = await supabase

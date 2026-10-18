@@ -191,7 +191,7 @@ export default function BusinessScreen() {
             </TouchableOpacity>
           </View>
 
-          {isLoading ? (
+          {isLoading && businesses.length === 0 ? (
             <View className="py-20 items-center">
               <ActivityIndicator size="small" className="text-muted-foreground" />
               <Text className="font-sans text-sm text-muted-foreground mt-3">

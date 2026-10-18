@@ -35,10 +35,21 @@ import type {
   UpdateCategoryInput,
 } from '../types';
 import { personalApi } from '../api';
-import { calculateStats, calculateCategoryBreakdown, filterByDateRange, computeAccountBalance, getTopPayees, type TopPayee } from '../utils';
+import { calculateStats, calculateCategoryBreakdown, getTopPayees, type TopPayee } from '../utils';
+import {
+  addMonths,
+  balanceFromNet,
+  headWindowStart,
+  mergeRange,
+  netAfterReplace,
+  rangeToLoadFor,
+  upsertTransaction,
+} from '../utils/transactionWindow';
 import { localCategoryService } from '../services/localCategoryService';
+import { resolveCategoryIcon, DEFAULT_CATEGORY_ICON } from '../constants/categoryIcons';
 import { CATEGORIES_STORAGE_KEY } from '@/types/category';
-import { supabase } from '@/services/supabase/client';
+import { createInflight } from '@/shared/utils/inflight';
+import { createPersistedCache } from '@/shared/utils/persistedCache';
 
 // ==========================================
 // Types
@@ -54,6 +65,8 @@ export interface CategoryWithIcon {
   color: string;
   type: 'expense' | 'income' | 'transfer';
   parentId?: string | null;
+  /** Icon key (lets a cached category re-resolve `icon` on hydrate). */
+  iconName?: string;
 }
 
 /**
@@ -61,15 +74,30 @@ export interface CategoryWithIcon {
  */
 export interface PersonalState {
   // Data
+  /**
+   * Loaded month window, newest first: every row from `loadedFrom` onward
+   * (plus optimistic rows). Not the whole history — see utils/transactionWindow.
+   */
   transactions: Transaction[];
   accounts: Account[];
   categories: CategoryWithIcon[];
+  /**
+   * All-time Σ signed amounts per account id (balance = opening balance +
+   * net). Served by the account_balance_deltas() RPC and adjusted by every
+   * optimistic write, so balances stay correct without the full history.
+   */
+  accountNet: Record<string, number>;
+  /** Oldest `YYYY-MM` whose rows are all in `transactions`; null = nothing loaded. */
+  loadedFrom: string | null;
 
-  // Loading states
+  // Loading states — spinners are for a truly empty first load only;
+  // background revalidation of cached data never sets these.
   isLoading: boolean;
   isLoadingTransactions: boolean;
   isLoadingAccounts: boolean;
   isLoadingCategories: boolean;
+  /** Fetching an older month the user navigated back to. */
+  isLoadingOlder: boolean;
   error: string | null;
 
   // Filters
@@ -78,10 +106,15 @@ export interface PersonalState {
   selectedCategoryId: string | null;
   searchQuery: string;
 
-  // Actions - Data Fetching
-  fetchTransactions: (filters?: TransactionFilters) => Promise<void>;
+  // Actions - Data Fetching (concurrent calls share one request)
+  /** Revalidate the head window (current month + previous 2). */
+  fetchTransactions: () => Promise<void>;
   fetchAccounts: () => Promise<void>;
   fetchCategories: () => Promise<void>;
+  /** Refresh all-time account nets (one aggregate query). */
+  fetchBalances: () => Promise<void>;
+  /** Make sure `month` and the month before it are loaded (pages older months). */
+  ensureMonthLoaded: (month: string) => Promise<void>;
   fetchAll: () => Promise<void>;
 
   fetchCategoriesFromStorage: () => Promise<void>;
@@ -127,13 +160,16 @@ export interface PersonalState {
  * Initial state for the store
  */
 const initialState = {
-  transactions: [],
-  accounts: [],
-  categories: [],
+  transactions: [] as Transaction[],
+  accounts: [] as Account[],
+  categories: [] as CategoryWithIcon[],
+  accountNet: {} as Record<string, number>,
+  loadedFrom: null as string | null,
   isLoading: false,
   isLoadingTransactions: false,
   isLoadingAccounts: false,
   isLoadingCategories: false,
+  isLoadingOlder: false,
   error: null,
   selectedMonth: getCurrentMonthString(),
   selectedAccountId: null,
@@ -167,17 +203,8 @@ function getErrorMessage(error: unknown): string {
 }
 
 // ==========================================
-// Accounts cache (cold-start)
+// Request bookkeeping
 // ==========================================
-
-/**
- * AsyncStorage key for the last known accounts list.
- *
- * Only `accounts` is cached — not transactions or categories. The payload is
- * `{ userId, accounts }` and is only restored for the same signed-in user, so
- * a shared device never shows the previous user's accounts.
- */
-export const ACCOUNTS_CACHE_KEY = 'munsi:accounts-cache:v1';
 
 /** Prefix of client-side ids for accounts created optimistically. */
 const PENDING_ACCOUNT_PREFIX = 'temp_acc_';
@@ -187,20 +214,27 @@ export function isPendingAccount(account: Pick<Account, 'id'>): boolean {
   return account.id.startsWith(PENDING_ACCOUNT_PREFIX);
 }
 
-/**
- * Set once the server has answered an accounts fetch this session. After that
- * the cache must never overwrite the store, even when the server list is empty.
- */
-let accountsLoadedFromServer = false;
+/** De-duplicates concurrent fetches (preload + tab mount + focus effects). */
+const inflight = createInflight();
 
-async function currentUserId(): Promise<string | null> {
-  try {
-    const { data } = await supabase.auth.getSession();
-    return data.session?.user.id ?? null;
-  } catch {
-    return null;
-  }
-}
+/**
+ * Bumped by reset() (sign-out / user switch): a response that started before
+ * it belongs to the previous session and is dropped instead of applied.
+ */
+let sessionEpoch = 0;
+
+/**
+ * Writes in flight, and a counter bumped by each write. A balance aggregate
+ * that was requested before (or raced) a write may or may not include it, so
+ * it is discarded and re-requested once the writes settle — the optimistic
+ * deltas already hold the right numbers meanwhile.
+ */
+let pendingWrites = 0;
+let writeEpoch = 0;
+let balanceRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Quiet period after the last write before balances are re-checked. */
+const BALANCE_REFRESH_DELAY_MS = 1500;
 
 // ==========================================
 // Store Creation
@@ -215,33 +249,49 @@ export const usePersonalStore = create<PersonalState>()(
       // Data Fetching Actions
       // ==========================================
 
-      fetchTransactions: async (filters?: TransactionFilters) => {
-        set({ isLoadingTransactions: true, error: null }, false, 'fetchTransactions/start');
+      fetchTransactions: async () => {
+        const epoch = sessionEpoch;
+        const from = headWindowStart();
+        // Spinner only when there is nothing to show yet.
+        set(
+          { isLoadingTransactions: get().loadedFrom === null, error: null },
+          false,
+          'fetchTransactions/start'
+        );
 
         try {
-          // Filters are forwarded to the api layer, which applies them
-          // server-side (month/date as params to list()). The primary fetch deliberately requests the FULL list
-          // (no implicit month scoping): account balances and month-over-month
-          // stats compute across all transactions.
-          const transactions = await personalApi.transactions.list(filters);
-          set({ transactions, isLoadingTransactions: false }, false, 'fetchTransactions/success');
+          const fetched = await loadRange(from, null);
+          if (epoch !== sessionEpoch) return;
+          set(
+            (state) => ({
+              transactions: mergeRange(state.transactions, fetched, from, null),
+              loadedFrom: olderOf(state.loadedFrom, from),
+              isLoadingTransactions: false,
+            }),
+            false,
+            'fetchTransactions/success'
+          );
+          // The user may have navigated back before the window existed.
+          void get().ensureMonthLoaded(get().selectedMonth);
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[Personal] Fetch transactions failed:', error);
-          const errorMessage = getErrorMessage(error);
-          set({ error: errorMessage, isLoadingTransactions: false }, false, 'fetchTransactions/error');
+          set({ error: getErrorMessage(error), isLoadingTransactions: false }, false, 'fetchTransactions/error');
         }
       },
 
-  fetchAccounts: async () => {
-        set({ isLoadingAccounts: true, error: null }, false, 'fetchAccounts/start');
+      fetchAccounts: async () => {
+        const epoch = sessionEpoch;
+        set({ isLoadingAccounts: get().accounts.length === 0, error: null }, false, 'fetchAccounts/start');
 
         try {
           // ALL accounts, active + inactive: Settings lists (and re-enables)
           // inactive ones; pickers filter `isActive !== false` themselves.
-          const accounts = await personalApi.accounts.list();
-          accountsLoadedFromServer = true;
-          set({ accounts, isLoadingAccounts: false }, false, 'fetchAccounts/success');
+          const accounts = await inflight.run('accounts', () => personalApi.accounts.list());
+          if (epoch !== sessionEpoch) return;
+          set((state) => ({ accounts: keepPendingAccounts(state.accounts, accounts), isLoadingAccounts: false }), false, 'fetchAccounts/success');
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[Personal] Fetch accounts failed:', error);
           const errorMessage = getErrorMessage(error);
           set({ error: errorMessage, isLoadingAccounts: false }, false, 'fetchAccounts/error');
@@ -249,13 +299,21 @@ export const usePersonalStore = create<PersonalState>()(
       },
 
       fetchCategories: async () => {
-        set({ isLoadingCategories: true, error: null }, false, 'fetchCategories/start');
+        const epoch = sessionEpoch;
+        set({ isLoadingCategories: get().categories.length === 0, error: null }, false, 'fetchCategories/start');
 
         try {
-          const categories = await personalApi.categories.list();
+          const categories = await inflight.run('categories', () => personalApi.categories.list());
+          if (epoch !== sessionEpoch) return;
           set({ categories, isLoadingCategories: false }, false, 'fetchCategories/success');
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[Personal] Fetch categories failed, falling back to local storage:', error);
+          // Cached categories beat the device-local fallback list.
+          if (get().categories.length > 0) {
+            set({ isLoadingCategories: false }, false, 'fetchCategories/keepCached');
+            return;
+          }
           // Try reading from AsyncStorage as a frontend-only fallback
           try {
             const raw = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
@@ -274,6 +332,63 @@ export const usePersonalStore = create<PersonalState>()(
             const errorMessage = getErrorMessage(error);
             set({ error: errorMessage, isLoadingCategories: false }, false, 'fetchCategories/error');
           }
+        }
+      },
+
+      fetchBalances: async () => {
+        const epoch = sessionEpoch;
+        try {
+          const result = await loadBalances();
+          if (epoch !== sessionEpoch) return;
+          applyBalances(result);
+        } catch (error) {
+          // Non-fatal: the cached/optimistic nets stay on screen.
+          console.error('[Personal] Fetch balances failed:', error);
+        }
+      },
+
+      ensureMonthLoaded: async (month: string) => {
+        const epoch = sessionEpoch;
+        const { loadedFrom } = get();
+        const range = rangeToLoadFor(month, loadedFrom);
+
+        if (!range) {
+          // Already loaded. An older month (outside the head window that
+          // every launch revalidates) is re-checked quietly in the background.
+          if (loadedFrom !== null && month < headWindowStart()) {
+            const next = addMonths(month, 1);
+            try {
+              const fetched = await loadRange(month, next);
+              if (epoch !== sessionEpoch) return;
+              set(
+                (state) => ({ transactions: mergeRange(state.transactions, fetched, month, next) }),
+                false,
+                'ensureMonthLoaded/revalidate'
+              );
+            } catch (error) {
+              console.warn('[Personal] Month revalidation failed:', error);
+            }
+          }
+          return;
+        }
+
+        set({ isLoadingOlder: true }, false, 'ensureMonthLoaded/start');
+        try {
+          const fetched = await loadRange(range.from, range.to);
+          if (epoch !== sessionEpoch) return;
+          set(
+            (state) => ({
+              transactions: mergeRange(state.transactions, fetched, range.from, range.to),
+              loadedFrom: olderOf(state.loadedFrom, range.from),
+              isLoadingOlder: false,
+            }),
+            false,
+            'ensureMonthLoaded/success'
+          );
+        } catch (error) {
+          if (epoch !== sessionEpoch) return;
+          console.error('[Personal] Load older months failed:', error);
+          set({ error: getErrorMessage(error), isLoadingOlder: false }, false, 'ensureMonthLoaded/error');
         }
       },
 
@@ -361,13 +476,12 @@ export const usePersonalStore = create<PersonalState>()(
       createCategory: async (data: CreateCategoryInput) => {
         try {
           const newCategory = await personalApi.categories.create(data);
+          // The insert returns the server row — no list refetch needed.
           set(
             (state) => ({ categories: [newCategory, ...state.categories] }),
             false,
             'createCategory/success'
           );
-          // Re-fetch the categories list from the server.
-          await get().fetchCategories();
 
           return newCategory;
         } catch (error) {
@@ -416,9 +530,7 @@ export const usePersonalStore = create<PersonalState>()(
             'updateCategory/success'
           );
 
-          // Re-fetch the categories list to converge with server truth.
-          await get().fetchCategories();
-
+          // The update returns the server row — no list refetch needed.
           return result;
         } catch (error) {
           console.error('[Personal] Update category failed:', error);
@@ -460,8 +572,8 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           await personalApi.categories.remove(id);
-          // Success - category already removed. Re-fetch the list.
-          await get().fetchCategories();
+          // Success - removed and children reparented locally, exactly what
+          // the service did server-side; no list refetch needed.
 
         } catch (error) {
           console.error('[Personal] Delete category failed:', error);
@@ -478,22 +590,41 @@ export const usePersonalStore = create<PersonalState>()(
       },
 
       fetchAll: async () => {
-        set({ isLoading: true, error: null }, false, 'fetchAll/start');
+        const epoch = sessionEpoch;
+        const state = get();
+        const nothingToShow = state.loadedFrom === null && state.accounts.length === 0;
+        set({ isLoading: nothingToShow, error: null }, false, 'fetchAll/start');
 
+        const from = headWindowStart();
         try {
-          const [transactions, accounts, categories] = await Promise.all([
-            personalApi.transactions.list(),
-            personalApi.accounts.list(),
-            personalApi.categories.list(),
+          const [fetched, accounts, categories, balances] = await Promise.all([
+            loadRange(from, null),
+            inflight.run('accounts', () => personalApi.accounts.list()),
+            inflight.run('categories', () => personalApi.categories.list()),
+            // Balances must not take the lists down with them.
+            loadBalances().catch((error: unknown) => {
+              console.error('[Personal] Fetch balances failed:', error);
+              return null;
+            }),
           ]);
+          if (epoch !== sessionEpoch) return;
 
-          accountsLoadedFromServer = true;
           set(
-            { transactions, accounts, categories, isLoading: false },
+            (current) => ({
+              transactions: mergeRange(current.transactions, fetched, from, null),
+              loadedFrom: olderOf(current.loadedFrom, from),
+              accounts: keepPendingAccounts(current.accounts, accounts),
+              categories,
+              isLoading: false,
+            }),
             false,
             'fetchAll/success'
           );
+          if (balances) applyBalances(balances);
+          // The user may have navigated back before the window existed.
+          void get().ensureMonthLoaded(get().selectedMonth);
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[Personal] Fetch all failed:', error);
           const errorMessage = getErrorMessage(error);
           set({ error: errorMessage, isLoading: false }, false, 'fetchAll/error');
@@ -502,10 +633,15 @@ export const usePersonalStore = create<PersonalState>()(
 
       // ==========================================
       // CRUD Actions with Optimistic Updates
+      //
+      // Writes patch the store with the row the server returns instead of
+      // refetching whole lists; account nets move by each row's delta
+      // (netAfterReplace) and are re-checked by one aggregate query once the
+      // writes go quiet (scheduleBalanceRefresh).
       // ==========================================
 
       createTransaction: async (data: CreateTransactionInput, options?: { refetch?: boolean }) => {
-        const { transactions, accounts } = get();
+        const { accounts } = get();
 
         // Optimistic update - create temporary transaction. The random suffix
         // keeps ids unique when two legs of a transfer are created together.
@@ -525,48 +661,50 @@ export const usePersonalStore = create<PersonalState>()(
           }),
         };
 
-        // Add to beginning of array (newest first)
+        const epoch = beginWrite();
         set(
-          { transactions: [optimisticTransaction, ...transactions] },
+          (state) => ({
+            transactions: [optimisticTransaction, ...state.transactions],
+            accountNet: netAfterReplace(state.accountNet, null, optimisticTransaction),
+          }),
           false,
           'createTransaction/optimistic'
         );
 
         try {
           const newTransaction = await personalApi.transactions.create(data);
+          if (epoch !== sessionEpoch) return newTransaction;
 
-          // Replace temp with real transaction
+          // Swap the temp row for the server row (no list refetch).
           set(
             (state) => ({
-              transactions: state.transactions.map((t) =>
-                t.id === tempId ? newTransaction : t
-              ),
+              transactions: upsertTransaction(state.transactions, newTransaction, tempId),
+              accountNet: netAfterReplace(state.accountNet, optimisticTransaction, newTransaction),
             }),
             false,
             'createTransaction/success'
           );
 
-          // The server is the single source of truth — re-fetch the
-          // full list instead of assuming the returned row is the whole list.
-          if (options?.refetch !== false) {
-            await get().fetchTransactions();
-          }
-
           return newTransaction;
         } catch (error) {
           console.error('[Personal] Create transaction failed:', error);
 
-          // Rollback - remove optimistic transaction
-          set(
-            (state) => ({
-              transactions: state.transactions.filter((t) => t.id !== tempId),
-              error: getErrorMessage(error),
-            }),
-            false,
-            'createTransaction/rollback'
-          );
+          if (epoch === sessionEpoch) {
+            // Rollback - remove optimistic transaction and its delta
+            set(
+              (state) => ({
+                transactions: state.transactions.filter((t) => t.id !== tempId),
+                accountNet: netAfterReplace(state.accountNet, optimisticTransaction, null),
+                error: getErrorMessage(error),
+              }),
+              false,
+              'createTransaction/rollback'
+            );
+          }
 
           throw error;
+        } finally {
+          endWrite(epoch, options?.refetch !== false);
         }
       },
 
@@ -585,11 +723,11 @@ export const usePersonalStore = create<PersonalState>()(
           ...data,
         };
 
+        const epoch = beginWrite();
         set(
           (state) => ({
-            transactions: state.transactions.map((t) =>
-              t.id === id ? updatedTransaction : t
-            ),
+            transactions: upsertTransaction(state.transactions, updatedTransaction),
+            accountNet: netAfterReplace(state.accountNet, previousTransaction, updatedTransaction),
           }),
           false,
           'updateTransaction/optimistic'
@@ -597,39 +735,38 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           const result = await personalApi.transactions.update(id, data);
+          if (epoch !== sessionEpoch) return result;
 
-          // Update with server response
+          // Update with server response (no list refetch)
           set(
             (state) => ({
-              transactions: state.transactions.map((t) =>
-                t.id === id ? result : t
-              ),
+              transactions: upsertTransaction(state.transactions, result),
+              accountNet: netAfterReplace(state.accountNet, updatedTransaction, result),
             }),
             false,
             'updateTransaction/success'
           );
 
-          // Re-fetch the full list to converge with server truth.
-          await get().fetchTransactions();
-
-          
           return result;
         } catch (error) {
           console.error('[Personal] Update transaction failed:', error);
 
-          // Rollback to previous state
-          set(
-            (state) => ({
-              transactions: state.transactions.map((t) =>
-                t.id === id ? previousTransaction : t
-              ),
-              error: getErrorMessage(error),
-            }),
-            false,
-            'updateTransaction/rollback'
-          );
+          if (epoch === sessionEpoch) {
+            // Rollback to previous state
+            set(
+              (state) => ({
+                transactions: upsertTransaction(state.transactions, previousTransaction),
+                accountNet: netAfterReplace(state.accountNet, updatedTransaction, previousTransaction),
+                error: getErrorMessage(error),
+              }),
+              false,
+              'updateTransaction/rollback'
+            );
+          }
 
           throw error;
+        } finally {
+          endWrite(epoch, true);
         }
       },
 
@@ -639,10 +776,14 @@ export const usePersonalStore = create<PersonalState>()(
         // Store previous state for rollback
         const previousTransaction = transactions.find((t) => t.id === id);
 
+        const epoch = beginWrite();
         // Optimistic delete - remove immediately
         set(
           (state) => ({
             transactions: state.transactions.filter((t) => t.id !== id),
+            accountNet: previousTransaction
+              ? netAfterReplace(state.accountNet, previousTransaction, null)
+              : state.accountNet,
           }),
           false,
           'deleteTransaction/optimistic'
@@ -659,21 +800,16 @@ export const usePersonalStore = create<PersonalState>()(
           } catch (cleanupError) {
             console.error('[Personal] Attachment cleanup failed:', cleanupError);
           }
-
-          // Success - transaction already removed optimistically. Re-fetch
-          // the full list (server may have cascaded dependent rows).
-          await get().fetchTransactions();
-
+          // Success - already removed optimistically; no list refetch.
         } catch (error) {
           console.error('[Personal] Delete transaction failed:', error);
 
-          // Rollback - restore transaction
-          if (previousTransaction) {
+          // Rollback - restore transaction and its delta
+          if (previousTransaction && epoch === sessionEpoch) {
             set(
               (state) => ({
-                transactions: [...state.transactions, previousTransaction].sort(
-                  (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-                ),
+                transactions: upsertTransaction(state.transactions, previousTransaction),
+                accountNet: netAfterReplace(state.accountNet, null, previousTransaction),
                 error: getErrorMessage(error),
               }),
               false,
@@ -682,6 +818,8 @@ export const usePersonalStore = create<PersonalState>()(
           }
 
           throw error;
+        } finally {
+          endWrite(epoch, true);
         }
       },
 
@@ -711,6 +849,7 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           const newAccount = await personalApi.accounts.create(data);
+          // The insert returns the full server row — no list refetch.
           set(
             (state) => ({
               accounts: state.accounts.map((a) => (a.id === tempId ? newAccount : a)),
@@ -718,8 +857,6 @@ export const usePersonalStore = create<PersonalState>()(
             false,
             'createAccount/success'
           );
-          // Re-fetch the accounts list from the server.
-          await get().fetchAccounts();
 
           return newAccount;
         } catch (error) {
@@ -794,7 +931,7 @@ export const usePersonalStore = create<PersonalState>()(
       },
 
       deleteAccount: async (id: string) => {
-        const { accounts } = get();
+        const { accounts, transactions, accountNet } = get();
 
         // Store previous state for rollback (position matters for UX)
         const previousIndex = accounts.findIndex((a) => a.id === id);
@@ -802,19 +939,26 @@ export const usePersonalStore = create<PersonalState>()(
           throw new Error(`Account ${id} not found`);
         }
         const previousAccount = accounts[previousIndex];
+        const previousTransactions = transactions.filter((t) => t.accountId === id);
+        const previousNet = accountNet[id];
 
-        // Optimistic delete - remove immediately
+        // Optimistic delete. The DB cascades the account's transactions, so
+        // drop them (and the account's net) locally too instead of refetching.
         set(
-          (state) => ({ accounts: state.accounts.filter((a) => a.id !== id) }),
+          (state) => {
+            const { [id]: _dropped, ...restNet } = state.accountNet;
+            return {
+              accounts: state.accounts.filter((a) => a.id !== id),
+              transactions: state.transactions.filter((t) => t.accountId !== id),
+              accountNet: restNet,
+            };
+          },
           false,
           'deleteAccount/optimistic'
         );
 
         try {
           await personalApi.accounts.remove(id);
-          // Success - account already removed. Re-fetch the list.
-          await get().fetchAccounts();
-
         } catch (error) {
           console.error('[Personal] Delete account failed:', error);
 
@@ -823,7 +967,17 @@ export const usePersonalStore = create<PersonalState>()(
             (state) => {
               const next = [...state.accounts];
               next.splice(Math.min(previousIndex, next.length), 0, previousAccount);
-              return { accounts: next, error: getErrorMessage(error) };
+              const restored = previousTransactions.reduce(
+                (list, t) => upsertTransaction(list, t),
+                state.transactions
+              );
+              return {
+                accounts: next,
+                transactions: restored,
+                accountNet:
+                  previousNet === undefined ? state.accountNet : { ...state.accountNet, [id]: previousNet },
+                error: getErrorMessage(error),
+              };
             },
             false,
             'deleteAccount/rollback'
@@ -839,6 +993,8 @@ export const usePersonalStore = create<PersonalState>()(
 
       setSelectedMonth: (month: string) => {
         set({ selectedMonth: month }, false, 'setSelectedMonth');
+        // Page in older months on demand (no-op when already loaded).
+        void get().ensureMonthLoaded(month);
       },
 
       setSelectedAccount: (accountId: string | null) => {
@@ -874,7 +1030,11 @@ export const usePersonalStore = create<PersonalState>()(
         // Recompute the current month instead of reusing initialState.selectedMonth
         // (frozen at module load): a reset must restore the *current* month, which
         // may have rolled over since the module was imported.
-        accountsLoadedFromServer = false;
+        sessionEpoch += 1;
+        inflight.clear();
+        pendingWrites = 0;
+        if (balanceRefreshTimer) clearTimeout(balanceRefreshTimer);
+        balanceRefreshTimer = null;
         set({ ...initialState, selectedMonth: getCurrentMonthString() }, false, 'reset');
       },
 
@@ -887,63 +1047,117 @@ export const usePersonalStore = create<PersonalState>()(
 );
 
 // ==========================================
-// Accounts cache wiring
+// Store helpers (need the store instance)
 // ==========================================
 
-let accountsCacheWrite: Promise<void> = Promise.resolve();
-
-/**
- * Mirror the current accounts list to AsyncStorage. Writes are serialized and
- * always persist the LATEST store value, so out-of-order async writes can't
- * leave a stale list behind. Pending (unconfirmed) rows are never cached.
- */
-function scheduleAccountsCacheWrite(): void {
-  accountsCacheWrite = accountsCacheWrite.then(async () => {
-    try {
-      const userId = await currentUserId();
-      if (!userId) {
-        await AsyncStorage.removeItem(ACCOUNTS_CACHE_KEY);
-        return;
-      }
-      const accounts = usePersonalStore
-        .getState()
-        .accounts.filter((a) => !isPendingAccount(a));
-      await AsyncStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify({ userId, accounts }));
-    } catch (error) {
-      console.warn('[Personal] Accounts cache write failed:', error);
-    }
-  });
+/** The older of two month keys (null = nothing loaded yet). */
+function olderOf(current: string | null, candidate: string): string {
+  return current !== null && current < candidate ? current : candidate;
 }
 
-/** Resolves once every queued accounts-cache write has landed (tests). */
-export function flushAccountsCache(): Promise<void> {
-  return accountsCacheWrite;
+/** Shared (de-duplicated) range request. */
+function loadRange(from: string, to: string | null): Promise<Transaction[]> {
+  return inflight.run(`range:${from}:${to ?? ''}`, () => personalApi.transactions.listRange(from, to));
 }
 
-/**
- * Restore the last known accounts list for the signed-in user so a cold start
- * renders Settings → Accounts (and pickers) immediately. No-op when the store
- * already has accounts or the server has already answered this session.
- */
-export async function hydrateAccountsFromCache(): Promise<void> {
-  try {
-    const raw = await AsyncStorage.getItem(ACCOUNTS_CACHE_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as { userId?: unknown; accounts?: unknown };
-    if (!Array.isArray(parsed.accounts)) return;
-    const userId = await currentUserId();
-    if (!userId || parsed.userId !== userId) return;
-    if (accountsLoadedFromServer || usePersonalStore.getState().accounts.length > 0) return;
-    usePersonalStore.setState({ accounts: parsed.accounts as Account[] }, false, 'accounts/hydrateCache');
-  } catch (error) {
-    console.warn('[Personal] Accounts cache read failed:', error);
+/** Balance aggregate tagged with the write counter it was requested under. */
+function loadBalances(): Promise<{ net: Record<string, number>; writeEpoch: number }> {
+  const requestedAt = writeEpoch;
+  return inflight
+    .run(`balances:${requestedAt}`, () => personalApi.accounts.netByAccount())
+    .then((net) => ({ net, writeEpoch: requestedAt }));
+}
+
+/** Apply an aggregate only if no write started since it was requested. */
+function applyBalances(result: { net: Record<string, number>; writeEpoch: number }): void {
+  if (pendingWrites > 0 || result.writeEpoch !== writeEpoch) {
+    scheduleBalanceRefresh();
+    return;
   }
+  usePersonalStore.setState({ accountNet: result.net }, false, 'balances/success');
 }
 
-usePersonalStore.subscribe((state, prev) => {
-  if (state.accounts !== prev.accounts) scheduleAccountsCacheWrite();
-});
-void hydrateAccountsFromCache();
+function scheduleBalanceRefresh(): void {
+  if (balanceRefreshTimer) clearTimeout(balanceRefreshTimer);
+  balanceRefreshTimer = setTimeout(() => {
+    balanceRefreshTimer = null;
+    if (pendingWrites === 0) void usePersonalStore.getState().fetchBalances();
+  }, BALANCE_REFRESH_DELAY_MS);
+}
+
+/** Start a write; returns the session it belongs to. */
+function beginWrite(): number {
+  pendingWrites += 1;
+  writeEpoch += 1;
+  return sessionEpoch;
+}
+
+/** Finish a write; once writes go quiet, re-check balances (unless bulk). */
+function endWrite(epoch: number, refreshBalances: boolean): void {
+  if (epoch !== sessionEpoch) return;
+  pendingWrites = Math.max(0, pendingWrites - 1);
+  if (refreshBalances && pendingWrites === 0) scheduleBalanceRefresh();
+}
+
+/** A server accounts list plus any optimistic rows it can't know about yet. */
+function keepPendingAccounts(current: Account[], server: Account[]): Account[] {
+  const pending = current.filter(isPendingAccount);
+  return pending.length > 0 ? [...pending, ...server] : server;
+}
+
+// ==========================================
+// Persisted cache (stale-while-revalidate)
+// ==========================================
+
+/** Cached transaction window is capped to this many months back. */
+const CACHE_MAX_MONTHS_BACK = 6;
+
+/** What survives a restart: data only — never flags, filters or pending rows. */
+export interface PersonalCacheData {
+  transactions: Transaction[];
+  accounts: Account[];
+  categories: Array<Omit<CategoryWithIcon, 'icon'>>;
+  accountNet: Record<string, number>;
+  loadedFrom: string | null;
+}
+
+export const personalCache = createPersistedCache<PersonalCacheData>({ name: 'personal', version: 1 });
+
+/** Store → cache. Bounded: at most CACHE_MAX_MONTHS_BACK months of rows. */
+export function selectPersonalCache(state: PersonalState): PersonalCacheData {
+  const floor = addMonths(headWindowStart(), -(CACHE_MAX_MONTHS_BACK - 3));
+  const loadedFrom = state.loadedFrom === null ? null : state.loadedFrom < floor ? floor : state.loadedFrom;
+  const fromDay = loadedFrom ? `${loadedFrom}-01` : null;
+  return {
+    transactions: state.transactions.filter(
+      (t) => !t.id.startsWith('temp_') && (fromDay === null || t.date >= fromDay)
+    ),
+    accounts: state.accounts.filter((a) => !isPendingAccount(a)),
+    // `icon` is a component (not serialisable); iconName re-resolves it.
+    categories: state.categories.map(({ icon: _icon, ...rest }) => rest),
+    accountNet: state.accountNet,
+    loadedFrom,
+  };
+}
+
+/** Cache → store patch. */
+export function applyPersonalCache(data: PersonalCacheData): Partial<PersonalState> {
+  return {
+    transactions: data.transactions ?? [],
+    accounts: data.accounts ?? [],
+    categories: (data.categories ?? []).map((c) => ({
+      ...c,
+      icon: c.iconName ? resolveCategoryIcon(c.iconName ?? DEFAULT_CATEGORY_ICON) : undefined,
+    })),
+    accountNet: data.accountNet ?? {},
+    loadedFrom: data.loadedFrom ?? null,
+  };
+}
+
+/** Data slices whose change schedules a cache write. */
+export function watchPersonalCache(state: PersonalState): unknown[] {
+  return [state.transactions, state.accounts, state.categories, state.accountNet, state.loadedFrom];
+}
 
 // ==========================================
 // Selector Hooks
@@ -1215,14 +1429,15 @@ export function useTopPayees(limit: number = 5): TopPayee[] {
  * Accounts with live recomputed balances.
  *
  * Returns `{ account, balance }` pairs so the Stats screen can render every
- * account's current balance (opening balance + Σ income − Σ expense) without
- * calling `useComputedBalance` in a loop.
+ * account's current balance (opening balance + all-time net from
+ * `accountNet`, not the loaded month window) without calling
+ * `useComputedBalance` in a loop.
  *
  * @returns Accounts paired with their recomputed balances
  */
 export function useAccountsWithBalances(): Array<{ account: Account; balance: number }> {
   const accounts = usePersonalStore((state) => state.accounts);
-  const transactions = usePersonalStore((state) => state.transactions);
+  const accountNet = usePersonalStore((state) => state.accountNet);
 
   return useMemo(
     () =>
@@ -1231,9 +1446,9 @@ export function useAccountsWithBalances(): Array<{ account: Account; balance: nu
         .filter((account) => account.isActive !== false)
         .map((account) => ({
           account,
-          balance: computeAccountBalance(account, transactions),
+          balance: balanceFromNet(account, accountNet),
         })),
-    [accounts, transactions]
+    [accounts, accountNet]
   );
 }
 
@@ -1263,12 +1478,11 @@ function transactionsInMonth(
 }
 
 /**
- * Compute the live balance for an account from the transaction store.
+ * Live balance for an account: opening balance + all-time net (`accountNet`,
+ * served by the balance aggregate and moved by every write).
  *
- * Returns a primitive number so it is safe without a shallow-equality hook:
- * the recomputed balance only changes when transactions or the account's
- * opening balance change. Falls back to the stored `balance` when the
- * account is not found.
+ * Returns a primitive number so it is safe without a shallow-equality hook.
+ * Returns 0 when the account is not found.
  *
  * @param accountId - Account id
  * @returns Recomputed balance (opening balance + Σ income − Σ expense)
@@ -1284,6 +1498,20 @@ export function useComputedBalance(accountId: string | null): number {
       return 0;
     }
     const account = state.accounts.find((a) => a.id === accountId);
-    return account ? computeAccountBalance(account, state.transactions) : 0;
+    return account ? balanceFromNet(account, state.accountNet) : 0;
   });
+}
+
+/**
+ * Live balance per account id (opening balance + all-time net), for screens
+ * that show many balances at once (pickers, the transaction form).
+ */
+export function useAccountBalanceMap(): Record<string, number> {
+  const accounts = usePersonalStore((state) => state.accounts);
+  const accountNet = usePersonalStore((state) => state.accountNet);
+  return useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const account of accounts) map[account.id] = balanceFromNet(account, accountNet);
+    return map;
+  }, [accounts, accountNet]);
 }

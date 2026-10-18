@@ -4,17 +4,20 @@
  * - Toggling Active must flip in the store synchronously (before the network
  *   write resolves) and roll back if the write fails.
  * - createAccount shows a pending row immediately, then swaps in the server row.
- * - The accounts list is mirrored to AsyncStorage so a cold start renders the
- *   last known list; a server fetch always wins over the cache.
+ * - The store's data slices (accounts included) are mirrored to the shared
+ *   per-user cache so a cold start renders the last known data; a server
+ *   answer always wins over the cache.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   usePersonalStore,
-  hydrateAccountsFromCache,
-  ACCOUNTS_CACHE_KEY,
   isPendingAccount,
-  flushAccountsCache,
+  personalCache,
+  selectPersonalCache,
+  applyPersonalCache,
+  watchPersonalCache,
 } from '../personalStore';
+import { bindStoreCache } from '@/shared/utils/persistedCache';
 import { personalApi } from '../../api';
 import type { Account } from '@/types';
 
@@ -148,47 +151,80 @@ describe('personalStore account actions', () => {
     });
   });
 
-  describe('accounts cache', () => {
-    it('mirrors the accounts list to AsyncStorage (excluding pending rows)', async () => {
+  describe('persisted cache (accounts + data slices)', () => {
+    const bind = (userId = 'u1') =>
+      bindStoreCache(usePersonalStore, personalCache, {
+        userId,
+        select: selectPersonalCache,
+        apply: applyPersonalCache,
+        watch: watchPersonalCache,
+      });
+
+    it('persists accounts without pending rows, and no loading flags', () => {
       usePersonalStore.setState({
         accounts: [cash, { ...bank, id: 'temp_acc_1' }],
+        isLoadingAccounts: true,
       });
-      await flushAccountsCache();
-      const raw = await AsyncStorage.getItem(ACCOUNTS_CACHE_KEY);
-      expect(JSON.parse(raw ?? '{}')).toEqual({ userId: 'u1', accounts: [cash] });
+      const data = selectPersonalCache(usePersonalStore.getState());
+      expect(data.accounts).toEqual([cash]);
+      expect(data).not.toHaveProperty('isLoadingAccounts');
+    });
+
+    it('drops optimistic transactions and category icon components', () => {
+      usePersonalStore.setState({
+        transactions: [
+          { id: 'temp_1', date: '2026-02-01', amount: 1, type: 'expense', category: 'c', description: '', accountId: 'acc-1', account: 'Cash' },
+        ],
+        categories: [{ id: 'c', name: 'Food', icon: () => null, iconName: 'utensils', color: '#000', type: 'expense' }],
+      });
+      const data = selectPersonalCache(usePersonalStore.getState());
+      expect(data.transactions).toEqual([]);
+      expect(data.categories[0]).not.toHaveProperty('icon');
+      expect(applyPersonalCache(data).categories?.[0].icon).toBeDefined();
     });
 
     it('hydrates an empty store from the cache', async () => {
-      await AsyncStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify({ userId: 'u1', accounts: [cash, bank] }));
-      await hydrateAccountsFromCache();
+      await personalCache.writeNow('u1', selectPersonalCache({ ...usePersonalStore.getState(), accounts: [cash, bank] }));
+      const binding = bind();
+      await expect(binding.hydrate()).resolves.toBe(true);
       expect(usePersonalStore.getState().accounts).toEqual([cash, bank]);
+      binding.stop();
     });
 
     it("ignores another user's cache (shared device after sign-out)", async () => {
-      await AsyncStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify({ userId: 'someone-else', accounts: [cash] }));
-      await hydrateAccountsFromCache();
+      await personalCache.writeNow('someone-else', selectPersonalCache({ ...usePersonalStore.getState(), accounts: [cash] }));
+      const binding = bind('u1');
+      await expect(binding.hydrate()).resolves.toBe(false);
       expect(usePersonalStore.getState().accounts).toEqual([]);
+      binding.stop();
     });
 
     it('does not resurrect cached accounts after the server answered', async () => {
+      await personalCache.writeNow('u1', selectPersonalCache({ ...usePersonalStore.getState(), accounts: [cash] }));
+      const binding = bind();
       (personalApi.accounts.list as jest.Mock).mockResolvedValueOnce([]);
+      const hydrating = binding.hydrate();
       await usePersonalStore.getState().fetchAccounts();
-      await AsyncStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify({ userId: 'u1', accounts: [cash] }));
-      await hydrateAccountsFromCache();
+      await hydrating;
       expect(usePersonalStore.getState().accounts).toEqual([]);
+      binding.stop();
     });
 
-    it('never overwrites accounts that are already in the store', async () => {
+    it('mirrors account changes back to the cache', async () => {
+      const binding = bind();
+      await binding.hydrate();
       usePersonalStore.setState({ accounts: [cash] });
-      await AsyncStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify({ userId: 'u1', accounts: [bank] }));
-      await hydrateAccountsFromCache();
-      expect(usePersonalStore.getState().accounts).toEqual([cash]);
+      await personalCache.flush();
+      await expect(personalCache.read('u1')).resolves.toMatchObject({ accounts: [cash] });
+      binding.stop();
     });
 
     it('ignores a corrupt cache', async () => {
-      await AsyncStorage.setItem(ACCOUNTS_CACHE_KEY, '{not json');
-      await hydrateAccountsFromCache();
+      await AsyncStorage.setItem(personalCache.keyFor('u1'), '{not json');
+      const binding = bind();
+      await expect(binding.hydrate()).resolves.toBe(false);
       expect(usePersonalStore.getState().accounts).toEqual([]);
+      binding.stop();
     });
   });
 });

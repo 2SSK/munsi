@@ -42,6 +42,8 @@ import {
   calculateSingleBusinessStats,
   withLiveStats,
 } from '../utils';
+import { createInflight } from '@/shared/utils/inflight';
+import { createPersistedCache } from '@/shared/utils/persistedCache';
 
 // ==========================================
 // Types
@@ -89,8 +91,8 @@ export interface BusinessState {
  * Initial state for the store
  */
 const initialState = {
-  businesses: [],
-  transactions: [],
+  businesses: [] as Business[],
+  transactions: [] as BusinessTransaction[],
   selectedBusinessId: null,
   isLoading: false,
   isLoadingBusinesses: false,
@@ -115,6 +117,26 @@ function getErrorMessage(error: unknown): string {
   return i18n.t('errors.unexpected');
 }
 
+/** De-duplicates concurrent fetches (preload + tab mount + detail screen). */
+const inflight = createInflight();
+
+/** Bumped by reset(): responses from a previous session are dropped. */
+let sessionEpoch = 0;
+
+const isTemp = (row: { id: string }) => row.id.startsWith('temp_');
+
+/** Newest-first insert/replace of one row (by id or a temp id). */
+function upsertBusinessTransaction(
+  list: BusinessTransaction[],
+  row: BusinessTransaction,
+  replaceId: string = row.id
+): BusinessTransaction[] {
+  const rest = list.filter((t) => t.id !== replaceId && t.id !== row.id);
+  const index = rest.findIndex((t) => !isTemp(t) && t.date <= row.date);
+  if (index === -1) return [...rest, row];
+  return [...rest.slice(0, index), row, ...rest.slice(index)];
+}
+
 // ==========================================
 // Store Creation
 // ==========================================
@@ -129,14 +151,18 @@ export const useBusinessStore = create<BusinessState>()(
       // ==========================================
 
       fetchBusinesses: async (filters?: BusinessFilters) => {
-        set({ isLoadingBusinesses: true, error: null }, false, 'fetchBusinesses/start');
+        const epoch = sessionEpoch;
+        set({ isLoadingBusinesses: get().businesses.length === 0, error: null }, false, 'fetchBusinesses/start');
 
         try {
           // Filters pass through to the api layer, applied server-side
           // (type/isActive/search as params to list()).
-          const businesses = await businessApi.businesses.list(filters);
+          const key = filters ? `businesses:${JSON.stringify(filters)}` : 'businesses';
+          const businesses = await inflight.run(key, () => businessApi.businesses.list(filters));
+          if (epoch !== sessionEpoch) return;
           set({ businesses, isLoadingBusinesses: false }, false, 'fetchBusinesses/success');
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[Business] Fetch businesses failed:', error);
           const errorMessage = getErrorMessage(error);
           set({ error: errorMessage, isLoadingBusinesses: false }, false, 'fetchBusinesses/error');
@@ -144,14 +170,30 @@ export const useBusinessStore = create<BusinessState>()(
       },
 
       fetchTransactions: async (businessId?: string) => {
-        set({ isLoadingTransactions: true, error: null }, false, 'fetchTransactions/start');
+        const epoch = sessionEpoch;
+        set({ isLoadingTransactions: get().transactions.length === 0, error: null }, false, 'fetchTransactions/start');
 
         try {
-          const transactions = await businessApi.transactions.list(
-            businessId ? { businessId } : undefined
+          const transactions = await inflight.run(`transactions:${businessId ?? ''}`, () =>
+            businessApi.transactions.list(businessId ? { businessId } : undefined)
           );
-          set({ transactions, isLoadingTransactions: false }, false, 'fetchTransactions/success');
+          if (epoch !== sessionEpoch) return;
+          set(
+            (state) => ({
+              // A per-business fetch only replaces that business's rows, so the
+              // other sources (and the totals derived from them) stay intact.
+              transactions: businessId
+                ? [...state.transactions.filter((t) => t.businessId !== businessId), ...transactions].sort(
+                    (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)
+                  )
+                : transactions,
+              isLoadingTransactions: false,
+            }),
+            false,
+            'fetchTransactions/success'
+          );
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[Business] Fetch transactions failed:', error);
           const errorMessage = getErrorMessage(error);
           set({ error: errorMessage, isLoadingTransactions: false }, false, 'fetchTransactions/error');
@@ -159,13 +201,16 @@ export const useBusinessStore = create<BusinessState>()(
       },
 
       fetchAll: async () => {
-        set({ isLoading: true, error: null }, false, 'fetchAll/start');
+        const epoch = sessionEpoch;
+        const nothingToShow = get().businesses.length === 0;
+        set({ isLoading: nothingToShow, error: null }, false, 'fetchAll/start');
 
         try {
           const [businesses, transactions] = await Promise.all([
-            businessApi.businesses.list(),
-            businessApi.transactions.list(),
+            inflight.run('businesses', () => businessApi.businesses.list()),
+            inflight.run('transactions:', () => businessApi.transactions.list()),
           ]);
+          if (epoch !== sessionEpoch) return;
 
           set(
             { businesses, transactions, isLoading: false },
@@ -173,6 +218,7 @@ export const useBusinessStore = create<BusinessState>()(
             'fetchAll/success'
           );
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[Business] Fetch all failed:', error);
           const errorMessage = getErrorMessage(error);
           set({ error: errorMessage, isLoading: false }, false, 'fetchAll/error');
@@ -222,9 +268,7 @@ export const useBusinessStore = create<BusinessState>()(
             'createBusiness/success'
           );
 
-          // server is the source of truth — re-fetch the businesses.
-          await get().fetchBusinesses();
-
+          // The insert returns the server row — no list refetch.
           return newBusiness;
         } catch (error) {
           console.error('[Business] Create business failed:', error);
@@ -282,9 +326,7 @@ export const useBusinessStore = create<BusinessState>()(
             'updateBusiness/success'
           );
 
-          // Re-fetch the businesses list to converge with server truth.
-          await get().fetchBusinesses();
-
+          // The update returns the server row — no list refetch.
           return result;
         } catch (error) {
           console.error('[Business] Update business failed:', error);
@@ -324,10 +366,8 @@ export const useBusinessStore = create<BusinessState>()(
 
         try {
           await businessApi.businesses.delete(id);
-          // Success - business and transactions already removed. Re-fetch
-          // both lists (server may have cascaded dependent rows).
-          await get().fetchBusinesses();
-          await get().fetchTransactions();
+          // Success - the business and its transactions are already removed
+          // locally (the DB cascades the same rows); no list refetch.
 
         } catch (error) {
           console.error('[Business] Delete business failed:', error);
@@ -380,20 +420,15 @@ export const useBusinessStore = create<BusinessState>()(
         try {
           const newTransaction = await businessApi.transactions.create(data);
 
-          // Replace temp with real transaction
+          // Replace temp with the server row at its date position. Stats are
+          // derived from the rows (withLiveStats), so no refetch is needed.
           set(
             (state) => ({
-              transactions: state.transactions.map((t) =>
-                t.id === tempId ? newTransaction : t
-              ),
+              transactions: upsertBusinessTransaction(state.transactions, newTransaction, tempId),
             }),
             false,
             'createTransaction/success'
           );
-
-          // Re-fetch the full transaction list (selectors filter by
-          // businessId, so the full list keeps every view consistent).
-          await get().fetchTransactions();
 
           return newTransaction;
         } catch (error) {
@@ -441,20 +476,14 @@ export const useBusinessStore = create<BusinessState>()(
         try {
           const result = await businessApi.transactions.update(id, data);
 
-          // Update with server response
+          // Update with the server row (no list refetch)
           set(
             (state) => ({
-              transactions: state.transactions.map((t) =>
-                t.id === id ? result : t
-              ),
+              transactions: upsertBusinessTransaction(state.transactions, result),
             }),
             false,
             'updateTransaction/success'
           );
-
-          // Re-fetch the full transaction list to converge with
-          // server truth.
-          await get().fetchTransactions();
 
           return result;
         } catch (error) {
@@ -493,9 +522,7 @@ export const useBusinessStore = create<BusinessState>()(
 
         try {
           await businessApi.transactions.delete(id);
-          // Success - transaction already removed. Re-fetch the
-          // full transaction list from the server.
-          await get().fetchTransactions();
+          // Success - already removed optimistically; no list refetch.
 
         } catch (error) {
           console.error('[Business] Delete transaction failed:', error);
@@ -531,6 +558,8 @@ export const useBusinessStore = create<BusinessState>()(
       // ==========================================
 
       reset: () => {
+        sessionEpoch += 1;
+        inflight.clear();
         set(initialState, false, 'reset');
       },
 
@@ -541,6 +570,37 @@ export const useBusinessStore = create<BusinessState>()(
     { name: 'BusinessStore' }
   )
 );
+
+// ==========================================
+// Persisted cache (stale-while-revalidate)
+// ==========================================
+
+/**
+ * Sources + all their transactions. Business volume is small (a few rows per
+ * source per month) and every total on the tab is all-time, so this store
+ * keeps the full list rather than a month window.
+ */
+export interface BusinessCacheData {
+  businesses: Business[];
+  transactions: BusinessTransaction[];
+}
+
+export const businessCache = createPersistedCache<BusinessCacheData>({ name: 'business', version: 1 });
+
+export function selectBusinessCache(state: BusinessState): BusinessCacheData {
+  return {
+    businesses: state.businesses.filter((b) => !isTemp(b)),
+    transactions: state.transactions.filter((t) => !isTemp(t)),
+  };
+}
+
+export function applyBusinessCache(data: BusinessCacheData): Partial<BusinessState> {
+  return { businesses: data.businesses ?? [], transactions: data.transactions ?? [] };
+}
+
+export function watchBusinessCache(state: BusinessState): unknown[] {
+  return [state.businesses, state.transactions];
+}
 
 // ==========================================
 // Selector Hooks

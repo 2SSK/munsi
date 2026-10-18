@@ -66,6 +66,19 @@ export function toServiceError(error: unknown, context: string): ServiceError {
 export async function requireUserId(userId?: string): Promise<string> {
   if (userId) return userId;
 
+  // Prefer the locally stored session: `getUser()` is a network round trip to
+  // /auth/v1/user, and every list/write used to pay it *before* its own query
+  // (two sequential requests per call). The id only scopes the query — RLS
+  // verifies the JWT server-side on the real request, so nothing is trusted
+  // that the server doesn't re-check. Fall back to getUser() when no session.
+  try {
+    const local = await supabase.auth.getSession?.();
+    const localId = local?.data?.session?.user?.id;
+    if (localId) return localId;
+  } catch {
+    // fall through to the server lookup
+  }
+
   const { data } = await supabase.auth.getUser();
   const id = data?.user?.id;
   if (!id) {
@@ -82,4 +95,38 @@ export type Supabase = SupabaseClient<any, any, any>;
  */
 export function escapeLike(value: string): string {
   return value.replace(/[%_\\]/g, (ch) => `\\${ch}`);
+}
+/**
+ * True when PostgREST says the RPC doesn't exist (migration not applied yet):
+ * PGRST202 "could not find the function", or Postgres 42883 undefined_function.
+ * Callers fall back to a client-side computation instead of failing.
+ */
+export function isMissingRpcError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = (error as { code?: string }).code;
+  return code === 'PGRST202' || code === '42883';
+}
+
+/**
+ * Hosted PostgREST caps every response at `max_rows` (1000 by default on
+ * Supabase), silently truncating larger result sets. Lists that must be
+ * complete page through with `.range()` until a short page comes back.
+ *
+ * `page(from, to)` must build a FRESH query each call (builders are single-use).
+ */
+export const POSTGREST_PAGE_SIZE = 1000;
+
+export async function fetchAllPages<Row>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>,
+  context: string,
+  pageSize: number = POSTGREST_PAGE_SIZE
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await page(from, from + pageSize - 1);
+    if (error) throw toServiceError(error, context);
+    const batch = (data ?? []) as Row[];
+    rows.push(...batch);
+    if (batch.length < pageSize) return rows;
+  }
 }

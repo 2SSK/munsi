@@ -15,12 +15,14 @@ jest.mock('../../api', () => ({
   personalApi: {
     transactions: {
       list: jest.fn(),
+      listRange: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     },
     accounts: {
       list: jest.fn(),
+      netByAccount: jest.fn(async () => ({})),
       create: jest.fn(),
       update: jest.fn(),
       remove: jest.fn(),
@@ -36,6 +38,10 @@ jest.mock('../../api', () => ({
     },
   },
 }));
+
+/** Store order: newest first (as mergeRange keeps it). */
+const newestFirst = (rows: Transaction[]) =>
+  [...rows].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
 const mockTransactions: Transaction[] = [
   {
@@ -80,7 +86,8 @@ describe('personalStore', () => {
     // Every write re-fetches (the server is the source of truth). Model a
     // server that echoes what was written, so these tests keep exercising the
     // optimistic logic; refetch semantics live in personalStore.apiRouting.
-    (personalApi.transactions.list as jest.Mock).mockImplementation(async () => usePersonalStore.getState().transactions);
+    (personalApi.transactions.listRange as jest.Mock).mockImplementation(async () => usePersonalStore.getState().transactions);
+    (personalApi.accounts.netByAccount as jest.Mock).mockImplementation(async () => usePersonalStore.getState().accountNet);
     (personalApi.accounts.list as jest.Mock).mockImplementation(async () => usePersonalStore.getState().accounts);
     (personalApi.categories.list as jest.Mock).mockImplementation(async () => usePersonalStore.getState().categories);
   });
@@ -115,20 +122,21 @@ describe('personalStore', () => {
 
   describe('fetchTransactions', () => {
     it('should fetch transactions successfully', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
       });
 
       const state = usePersonalStore.getState();
-      expect(state.transactions).toEqual(mockTransactions);
+      expect(state.transactions).toEqual(newestFirst(mockTransactions));
       expect(state.isLoadingTransactions).toBe(false);
       expect(state.error).toBeNull();
+      expect(state.loadedFrom).toBe('2025-12');
     });
 
     it('should handle fetch errors', async () => {
-      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
+      (personalApi.transactions.listRange as jest.Mock).mockRejectedValueOnce(new Error('network failed'));
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -139,18 +147,36 @@ describe('personalStore', () => {
       expect(state.error).toBe('Network error. Please check your connection.');
     });
 
-    it('should apply filters when fetching', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce([]);
+    it('requests only the head window (current month + previous 2, open-ended)', async () => {
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce([]);
 
       await act(async () => {
-        await usePersonalStore.getState().fetchTransactions({ type: 'expense' });
+        await usePersonalStore.getState().fetchTransactions();
       });
 
-      expect(personalApi.transactions.list).toHaveBeenCalledWith({ type: 'expense' });
+      expect(personalApi.transactions.listRange).toHaveBeenCalledWith('2025-12', null);
+      expect(personalApi.transactions.list).not.toHaveBeenCalled();
+    });
+
+    it('does not show a spinner while revalidating cached rows', async () => {
+      usePersonalStore.setState({ transactions: mockTransactions, loadedFrom: '2025-12' });
+      let release!: (rows: Transaction[]) => void;
+      (personalApi.transactions.listRange as jest.Mock).mockReturnValueOnce(
+        new Promise<Transaction[]>((r) => (release = r))
+      );
+
+      const pending = usePersonalStore.getState().fetchTransactions();
+      expect(usePersonalStore.getState().isLoadingTransactions).toBe(false);
+      expect(usePersonalStore.getState().transactions).toHaveLength(3);
+
+      release(mockTransactions);
+      await act(async () => {
+        await pending;
+      });
     });
 
     it('should handle "not found" errors', async () => {
-      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('Transaction not found'));
+      (personalApi.transactions.listRange as jest.Mock).mockRejectedValueOnce(new Error('Transaction not found'));
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -161,7 +187,7 @@ describe('personalStore', () => {
     });
 
     it('should handle generic errors', async () => {
-      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce('Something went wrong');
+      (personalApi.transactions.listRange as jest.Mock).mockRejectedValueOnce('Something went wrong');
 
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -208,7 +234,7 @@ describe('personalStore', () => {
 
   describe('fetchAll', () => {
     it('should fetch all data in parallel', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
       (personalApi.accounts.list as jest.Mock).mockResolvedValueOnce([{ id: '1', name: 'Cash' }]);
       (personalApi.categories.list as jest.Mock).mockResolvedValueOnce([{ id: 'food', name: 'Food' }]);
 
@@ -217,14 +243,14 @@ describe('personalStore', () => {
       });
 
       const state = usePersonalStore.getState();
-      expect(state.transactions).toEqual(mockTransactions);
+      expect(state.transactions).toEqual(newestFirst(mockTransactions));
       expect(state.accounts).toHaveLength(1);
       expect(state.categories).toHaveLength(1);
       expect(state.isLoading).toBe(false);
     });
 
     it('should handle fetchAll errors', async () => {
-      (personalApi.transactions.list as jest.Mock).mockRejectedValueOnce(new Error('API Error'));
+      (personalApi.transactions.listRange as jest.Mock).mockRejectedValueOnce(new Error('API Error'));
 
       await act(async () => {
         await usePersonalStore.getState().fetchAll();
@@ -247,7 +273,7 @@ describe('personalStore', () => {
         date: '2026-02-17', accountId: 'cash', account: 'Cash',
       };
       (personalApi.transactions.create as jest.Mock).mockResolvedValueOnce(created);
-      (personalApi.transactions.list as jest.Mock).mockClear();
+      (personalApi.transactions.listRange as jest.Mock).mockClear();
 
       await act(async () => {
         await usePersonalStore.getState().createTransaction(
@@ -331,7 +357,7 @@ describe('personalStore', () => {
 
   describe('updateTransaction', () => {
     beforeEach(async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
       });
@@ -382,7 +408,7 @@ describe('personalStore', () => {
 
   describe('deleteTransaction', () => {
     beforeEach(async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
       });
@@ -541,7 +567,7 @@ describe('personalStore', () => {
 
   describe('reset', () => {
     it('should reset store to initial state', async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
       
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
@@ -569,7 +595,7 @@ describe('personalStore', () => {
 
   describe('selector logic', () => {
     beforeEach(async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
       await act(async () => {
         await usePersonalStore.getState().fetchTransactions();
       });
@@ -603,7 +629,7 @@ describe('personalStore', () => {
 
   describe('useFilteredTransactions with search', () => {
     beforeEach(async () => {
-      (personalApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
+      (personalApi.transactions.listRange as jest.Mock).mockResolvedValueOnce(mockTransactions);
       (personalApi.categories.list as jest.Mock).mockResolvedValueOnce([
         { id: 'food', name: 'Food', icon: null, color: 'orange' },
         { id: 'salary', name: 'Salary', icon: null, color: 'green' },
@@ -621,7 +647,7 @@ describe('personalStore', () => {
     it('returns all selected-month transactions for empty query', () => {
       const { result } = renderHook(() => useFilteredTransactions());
       // Jan 15 tx is outside the selected month (2026-02)
-      expect(result.current.map((t) => t.id)).toEqual(['2', '3']);
+      expect(result.current.map((t) => t.id)).toEqual(['3', '2']); // newest first
     });
 
     it('filters by description text', () => {
@@ -947,7 +973,19 @@ describe('personalStore', () => {
           // Non-matching transaction (different account)
           { id: 't4', description: 'Other', amount: 999, type: 'expense', category: 'food', accountId: 'acc-unrelated', account: 'Unrelated', date: '2026-02-07' },
         ],
+        // All-time nets from the balance aggregate (the window above may hold
+        // only part of the history — balances never derive from it).
+        accountNet: { 'acc-cash': 900, 'acc-credit': -600, 'acc-unrelated': -999 },
       });
+    });
+
+    it('uses opening balance + all-time net, not the loaded window', () => {
+      act(() => {
+        // An older month not in the window: the aggregate still counts it.
+        usePersonalStore.setState({ transactions: [], accountNet: { 'acc-cash': 900 } });
+      });
+      const { result } = renderHook(() => useComputedBalance('acc-cash'));
+      expect(result.current).toBe(1400);
     });
 
     it('recomputes balance as opening + income − expenses for the matching account', () => {
@@ -973,10 +1011,9 @@ describe('personalStore', () => {
       expect(result.current).toBe(0);
     });
 
-    it('returns opening balance when no transactions match', () => {
-      // Empty the store's transactions
+    it('returns opening balance when the account has no net yet', () => {
       act(() => {
-        usePersonalStore.setState({ transactions: [] });
+        usePersonalStore.setState({ accountNet: {} });
       });
       const { result } = renderHook(() => useComputedBalance('acc-cash'));
       expect(result.current).toBe(500);
@@ -1115,6 +1152,7 @@ describe('personalStore', () => {
           { id: 't2', description: 'Salary', amount: 1000, type: 'income', category: 'salary', accountId: 'acc-cash', account: 'Cash', date: '2026-02-05' },
           { id: 't3', description: 'Groceries', amount: 600, type: 'expense', category: 'food', accountId: 'acc-credit', account: 'Credit Card', date: '2026-02-06' },
         ],
+        accountNet: { 'acc-cash': 900, 'acc-credit': -600 },
       });
     });
 

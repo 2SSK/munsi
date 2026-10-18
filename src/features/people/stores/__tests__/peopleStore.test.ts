@@ -15,7 +15,9 @@ jest.mock('../../api/peopleApi', () => ({
   peopleApi: {
     list: jest.fn(),
     listLedgerRows: jest.fn().mockResolvedValue([]),
+    netByPerson: jest.fn().mockResolvedValue({}),
     getById: jest.fn(),
+    getPerson: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
@@ -178,18 +180,21 @@ describe('peopleStore', () => {
           lastActivity: '2026-02-15',
         },
       };
-      (peopleApi.getById as jest.Mock).mockResolvedValueOnce(personWithStats);
+      void personWithStats;
+      // The person row only — the ledger is loaded by fetchTransactions.
+      (peopleApi.getPerson as jest.Mock).mockResolvedValueOnce(mockPeople[0]);
 
       const result = await act(async () => {
         return usePeopleStore.getState().fetchPerson('person-1');
       });
 
       expect(result).toEqual(mockPeople[0]);
-      expect(peopleApi.getById).toHaveBeenCalledWith('person-1');
+      expect(peopleApi.getPerson).toHaveBeenCalledWith('person-1');
+      expect(peopleApi.getById).not.toHaveBeenCalled();
     });
 
     it('should return null if person not found', async () => {
-      (peopleApi.getById as jest.Mock).mockResolvedValueOnce(null);
+      (peopleApi.getPerson as jest.Mock).mockResolvedValueOnce(null);
 
       const result = await act(async () => {
         return usePeopleStore.getState().fetchPerson('non-existent');
@@ -775,15 +780,11 @@ describe('peopleStore', () => {
       });
     });
 
-    it('should call the API with the patch and refetch ledger, person and list', async () => {
+    it('patches the ledger with the server row and derives the balance from it (no refetch)', async () => {
       const updated: PersonTransaction = { ...mockTransactions[0], description: 'Rent', date: '2026-02-01' };
       (peopleApi.updateTransaction as jest.Mock).mockResolvedValueOnce(updated);
-      (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce([updated, mockTransactions[1]]);
-      (peopleApi.getById as jest.Mock).mockResolvedValueOnce({
-        ...mockPeople[0],
-        balance: 200,
-        stats: { balance: 200, totalCredited: 300, totalDebited: 500, transactionCount: 2, lastActivity: null },
-      });
+      const listCalls = (peopleApi.list as jest.Mock).mock.calls.length;
+      const ledgerCalls = (peopleApi.getTransactions as jest.Mock).mock.calls.length;
 
       let result: PersonTransaction | undefined;
       await act(async () => {
@@ -795,12 +796,14 @@ describe('peopleStore', () => {
 
       expect(peopleApi.updateTransaction).toHaveBeenCalledWith('ptxn-1', { description: 'Rent', date: '2026-02-01' });
       expect(result).toEqual(updated);
-      expect(peopleApi.getTransactions).toHaveBeenLastCalledWith('person-1');
-      expect(peopleApi.getById).toHaveBeenCalledWith('person-1');
-      expect(peopleApi.list).toHaveBeenCalled();
+      expect((peopleApi.getTransactions as jest.Mock).mock.calls.length).toBe(ledgerCalls);
+      expect((peopleApi.list as jest.Mock).mock.calls.length).toBe(listCalls);
+      expect(peopleApi.getPerson).not.toHaveBeenCalled();
       const state = usePeopleStore.getState();
       expect(state.personTransactions['person-1'][0]).toEqual(updated);
+      // debit 500 − credit 300 = they owe you 200
       expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(200);
+      expect(state.netByPerson['person-1']).toBe(200);
     });
 
     it('should roll back and set error when the API fails', async () => {
@@ -848,19 +851,21 @@ describe('peopleStore', () => {
       });
     });
 
-    it('should call the API and refetch ledger, person and list', async () => {
+    it('removes the row and derives the balance from the ledger (no refetch)', async () => {
       (peopleApi.deleteTransaction as jest.Mock).mockResolvedValueOnce(undefined);
-      (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce([mockTransactions[1]]);
+      const listCalls = (peopleApi.list as jest.Mock).mock.calls.length;
+      const ledgerCalls = (peopleApi.getTransactions as jest.Mock).mock.calls.length;
 
       await act(async () => {
         await usePeopleStore.getState().deletePersonTransaction('person-1', 'ptxn-1');
       });
 
       expect(peopleApi.deleteTransaction).toHaveBeenCalledWith('ptxn-1');
-      expect(peopleApi.getTransactions).toHaveBeenLastCalledWith('person-1');
-      expect(peopleApi.getById).toHaveBeenCalledWith('person-1');
-      expect(peopleApi.list).toHaveBeenCalled();
-      expect(usePeopleStore.getState().personTransactions['person-1']).toEqual([mockTransactions[1]]);
+      expect((peopleApi.getTransactions as jest.Mock).mock.calls.length).toBe(ledgerCalls);
+      expect((peopleApi.list as jest.Mock).mock.calls.length).toBe(listCalls);
+      const state = usePeopleStore.getState();
+      expect(state.personTransactions['person-1']).toEqual([mockTransactions[1]]);
+      expect(state.people.find((p) => p.id === 'person-1')?.balance).toBe(500);
     });
 
     it('should roll back and set error when the API fails', async () => {

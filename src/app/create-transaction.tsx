@@ -64,9 +64,8 @@ import { contentColumnStyle } from "@/shared/components/layout/ContentColumn";
 import { useTheme } from "@/providers/ThemeProvider";
 import { FONT_FAMILY, getColors } from "@/shared/theme";
 import { MAX_ATTACHMENTS, useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
-import { usePersonalStore } from "@/features/personal/stores/personalStore";
+import { usePersonalStore, useAccountBalanceMap } from "@/features/personal/stores/personalStore";
 import { useCurrency } from "@/features/settings";
-import { computeAccountBalance } from "@/features/personal/utils";
 import type { CategoryWithIcon } from "@/features/personal/stores/personalStore";
 import type { TransactionFormType } from "@/features/personal/types/transactionForm";
 import {
@@ -385,6 +384,9 @@ export default function CreateTransactionScreen() {
   const accounts = usePersonalStore((state) => state.accounts);
   const categories = usePersonalStore((state) => state.categories);
   const transactions = usePersonalStore((state) => state.transactions);
+  // Live balances from the all-time aggregate (the store only holds a month
+  // window of transactions, so they can't be recomputed from `transactions`).
+  const balanceById = useAccountBalanceMap();
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
   const fetchCategories = usePersonalStore((state) => state.fetchCategories);
   const deleteTransaction = usePersonalStore((state) => state.deleteTransaction);
@@ -706,7 +708,7 @@ export default function CreateTransactionScreen() {
           ? existing.amount
           : 0;
       const after =
-        computeAccountBalance(source, transactions) + refund - Number(formState.amount);
+        (balanceById[source.id] ?? source.balance) + refund - Number(formState.amount);
       if (after < 0) {
         Alert.alert(
           t("transactionForm.goesNegativeTitle", { account: source.name }),
@@ -723,6 +725,7 @@ export default function CreateTransactionScreen() {
     await commit();
   }, [
     accounts,
+    balanceById,
     errors.amount,
     formState.accountId,
     formState.amount,
@@ -854,8 +857,8 @@ export default function CreateTransactionScreen() {
             a.id === formState.fromAccountId ||
             a.id === formState.toAccountId,
         )
-        .map((a) => ({ ...a, balance: computeAccountBalance(a, transactions) })),
-    [accounts, transactions, formState.accountId, formState.fromAccountId, formState.toAccountId],
+        .map((a) => ({ ...a, balance: balanceById[a.id] ?? a.balance })),
+    [accounts, balanceById, formState.accountId, formState.fromAccountId, formState.toAccountId],
   );
   const accountById = useMemo(
     () => new Map(accounts.map((a) => [a.id, a])),
@@ -892,7 +895,7 @@ export default function CreateTransactionScreen() {
         label={label}
         value={account?.name}
         placeholder={t("transactionForm.chooseAccount")}
-        meta={account ? formatMoney(computeAccountBalance(account, transactions)) : undefined}
+        meta={account ? formatMoney(balanceById[account.id] ?? account.balance) : undefined}
         onPress={() => setAccountSheet(mode)}
       />
     );

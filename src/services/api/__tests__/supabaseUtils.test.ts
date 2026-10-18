@@ -6,7 +6,7 @@ import { toServiceError, escapeLike, requireUserId } from '../supabaseUtils';
 import { ServiceError } from '@/services/types';
 
 jest.mock('@/services/supabase/client', () => ({
-  supabase: { auth: { getUser: jest.fn() } },
+  supabase: { auth: { getUser: jest.fn(), getSession: jest.fn() } },
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -93,6 +93,16 @@ describe('escapeLike', () => {
 describe('requireUserId', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  });
+
+  it('prefers the locally stored session (no /auth/v1/user round trip)', async () => {
+    supabase.auth.getSession.mockResolvedValue({
+      data: { session: { user: { id: 'local-user' } } },
+      error: null,
+    });
+    await expect(requireUserId()).resolves.toBe('local-user');
+    expect(supabase.auth.getUser).not.toHaveBeenCalled();
   });
 
   it('returns an explicitly-provided userId without touching auth', async () => {
@@ -112,5 +122,43 @@ describe('requireUserId', () => {
   it('throws UNAUTHORIZED when no user is signed in', async () => {
     supabase.auth.getUser.mockResolvedValue({ data: { user: null }, error: null });
     await expect(requireUserId()).rejects.toMatchObject({ code: 'UNAUTHORIZED', statusCode: 401 });
+  });
+});
+describe('isMissingRpcError', () => {
+  it('recognises PostgREST / Postgres "function does not exist"', () => {
+    const { isMissingRpcError } = jest.requireActual('../supabaseUtils');
+    expect(isMissingRpcError({ code: 'PGRST202' })).toBe(true);
+    expect(isMissingRpcError({ code: '42883' })).toBe(true);
+    expect(isMissingRpcError({ code: '42501' })).toBe(false);
+    expect(isMissingRpcError(null)).toBe(false);
+  });
+});
+
+describe('fetchAllPages', () => {
+  const { fetchAllPages } = jest.requireActual('../supabaseUtils');
+
+  it('pages until a short page comes back (PostgREST max_rows cap)', async () => {
+    const all = Array.from({ length: 5 }, (_, i) => i);
+    const page = jest.fn(async (from: number, to: number) => ({
+      data: all.slice(from, to + 1),
+      error: null,
+    }));
+    await expect(fetchAllPages(page, 'ctx', 2)).resolves.toEqual(all);
+    expect(page.mock.calls).toEqual([
+      [0, 1],
+      [2, 3],
+      [4, 5],
+    ]);
+  });
+
+  it('stops after one request when the first page is short', async () => {
+    const page = jest.fn(async () => ({ data: [1], error: null }));
+    await expect(fetchAllPages(page, 'ctx', 1000)).resolves.toEqual([1]);
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
+  it('maps a page error to a ServiceError', async () => {
+    const page = async () => ({ data: null, error: { code: '42501', message: 'nope' } });
+    await expect(fetchAllPages(page, 'ctx', 10)).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 });

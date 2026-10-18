@@ -1,8 +1,11 @@
 /**
  * People Store — API Routing Tests (Phase 3.2)
  *
- * Proves the people store's server-truth semantics: every write is
- * followed by a refetch, and filters pass through to the api layer.
+ * Proves the people store's request semantics: filters pass through,
+ * concurrent fetches share one request, writes patch the store with the
+ * server row (the ledger → balance/net is derived locally when the ledger is
+ * loaded, refetched only when it isn't), and the people list is never
+ * re-downloaded after a write.
  */
 
 import { act } from '@testing-library/react-native';
@@ -15,7 +18,9 @@ jest.mock('../../api/peopleApi', () => ({
   peopleApi: {
     list: jest.fn(),
     listLedgerRows: jest.fn().mockResolvedValue([]),
+    netByPerson: jest.fn().mockResolvedValue({}),
     getById: jest.fn(),
+    getPerson: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
     delete: jest.fn(),
@@ -59,15 +64,19 @@ describe('peopleStore api routing', () => {
     expect(peopleApi.list).toHaveBeenCalledWith(filters);
   });
 
+  it('shares one request between concurrent fetchPeople calls (preload + tab)', async () => {
+    await act(async () => {
+      await Promise.all([usePeopleStore.getState().fetchPeople(), usePeopleStore.getState().fetchPeople()]);
+    });
+    expect(peopleApi.list).toHaveBeenCalledTimes(1);
+    expect(peopleApi.netByPerson).toHaveBeenCalledTimes(1);
+  });
+
   // ==========================================
-  // Refetch-after-mutate
+  // Writes patch instead of refetching
   // ==========================================
 
-  it('re-fetches the people list after createPerson', async () => {
-    // Screen loads first (list call #1), then the mutation triggers a refetch.
-    (peopleApi.list as jest.Mock)
-      .mockResolvedValueOnce(mockPeople)
-      .mockResolvedValueOnce([newPerson, ...mockPeople]);
+  it('createPerson keeps the server row without refetching the list', async () => {
     (peopleApi.create as jest.Mock).mockResolvedValueOnce(newPerson);
 
     await act(async () => {
@@ -78,12 +87,45 @@ describe('peopleStore api routing', () => {
     });
 
     expect(peopleApi.create).toHaveBeenCalledWith({ name: 'New Person' });
-    // pre-fetch + refetch-after-mutate = two list() calls
-    expect(peopleApi.list).toHaveBeenCalledTimes(2);
-    expect(usePeopleStore.getState().people).toEqual([newPerson, ...mockPeople]);
+    expect(peopleApi.list).toHaveBeenCalledTimes(1);
+    expect(usePeopleStore.getState().people).toEqual([...mockPeople, newPerson]);
   });
 
-  it('re-fetches people and ledger after createPersonTransaction', async () => {
+  it('createPersonTransaction with the ledger loaded: no refetch at all', async () => {
+    usePeopleStore.setState({ people: mockPeople, personTransactions: { 'p-1': [] } });
+    const txn = {
+      id: 'ptxn-1',
+      personId: 'p-1',
+      description: 'Lent money',
+      amount: 100,
+      type: 'debit' as const,
+      date: '2026-02-18',
+      category: 'principal',
+    };
+    (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(txn);
+
+    await act(async () => {
+      await usePeopleStore.getState().createPersonTransaction({
+        personId: 'p-1',
+        description: 'Lent money',
+        amount: 100,
+        type: 'debit',
+        date: '2026-02-18',
+        category: 'principal',
+      });
+    });
+
+    expect(peopleApi.createTransaction).toHaveBeenCalled();
+    expect(peopleApi.getTransactions).not.toHaveBeenCalled();
+    expect(peopleApi.getPerson).not.toHaveBeenCalled();
+    expect(peopleApi.list).not.toHaveBeenCalled();
+    const state = usePeopleStore.getState();
+    expect(state.personTransactions['p-1']).toEqual([txn]);
+    expect(state.people[0]).toMatchObject({ balance: 100, transactionCount: 1 });
+    expect(state.netByPerson['p-1']).toBe(100);
+  });
+
+  it('createPersonTransaction without the ledger loaded: refetches that ledger + person only', async () => {
     usePeopleStore.setState({ people: mockPeople });
     const txn = {
       id: 'ptxn-1',
@@ -95,8 +137,8 @@ describe('peopleStore api routing', () => {
       category: 'principal',
     };
     (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(txn);
-    (peopleApi.list as jest.Mock).mockResolvedValueOnce(mockPeople);
     (peopleApi.getTransactions as jest.Mock).mockResolvedValueOnce([txn]);
+    (peopleApi.getPerson as jest.Mock).mockResolvedValueOnce(mockPeople[0]);
 
     await act(async () => {
       await usePeopleStore.getState().createPersonTransaction({
@@ -109,15 +151,12 @@ describe('peopleStore api routing', () => {
       });
     });
 
-    expect(peopleApi.createTransaction).toHaveBeenCalled();
-    // The post-mutation refetches are the only getTransactions/list calls here.
     expect(peopleApi.getTransactions).toHaveBeenCalledWith('p-1');
-    expect(peopleApi.list).toHaveBeenCalledTimes(1);
-    // ...and the person itself, so person.balance converges with the trigger.
-    expect(peopleApi.getById).toHaveBeenCalledWith('p-1');
+    expect(peopleApi.getPerson).toHaveBeenCalledWith('p-1');
+    expect(peopleApi.list).not.toHaveBeenCalled();
   });
 
-  it('re-fetches people and ledger after recomputeInterest', async () => {
+  it('recomputeInterest refetches only the ledger it could not see', async () => {
     usePeopleStore.setState({
       people: [{ ...mockPeople[0], interestRate: 10 }],
       personTransactions: {},
@@ -132,16 +171,38 @@ describe('peopleStore api routing', () => {
       category: 'interest',
     };
     (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce(interestTxn);
-    (peopleApi.list as jest.Mock).mockResolvedValue(mockPeople);
     (peopleApi.getTransactions as jest.Mock).mockResolvedValue([]);
+    (peopleApi.getPerson as jest.Mock).mockResolvedValue(mockPeople[0]);
 
     await act(async () => {
       await usePeopleStore.getState().recomputeInterest('p-1');
     });
 
     expect(peopleApi.createTransaction).toHaveBeenCalledTimes(1);
-    // The post-mutation refetches are the only getTransactions/list calls here.
     expect(peopleApi.getTransactions).toHaveBeenCalledWith('p-1');
-    expect(peopleApi.list).toHaveBeenCalledTimes(1);
+    expect(peopleApi.list).not.toHaveBeenCalled();
+  });
+
+  it("drops a response that arrives after reset() (previous user's data)", async () => {
+    let release!: (people: Person[]) => void;
+    (peopleApi.list as jest.Mock).mockReturnValueOnce(new Promise<Person[]>((r) => (release = r)));
+
+    const pending = usePeopleStore.getState().fetchPeople();
+    usePeopleStore.getState().reset();
+    await act(async () => {
+      release(mockPeople);
+      await pending;
+    });
+
+    expect(usePeopleStore.getState().people).toEqual([]);
+  });
+
+  it('remembers recently opened people (their ledgers are cached)', async () => {
+    await act(async () => {
+      await usePeopleStore.getState().fetchTransactions('a');
+      await usePeopleStore.getState().fetchTransactions('b');
+      await usePeopleStore.getState().fetchTransactions('a');
+    });
+    expect(usePeopleStore.getState().recentPersonIds).toEqual(['a', 'b']);
   });
 });

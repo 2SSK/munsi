@@ -17,6 +17,7 @@ export {
   useFilteredTransactions,
   useIsLoading,
   useComputedBalance,
+  useAccountBalanceMap,
   type PersonalState,
   type CategoryWithIcon,
 } from './personalStore';

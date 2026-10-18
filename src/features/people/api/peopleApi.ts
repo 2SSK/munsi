@@ -34,7 +34,7 @@ import type {
 } from '../types';
 import { apiPeopleService } from '@/services/api';
 import type { PersonEntity } from '@/services/types';
-import { calculatePersonStats, type PersonLedgerRow } from '../utils';
+import { calculatePersonStats, computeNetByPerson, type PersonLedgerRow } from '../utils';
 
 /** Person plus the service's phone-not-saved write signal. */
 function toSaveResult(person: PersonEntity): PersonSaveResult {
@@ -112,6 +112,30 @@ const peopleApi = {
       ...toPersonFromEntity(person),
       stats: calculatePersonStats(transactions),
     };
+  },
+
+  /**
+   * The person row only (no ledger) — the detail screen loads the ledger
+   * separately, so getById() used to download it twice.
+   */
+  async getPerson(id: string): Promise<Person | null> {
+    const person = await apiPeopleService.getById(undefined, id);
+    return person ? toPersonFromEntity(person) : null;
+  },
+
+  /**
+   * Net balance per person (positive = they owe you): summed in SQL by
+   * `person_net_balances()` (migration 018); falls back to netting every
+   * ledger row client-side while that RPC is not deployed.
+   */
+  async netByPerson(): Promise<Record<string, number>> {
+    const rows = await apiPeopleService.listNetBalances();
+    if (rows) {
+      const net: Record<string, number> = {};
+      for (const row of rows) net[row.personId] = row.net;
+      return net;
+    }
+    return computeNetByPerson(await apiPeopleService.listLedgerRows());
   },
 
   /**

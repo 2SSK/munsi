@@ -46,7 +46,15 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
-import { requireUserId, toServiceError, escapeLike } from './supabaseUtils';
+import { requireUserId, toServiceError, escapeLike, fetchAllPages, isMissingRpcError } from './supabaseUtils';
+
+/** Set once `person_net_balances()` is known to be missing (migration 018). */
+let netRpcMissing = false;
+
+/** Test hook. */
+export function __resetNetRpcForTests(): void {
+  netRpcMissing = false;
+}
 
 const PERSON_TRANSACTION_CATEGORIES: PersonTransactionCategory[] = [
   'principal',
@@ -341,21 +349,47 @@ export class ApiPeopleService implements IPeopleService {
   async listLedgerRows(userId?: string): Promise<PersonLedgerRowEntity[]> {
     const uid = await requireUserId(userId);
 
-    const { data, error } = await supabase
-      .from('people_transactions')
-      .select('person_id, type, amount')
-      .eq('user_id', uid);
-
-    if (error) {
-      throw toServiceError(error, 'PeopleService.listLedgerRows');
-    }
-    return ((data ?? []) as unknown as Array<Pick<PersonTransactionRow, 'person_id' | 'type' | 'amount'>>).map(
+    // Paged: an unpaged select is silently capped at PostgREST's max_rows.
+    const data = await fetchAllPages<Pick<PersonTransactionRow, 'person_id' | 'type' | 'amount'>>(
+      (from, to) =>
+        supabase
+          .from('people_transactions')
+          .select('person_id, type, amount')
+          .eq('user_id', uid)
+          .order('id', { ascending: true })
+          .range(from, to),
+      'PeopleService.listLedgerRows'
+    );
+    return data.map(
       (row) => ({
         personId: row.person_id,
         type: row.type === 'debit' ? 'debit' : 'credit',
         amount: Number(row.amount),
       })
     );
+  }
+
+  /**
+   * Net balance per person in the app sign (positive = they owe you), summed
+   * in SQL by `person_net_balances()` (migration 018, SECURITY INVOKER). One
+   * tiny response instead of every ledger row. Returns null when the RPC is
+   * not deployed yet so the caller can fall back to listLedgerRows().
+   */
+  async listNetBalances(): Promise<Array<{ personId: string; net: number }> | null> {
+    if (netRpcMissing) return null;
+    const { data, error } = await supabase.rpc('person_net_balances');
+    if (error) {
+      if (isMissingRpcError(error)) {
+        netRpcMissing = true;
+        console.warn('[People] person_net_balances() missing (apply migration 018); using ledger rows');
+        return null;
+      }
+      throw toServiceError(error, 'PeopleService.listNetBalances');
+    }
+    return ((data ?? []) as Array<{ person_id: string; net: number | string }>).map((row) => ({
+      personId: row.person_id,
+      net: 0 + Math.round(Number(row.net) * 100) / 100,
+    }));
   }
 
   /**

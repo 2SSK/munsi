@@ -54,6 +54,9 @@ import { usePeopleStore } from "@/features/people/stores/peopleStore";
 import { useBusinessStore } from "@/features/business/stores/businessStore";
 import useCategoryStore from "@/features/categories/stores/useCategoryStore";
 import { supabase } from "@/services/supabase/client";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { personalCache } from "@/features/personal/stores/personalStore";
+import { peopleCache } from "@/features/people/stores/peopleStore";
 import { consumePendingOAuthCallback, subscribeAuthFlow } from "@/services/auth";
 
 const mockAuth = supabase.auth as any;
@@ -472,6 +475,51 @@ describe("AuthProvider", () => {
       });
 
       expectStoresEmpty();
+    });
+
+    it("clears the persisted store caches on sign-out (shared device)", async () => {
+      mockAuth.getSession.mockResolvedValue({ data: { session: makeSession() }, error: null });
+      await personalCache.writeNow("user-123", {
+        transactions: [], accounts: [{ id: "a1" } as any], categories: [], accountNet: {}, loadedFrom: null,
+      });
+      await peopleCache.writeNow("user-123", { people: [], netByPerson: {}, personTransactions: {}, recentPersonIds: [] });
+      await AsyncStorage.setItem("munsi:accounts-cache:v1", "{}");
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+
+      await act(async () => {
+        await result.current.signOut();
+      });
+
+      await waitFor(async () => {
+        const keys = await AsyncStorage.getAllKeys();
+        expect(keys.filter((k) => k.startsWith("munsi:cache:"))).toEqual([]);
+        expect(keys).not.toContain("munsi:accounts-cache:v1");
+      });
+    });
+
+    it("on a direct account switch keeps only the incoming user's cache", async () => {
+      const fire = captureAuthListener();
+      mockAuth.getSession.mockResolvedValue({ data: { session: makeSession() }, error: null });
+      await personalCache.writeNow("user-123", {
+        transactions: [], accounts: [], categories: [], accountNet: {}, loadedFrom: null,
+      });
+      await personalCache.writeNow("user-456", {
+        transactions: [], accounts: [{ id: "mine" } as any], categories: [], accountNet: {}, loadedFrom: null,
+      });
+      const { result } = renderHook(() => useAuth(), { wrapper });
+      await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
+
+      const other = makeSession();
+      (other.user as any).id = "user-456";
+      act(() => {
+        fire("SIGNED_IN", other);
+      });
+
+      await waitFor(async () => {
+        await expect(personalCache.read("user-123")).resolves.toBeNull();
+      });
+      await expect(personalCache.read("user-456")).resolves.toMatchObject({ accounts: [{ id: "mine" }] });
     });
 
     it("clears the app passcode so the next user isn't locked out", async () => {

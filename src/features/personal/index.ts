@@ -43,6 +43,7 @@ export {
   useFilteredTransactions as useStoreFilteredTransactions,
   useIsLoading,
   useComputedBalance,
+  useAccountBalanceMap,
   type PersonalState,
   type CategoryWithIcon,
 } from './stores';

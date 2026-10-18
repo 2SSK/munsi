@@ -678,6 +678,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_balance_deltas: {
+        Args: never
+        Returns: {
+          account_id: string
+          net: number
+        }[]
+      }
       get_dashboard_stats: {
         Args: never
         Returns: {
@@ -706,6 +713,13 @@ export type Database = {
           person_name: string
           total_borrowed: number
           total_lent: number
+        }[]
+      }
+      person_net_balances: {
+        Args: never
+        Returns: {
+          net: number
+          person_id: string
         }[]
       }
       get_spending_trend: {

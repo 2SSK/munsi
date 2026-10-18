@@ -1,8 +1,9 @@
 /**
  * Business Store — API Routing Tests (Phase 3.2)
  *
- * Proves the business store's server-truth semantics: every write is
- * followed by a refetch, and filters pass through to the api layer.
+ * Proves the business store's request semantics: filters pass through,
+ * concurrent fetches share one request, and writes patch the store with the
+ * server row (no list refetch — stats are derived from the rows).
  */
 
 import { act } from '@testing-library/react-native';
@@ -91,7 +92,27 @@ describe('businessStore api routing', () => {
   // Refetch-after-mutate
   // ==========================================
 
-  it('re-fetches the transaction list after createTransaction', async () => {
+  it('shares one request between concurrent fetchAll calls', async () => {
+    (businessApi.businesses.list as jest.Mock).mockResolvedValue(mockBusinesses);
+    (businessApi.transactions.list as jest.Mock).mockResolvedValue(mockTransactions);
+    await act(async () => {
+      await Promise.all([useBusinessStore.getState().fetchAll(), useBusinessStore.getState().fetchAll()]);
+    });
+    expect(businessApi.businesses.list).toHaveBeenCalledTimes(1);
+    expect(businessApi.transactions.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('a per-business fetch replaces only that business\'s rows', async () => {
+    const other = { ...mockTransactions[0], id: 'x', businessId: 'b-other' };
+    useBusinessStore.setState({ transactions: [...mockTransactions, other] });
+    (businessApi.transactions.list as jest.Mock).mockResolvedValueOnce([]);
+    await act(async () => {
+      await useBusinessStore.getState().fetchTransactions('b-1');
+    });
+    expect(useBusinessStore.getState().transactions.map((t) => t.id)).toContain('x');
+  });
+
+  it('createTransaction swaps in the server row without refetching the list', async () => {
     const created: BusinessTransaction = {
       id: 't-new',
       businessId: 'b-1',
@@ -102,10 +123,7 @@ describe('businessStore api routing', () => {
       category: 'sales',
       createdAt: '2026-02-18T00:00:00.000Z',
     };
-    // Screen loads first (list call #1), then the mutation triggers a refetch.
-    (businessApi.transactions.list as jest.Mock)
-      .mockResolvedValueOnce(mockTransactions)
-      .mockResolvedValueOnce([created, ...mockTransactions]);
+    (businessApi.transactions.list as jest.Mock).mockResolvedValueOnce(mockTransactions);
     (businessApi.transactions.create as jest.Mock).mockResolvedValueOnce(created);
 
     await act(async () => {
@@ -123,15 +141,15 @@ describe('businessStore api routing', () => {
     });
 
     expect(businessApi.transactions.create).toHaveBeenCalled();
-    // pre-fetch + refetch-after-mutate = two list() calls
-    expect(businessApi.transactions.list).toHaveBeenCalledTimes(2);
+    // only the screen's initial load — no refetch after the write
+    expect(businessApi.transactions.list).toHaveBeenCalledTimes(1);
     expect(useBusinessStore.getState().transactions).toEqual([
       created,
       ...mockTransactions,
     ]);
   });
 
-  it('re-fetches businesses and transactions after deleteBusiness', async () => {
+  it('deleteBusiness removes it and its cascaded rows locally (no refetch)', async () => {
     useBusinessStore.setState({ businesses: mockBusinesses, transactions: mockTransactions });
     (businessApi.businesses.delete as jest.Mock).mockResolvedValueOnce(undefined);
     (businessApi.businesses.list as jest.Mock).mockResolvedValueOnce([]);
@@ -142,9 +160,8 @@ describe('businessStore api routing', () => {
     });
 
     expect(businessApi.businesses.delete).toHaveBeenCalledWith('b-1');
-    // The post-mutation refetches are the only list calls in this test.
-    expect(businessApi.businesses.list).toHaveBeenCalledTimes(1);
-    expect(businessApi.transactions.list).toHaveBeenCalledTimes(1);
+    expect(businessApi.businesses.list).not.toHaveBeenCalled();
+    expect(businessApi.transactions.list).not.toHaveBeenCalled();
     expect(useBusinessStore.getState().businesses).toEqual([]);
     expect(useBusinessStore.getState().transactions).toEqual([]);
   });

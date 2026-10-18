@@ -44,6 +44,8 @@ import {
   computeNetBalance,
   computeNetByPerson,
 } from '../utils';
+import { createInflight } from '@/shared/utils/inflight';
+import { createPersistedCache } from '@/shared/utils/persistedCache';
 
 // ==========================================
 // Types
@@ -64,8 +66,13 @@ export interface PeopleState {
    * 014. A missing entry means no ledger rows (settled).
    */
   netByPerson: Record<string, number>;
+  /**
+   * Most recently opened people (newest first, capped). Their ledgers are
+   * kept in the persisted cache so reopening them is instant.
+   */
+  recentPersonIds: string[];
 
-  // Loading states
+  // Loading states — true only when there is nothing cached to show
   isLoading: boolean;
   isLoadingPeople: boolean;
   isLoadingTransactions: boolean;
@@ -112,8 +119,9 @@ export interface PeopleState {
 const initialState = {
   people: [],
   selectedPersonId: null,
-  personTransactions: {},
-  netByPerson: {},
+  personTransactions: {} as Record<string, PersonTransaction[]>,
+  netByPerson: {} as Record<string, number>,
+  recentPersonIds: [] as string[],
   isLoading: false,
   isLoadingPeople: false,
   isLoadingTransactions: false,
@@ -171,18 +179,52 @@ function shiftNet(
   return { ...net, [personId]: 0 + roundMoney((net[personId] ?? 0) + delta) };
 }
 
+/** De-duplicates concurrent fetches (preload + tab mount + focus). */
+const inflight = createInflight();
+
+/** Bumped by reset(): responses from a previous session are dropped. */
+let sessionEpoch = 0;
+
+/** How many recently opened ledgers the cache keeps. */
+export const RECENT_PEOPLE_LIMIT = 10;
+
+/** `ids` with `id` moved to the front, capped. */
+function bumpRecent(ids: string[], id: string): string[] {
+  return [id, ...ids.filter((x) => x !== id)].slice(0, RECENT_PEOPLE_LIMIT);
+}
+
 /**
- * After any ledger write: reload the ledger, the person (so person.balance
- * converges with the sync_person_balance trigger) and the people list.
- * Failures are already recorded in `error` by each fetch.
+ * After a ledger write the server row is already in the ledger, which is the
+ * person's complete history — so the person's balance, count and net follow
+ * from it locally (the same arithmetic as the sync_person_balance trigger and
+ * person_net_balances()). Replaces the old ledger + person + people-list
+ * refetch (5 sequential requests per write). Falls back to refetching when the
+ * ledger wasn't fully loaded BEFORE the write (an optimistic insert into an
+ * unloaded ledger is not the person's history).
  */
-async function refetchAfterWrite(
+async function convergeAfterWrite(
   get: () => PeopleState,
-  personId: string
+  set: (partial: (state: PeopleState) => Partial<PeopleState>, replace: false, action: string) => void,
+  personId: string,
+  ledgerWasLoaded: boolean
 ): Promise<void> {
-  await get().fetchTransactions(personId);
-  await get().fetchPerson(personId);
-  await get().fetchPeople();
+  const ledger = get().personTransactions[personId];
+  if (!ledger || !ledgerWasLoaded) {
+    await get().fetchTransactions(personId);
+    await get().fetchPerson(personId);
+    return;
+  }
+  const net = computeNetBalance(ledger);
+  set(
+    (state) => ({
+      people: state.people.map((p) =>
+        p.id === personId ? { ...p, balance: net, transactionCount: ledger.length } : p
+      ),
+      netByPerson: { ...state.netByPerson, [personId]: net },
+    }),
+    false,
+    'ledger/converge'
+  );
 }
 
 // ==========================================
@@ -199,28 +241,35 @@ export const usePeopleStore = create<PeopleState>()(
       // ==========================================
 
       fetchPeople: async (filters?: PersonFilters) => {
-        set({ isLoadingPeople: true, error: null }, false, 'fetchPeople/start');
+        const epoch = sessionEpoch;
+        set({ isLoadingPeople: get().people.length === 0, error: null }, false, 'fetchPeople/start');
 
         try {
           // Filters pass through to the api layer, applied server-side
-          // (type/search as params to list()).
-          // One extra query for every ledger row, netted per person. Its
-          // failure must not hide the list, so it is caught on its own.
-          const [people, ledgerRows] = await Promise.all([
-            peopleApi.list(filters),
-            peopleApi.listLedgerRows().catch((ledgerError: unknown) => {
-              console.error('[People] Fetch ledger rows failed:', ledgerError);
+          // (type/search as params to list()). The net per person is one
+          // aggregate query (person_net_balances); its failure must not hide
+          // the list, so it is caught on its own.
+          const key = filters ? `people:${JSON.stringify(filters)}` : 'people';
+          const [people, netByPerson] = await Promise.all([
+            inflight.run(key, () => peopleApi.list(filters)),
+            inflight.run('net', () => peopleApi.netByPerson()).catch((netError: unknown) => {
+              console.error('[People] Fetch net balances failed:', netError);
               return null;
             }),
           ]);
+          if (epoch !== sessionEpoch) return;
           set(
-            ledgerRows
-              ? { people, netByPerson: computeNetByPerson(ledgerRows), isLoadingPeople: false }
-              : { people, isLoadingPeople: false },
+            (state) => ({
+              // Optimistic rows the server can't know about yet stay listed.
+              people: [...people, ...state.people.filter((p) => p.id.startsWith('temp_'))],
+              ...(netByPerson ? { netByPerson } : {}),
+              isLoadingPeople: false,
+            }),
             false,
             'fetchPeople/success'
           );
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[People] Fetch people failed:', error);
           const errorMessage = getErrorMessage(error);
           set(
@@ -232,13 +281,14 @@ export const usePeopleStore = create<PeopleState>()(
       },
 
       fetchPerson: async (id: string) => {
+        const epoch = sessionEpoch;
         set({ error: null }, false, 'fetchPerson/start');
 
         try {
-          const personWithStats = await peopleApi.getById(id);
-          if (personWithStats) {
-            const { stats, ...person } = personWithStats;
-
+          // The person row only: the ledger is fetched by fetchTransactions.
+          const person = await inflight.run(`person:${id}`, () => peopleApi.getPerson(id));
+          if (epoch !== sessionEpoch) return null;
+          if (person) {
             // Update or add person to list
             set(
               (state) => ({
@@ -254,6 +304,7 @@ export const usePeopleStore = create<PeopleState>()(
           }
           return null;
         } catch (error) {
+          if (epoch !== sessionEpoch) return null;
           console.error('[People] Fetch person failed:', error);
           const errorMessage = getErrorMessage(error);
           set({ error: errorMessage }, false, 'fetchPerson/error');
@@ -262,19 +313,31 @@ export const usePeopleStore = create<PeopleState>()(
       },
 
       fetchTransactions: async (personId: string) => {
+        const epoch = sessionEpoch;
         set(
-          { isLoadingTransactions: true, error: null },
+          (state) => ({
+            isLoadingTransactions: !state.personTransactions[personId],
+            error: null,
+            recentPersonIds: bumpRecent(state.recentPersonIds, personId),
+          }),
           false,
           'fetchTransactions/start'
         );
 
         try {
-          const transactions = await peopleApi.getTransactions(personId);
+          const transactions = await inflight.run(`ledger:${personId}`, () =>
+            peopleApi.getTransactions(personId)
+          );
+          if (epoch !== sessionEpoch) return;
           set(
             (state) => ({
               personTransactions: {
                 ...state.personTransactions,
-                [personId]: transactions,
+                [personId]: [
+                  // Optimistic entries the response predates stay visible.
+                  ...(state.personTransactions[personId] ?? []).filter((t) => t.id.startsWith('temp_')),
+                  ...transactions,
+                ],
               },
               // A freshly loaded ledger is the most precise net for this person.
               netByPerson: {
@@ -287,6 +350,7 @@ export const usePeopleStore = create<PeopleState>()(
             'fetchTransactions/success'
           );
         } catch (error) {
+          if (epoch !== sessionEpoch) return;
           console.error('[People] Fetch transactions failed:', error);
           const errorMessage = getErrorMessage(error);
           set(
@@ -337,8 +401,7 @@ export const usePeopleStore = create<PeopleState>()(
             'createPerson/success'
           );
 
-          // server is the source of truth — re-fetch the people list.
-          await get().fetchPeople();
+          // The insert returns the server row — no people-list refetch.
 
           // Caller shows phoneNotSaved (i18n key people.phoneNotSavedBody) if set.
           return result;
@@ -401,9 +464,7 @@ export const usePeopleStore = create<PeopleState>()(
             'updatePerson/success'
           );
 
-          // Re-fetch the people list to converge with server truth.
-          await get().fetchPeople();
-
+          // The update returns the server row — no people-list refetch.
           return result;
         } catch (error) {
           console.error('[People] Update person failed:', error);
@@ -437,6 +498,7 @@ export const usePeopleStore = create<PeopleState>()(
             people: state.people.filter((p) => p.id !== id),
             selectedPersonId:
               state.selectedPersonId === id ? null : state.selectedPersonId,
+            recentPersonIds: state.recentPersonIds.filter((pid) => pid !== id),
             personTransactions: Object.fromEntries(
               Object.entries(state.personTransactions).filter(
                 ([pid]) => pid !== id
@@ -452,9 +514,8 @@ export const usePeopleStore = create<PeopleState>()(
 
         try {
           await peopleApi.delete(id);
-          // Success - person already removed. Re-fetch the people
-          // list (server may have cascaded dependent rows / recomputed stats).
-          await get().fetchPeople();
+          // Success - the person, their ledger and net are already removed
+          // locally (the DB cascades the same rows); no list refetch.
 
         } catch (error) {
           console.error('[People] Delete person failed:', error);
@@ -488,6 +549,7 @@ export const usePeopleStore = create<PeopleState>()(
 
       recomputeInterest: async (personId: string) => {
         const { people, personTransactions } = get();
+        const ledgerWasLoaded = personId in personTransactions;
         const person = people.find((p) => p.id === personId);
         if (!person) {
           throw new Error(`Person ${personId} not found`);
@@ -553,8 +615,8 @@ export const usePeopleStore = create<PeopleState>()(
           'recomputeInterest/success'
         );
 
-        // server recomputed balances/ledger — re-fetch to converge.
-        await refetchAfterWrite(get, personId);
+        // The ledger now holds the server row — derive balance/net from it.
+        await convergeAfterWrite(get, set, personId, ledgerWasLoaded);
 
         return transaction;
       },
@@ -567,6 +629,7 @@ export const usePeopleStore = create<PeopleState>()(
         data: CreatePersonTransactionInput
       ) => {
         const { people, personTransactions, netByPerson } = get();
+        const ledgerWasLoaded = data.personId in personTransactions;
 
         // Optimistic entry (temp id until the API confirms)
         const tempId = `temp_ptxn_${Date.now()}`;
@@ -627,9 +690,8 @@ export const usePeopleStore = create<PeopleState>()(
             'createPersonTransaction/success'
           );
 
-          // server is the source of truth — re-fetch the person's
-          // ledger, the person and the people list (balance recomputed).
-          await refetchAfterWrite(get, data.personId);
+          // The ledger now holds the server row — derive balance/net from it.
+          await convergeAfterWrite(get, set, data.personId, ledgerWasLoaded);
 
           return txn;
         } catch (error) {
@@ -711,8 +773,9 @@ export const usePeopleStore = create<PeopleState>()(
             'updatePersonTransaction/success'
           );
 
-          // Balance is recomputed server-side — converge ledger/person/list.
-          await refetchAfterWrite(get, personId);
+          // The ledger now holds the server row — derive balance/net from it.
+          // (An update needs the row in the ledger, so the ledger is loaded.)
+          await convergeAfterWrite(get, set, personId, true);
 
           return txn;
         } catch (error) {
@@ -778,8 +841,8 @@ export const usePeopleStore = create<PeopleState>()(
         try {
           await peopleApi.deleteTransaction(transactionId);
 
-          // Balance is recomputed server-side — converge ledger/person/list.
-          await refetchAfterWrite(get, personId);
+          // The ledger already dropped the row — derive balance/net from it.
+          await convergeAfterWrite(get, set, personId, previous !== undefined);
         } catch (error) {
           console.error('[People] Delete transaction failed:', error);
 
@@ -811,6 +874,8 @@ export const usePeopleStore = create<PeopleState>()(
       // ==========================================
 
       reset: () => {
+        sessionEpoch += 1;
+        inflight.clear();
         set(initialState, false, 'reset');
       },
 
@@ -821,6 +886,49 @@ export const usePeopleStore = create<PeopleState>()(
     { name: 'PeopleStore' }
   )
 );
+
+// ==========================================
+// Persisted cache (stale-while-revalidate)
+// ==========================================
+
+/** Data that survives a restart: the list, nets and recently opened ledgers. */
+export interface PeopleCacheData {
+  people: Person[];
+  netByPerson: Record<string, number>;
+  personTransactions: Record<string, PersonTransaction[]>;
+  recentPersonIds: string[];
+}
+
+export const peopleCache = createPersistedCache<PeopleCacheData>({ name: 'people', version: 1 });
+
+const isTemp = (row: { id: string }) => row.id.startsWith('temp_');
+
+export function selectPeopleCache(state: PeopleState): PeopleCacheData {
+  const personTransactions: Record<string, PersonTransaction[]> = {};
+  for (const id of state.recentPersonIds) {
+    const ledger = state.personTransactions[id];
+    if (ledger) personTransactions[id] = ledger.filter((t) => !isTemp(t));
+  }
+  return {
+    people: state.people.filter((p) => !isTemp(p)),
+    netByPerson: state.netByPerson,
+    personTransactions,
+    recentPersonIds: state.recentPersonIds,
+  };
+}
+
+export function applyPeopleCache(data: PeopleCacheData): Partial<PeopleState> {
+  return {
+    people: data.people ?? [],
+    netByPerson: data.netByPerson ?? {},
+    personTransactions: data.personTransactions ?? {},
+    recentPersonIds: data.recentPersonIds ?? [],
+  };
+}
+
+export function watchPeopleCache(state: PeopleState): unknown[] {
+  return [state.people, state.netByPerson, state.personTransactions, state.recentPersonIds];
+}
 
 // ==========================================
 // Selector Hooks

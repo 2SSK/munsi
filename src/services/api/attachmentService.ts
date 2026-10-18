@@ -9,9 +9,10 @@
  * - Metadata: one row per file in `public.attachments` (001_init_schema.sql),
  *   owner-only via RLS.
  * - Reads: the bucket is private, so list() returns short-lived signed URLs.
- * - No image resizing (expo-image-manipulator is not installed); the picker
- *   already re-encodes at quality 0.8, and files over MAX_ATTACHMENT_BYTES are
- *   rejected before reading them into memory.
+ * - Photos are compressed before upload (imageCompression: long side ≤
+ *   1600px, JPEG q0.7 — typically ~10× smaller); PDFs pass through. The
+ *   MAX_ATTACHMENT_BYTES guard applies to the file actually uploaded, before
+ *   it is read into memory.
  *
  * @module services/api/attachmentService
  */
@@ -24,6 +25,7 @@ import type {
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
 import { toServiceError } from './supabaseUtils';
+import { compressReceiptImage } from './imageCompression';
 
 export const ATTACHMENTS_BUCKET = 'attachments';
 
@@ -63,6 +65,8 @@ export interface ReadableFile {
 export interface AttachmentServiceDeps {
   openFile?: (uri: string) => ReadableFile;
   generateId?: () => string;
+  /** Returns the URI to upload (compressed copy, or the input). */
+  compress?: (uri: string) => Promise<string>;
 }
 
 function defaultOpenFile(uri: string): ReadableFile {
@@ -110,13 +114,17 @@ export function toAttachment(row: AttachmentRow, url: string | null = null): Att
 export class ApiAttachmentService implements IAttachmentService {
   private readonly openFile: (uri: string) => ReadableFile;
   private readonly generateId: () => string;
+  private readonly compress: (uri: string) => Promise<string>;
 
   constructor(deps: AttachmentServiceDeps = {}) {
     this.openFile = deps.openFile ?? defaultOpenFile;
     this.generateId = deps.generateId ?? defaultGenerateId;
+    this.compress = deps.compress ?? ((uri) => compressReceiptImage(uri));
   }
 
-  async upload(localUri: string, { userId, transactionId }: UploadAttachmentParams): Promise<AttachmentEntity> {
+  async upload(pickedUri: string, { userId, transactionId }: UploadAttachmentParams): Promise<AttachmentEntity> {
+    // Shrink photos first; the size guard below checks what is uploaded.
+    const localUri = await this.compress(pickedUri);
     const file = this.openFile(localUri);
     const size = file.size ?? 0;
     if (size > MAX_ATTACHMENT_BYTES) {

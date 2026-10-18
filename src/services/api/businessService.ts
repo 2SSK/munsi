@@ -26,7 +26,15 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
-import { requireUserId, toServiceError, escapeLike } from './supabaseUtils';
+import { requireUserId, toServiceError, escapeLike, fetchAllPages } from './supabaseUtils';
+
+/** Only the columns toBusiness() maps (lists). */
+const BUSINESS_LIST_SELECT =
+  'id, name, type, description, monthly_income, total_income, transaction_count, last_activity, created_at, is_active';
+
+/** Only the columns toBusinessTransaction() maps (lists). */
+const BUSINESS_TRANSACTION_LIST_SELECT =
+  'id, business_id, description, amount, type, category_id, occurred_at, created_at';
 
 const BUSINESS_TYPE_VALUES = ['salary', 'business', 'freelance', 'investment', 'rental', 'other'];
 
@@ -97,7 +105,7 @@ export class ApiBusinessService implements IBusinessService {
   async listBusinesses(userId?: string, params?: BusinessListParams): Promise<BusinessEntity[]> {
     const uid = await requireUserId(userId);
 
-    let query = supabase.from('businesses').select('*').eq('user_id', uid);
+    let query = supabase.from('businesses').select(BUSINESS_LIST_SELECT).eq('user_id', uid);
 
     if (params?.type) query = query.eq('type', params.type);
     if (params?.isActive !== undefined) query = query.eq('is_active', params.isActive);
@@ -224,20 +232,26 @@ export class ApiBusinessService implements IBusinessService {
   ): Promise<BusinessTransactionEntity[]> {
     const uid = await requireUserId(userId);
 
-    let query = supabase.from('business_transactions').select('*').eq('user_id', uid);
+    const build = () => {
+      let query = supabase
+        .from('business_transactions')
+        .select(BUSINESS_TRANSACTION_LIST_SELECT)
+        .eq('user_id', uid);
 
-    if (params?.businessId) query = query.eq('business_id', params.businessId);
-    if (params?.type) query = query.eq('type', params.type);
-    if (params?.startDate) query = query.gte('occurred_at', params.startDate);
-    if (params?.endDate) query = query.lte('occurred_at', params.endDate);
+      if (params?.businessId) query = query.eq('business_id', params.businessId);
+      if (params?.type) query = query.eq('type', params.type);
+      if (params?.startDate) query = query.gte('occurred_at', params.startDate);
+      if (params?.endDate) query = query.lte('occurred_at', params.endDate);
 
-    query = query.order('occurred_at', { ascending: false });
+      return query.order('occurred_at', { ascending: false }).order('id', { ascending: false });
+    };
 
-    const { data, error } = await query;
-    if (error) {
-      throw toServiceError(error, 'BusinessService.listTransactions');
-    }
-    return ((data ?? []) as unknown as BusinessTransactionRow[]).map(toBusinessTransaction);
+    // Paged past PostgREST's max_rows cap (an unpaged select truncates at 1000).
+    const data = await fetchAllPages<BusinessTransactionRow>(
+      (from, to) => build().range(from, to),
+      'BusinessService.listTransactions'
+    );
+    return data.map(toBusinessTransaction);
   }
 
   /**

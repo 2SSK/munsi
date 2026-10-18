@@ -22,8 +22,13 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
-import { requireUserId, toServiceError } from './supabaseUtils';
+import { requireUserId, toServiceError, fetchAllPages, isMissingRpcError } from './supabaseUtils';
 
+/**
+ * Only the columns the app maps. The `categories(name)` embed was dropped:
+ * toTransaction never read it (the UI resolves names from the category store),
+ * so it only cost a join per row.
+ */
 const TRANSACTION_SELECT = [
   'id',
   'description',
@@ -33,9 +38,36 @@ const TRANSACTION_SELECT = [
   'account_id',
   'occurred_at',
   'metadata',
-  'categories(name)',
   'accounts(name)',
 ].join(', ');
+
+/** Light columns for the client-side balance fallback (no joins). */
+const BALANCE_FALLBACK_SELECT = 'account_id, type, amount, metadata';
+
+/**
+ * Set once `account_balance_deltas()` is known to be missing (migration 018
+ * not applied), so the session stops asking for it.
+ */
+let balanceRpcMissing = false;
+
+/** Test hook. */
+export function __resetBalanceRpcForTests(): void {
+  balanceRpcMissing = false;
+}
+
+/** Row of the balance RPC (numeric arrives as a string from PostgREST). */
+export interface AccountNetRowDTO {
+  account_id: string;
+  net: number | string;
+}
+
+/** Light row for the fallback computation. */
+export interface AccountLightRowDTO {
+  account_id: string;
+  type: string;
+  amount: number | string;
+  metadata: { transfer_direction?: 'in' | 'out' } | null;
+}
 
 /**
  * Shape of a joined transactions row as returned by PostgREST
@@ -50,7 +82,6 @@ type TransactionRow = {
   account_id: string | null;
   occurred_at: string;
   metadata?: { transfer_id?: string; transfer_direction?: 'in' | 'out' } | null;
-  categories: { name: string } | null;
   accounts: { name: string } | null;
 };
 
@@ -105,18 +136,6 @@ export class ApiTransactionService implements ITransactionService {
   async list(params: TransactionListParams): Promise<Transaction[]> {
     const userId = await requireUserId();
 
-    let query = supabase
-      .from('transactions')
-      .select(TRANSACTION_SELECT)
-      .eq('user_id', userId)
-      .eq('is_deleted', false);
-
-    if (params.accountId) query = query.eq('account_id', params.accountId);
-    if (params.category) query = query.eq('category_id', params.category);
-    if (params.type) query = query.eq('type', params.type);
-    if (params.startDate) query = query.gte('occurred_at', params.startDate);
-    if (params.endDate) query = query.lte('occurred_at', params.endDate);
-
     // Map seam sort keys onto real columns ('date' -> occurred_at). Only
     // whitelisted values reach PostgREST — an unknown string would otherwise
     // be echoed into ORDER BY and 400.
@@ -126,20 +145,79 @@ export class ApiTransactionService implements ITransactionService {
       created_at: 'created_at',
     };
     const sortColumn = SORT_COLUMNS[params.sortBy ?? 'date'] ?? 'occurred_at';
-    const sortOrder = params.sortOrder ?? 'desc';
-    query = query.order(sortColumn, { ascending: sortOrder === 'asc' });
+    const ascending = (params.sortOrder ?? 'desc') === 'asc';
 
-    if (params.limit !== undefined && params.offset !== undefined) {
-      query = query.range(params.offset, params.offset + params.limit - 1);
-    } else if (params.limit !== undefined) {
-      query = query.limit(params.limit);
+    const build = () => {
+      let query = supabase
+        .from('transactions')
+        .select(TRANSACTION_SELECT)
+        .eq('user_id', userId)
+        .eq('is_deleted', false);
+
+      if (params.accountId) query = query.eq('account_id', params.accountId);
+      if (params.category) query = query.eq('category_id', params.category);
+      if (params.type) query = query.eq('type', params.type);
+      if (params.startDate) query = query.gte('occurred_at', params.startDate);
+      if (params.endDate) query = query.lte('occurred_at', params.endDate);
+      // `id` breaks ties so pages never overlap or skip rows.
+      return query.order(sortColumn, { ascending }).order('id', { ascending });
+    };
+
+    if (params.limit !== undefined) {
+      const query =
+        params.offset !== undefined
+          ? build().range(params.offset, params.offset + params.limit - 1)
+          : build().limit(params.limit);
+      const { data, error } = await query;
+      if (error) {
+        throw toServiceError(error, 'TransactionService.list');
+      }
+      return ((data ?? []) as unknown as TransactionRow[]).map(toTransaction);
     }
 
-    const { data, error } = await query;
-    if (error) {
-      throw toServiceError(error, 'TransactionService.list');
+    // Unbounded: page past PostgREST's max_rows cap instead of truncating.
+    const rows = await fetchAllPages<TransactionRow>(
+      (from, to) => build().range(from, to),
+      'TransactionService.list'
+    );
+    return rows.map(toTransaction);
+  }
+
+  /**
+   * All-time net per account (Σ income + transfers in − expenses − transfers
+   * out) over non-deleted rows: what account balances need, without
+   * downloading the history. Served by `account_balance_deltas()` (migration
+   * 018, SECURITY INVOKER so RLS applies); until that is applied, falls back
+   * to light rows (4 columns, no joins) and lets the caller net them.
+   */
+  async accountNet(): Promise<
+    { kind: 'rpc'; rows: AccountNetRowDTO[] } | { kind: 'rows'; rows: AccountLightRowDTO[] }
+  > {
+    if (!balanceRpcMissing) {
+      const { data, error } = await supabase.rpc('account_balance_deltas');
+      if (!error) {
+        return { kind: 'rpc', rows: (data ?? []) as AccountNetRowDTO[] };
+      }
+      if (!isMissingRpcError(error)) {
+        throw toServiceError(error, 'TransactionService.accountNet');
+      }
+      balanceRpcMissing = true;
+      console.warn('[Transactions] account_balance_deltas() missing (apply migration 018); using row fallback');
     }
-    return ((data ?? []) as unknown as TransactionRow[]).map(toTransaction);
+
+    const userId = await requireUserId();
+    const rows = await fetchAllPages<AccountLightRowDTO>(
+      (from, to) =>
+        supabase
+          .from('transactions')
+          .select(BALANCE_FALLBACK_SELECT)
+          .eq('user_id', userId)
+          .eq('is_deleted', false)
+          .order('id', { ascending: true })
+          .range(from, to),
+      'TransactionService.accountNet'
+    );
+    return { kind: 'rows', rows };
   }
 
   /**

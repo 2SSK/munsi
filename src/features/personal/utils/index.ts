@@ -812,3 +812,6 @@ export function resolveCategorySelection(
     hasSubcategories: node.children.length > 0,
   };
 }
+
+// Ranged loading + all-time account aggregates (cache-first store)
+export * from './transactionWindow';
