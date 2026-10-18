@@ -212,11 +212,17 @@ const TYPE_TEXT: Record<TransactionFormType, string> = {
   income: "text-success",
   transfer: "text-primary",
 };
-const TYPE_BUTTON: Record<TransactionFormType, { bg: string; text: string }> = {
-  expense: { bg: "bg-expense", text: "text-expense-foreground" },
-  income: { bg: "bg-success", text: "text-success-foreground" },
-  transfer: { bg: "bg-primary", text: "text-primary-foreground" },
-};
+/**
+ * Save-button colour pair per type, as theme-token keys. Applied via style
+ * from getColors(isDark) — not className — so fill and label always come
+ * from the same palette (NativeWind's scheme can disagree with the app
+ * theme; see ROADMAP "Theme: two sources of truth").
+ */
+const TYPE_BUTTON = {
+  expense: { bg: "expense", text: "expense-foreground" },
+  income: { bg: "success", text: "success-foreground" },
+  transfer: { bg: "primary", text: "primary-foreground" },
+} as const;
 
 const TYPE_OPTIONS = [
   { key: "expense", label: "Expense" },
@@ -1019,14 +1025,17 @@ export default function CreateTransactionScreen() {
               accessibilityState={{ disabled: !canSave }}
               className={cn(
                 "h-12 rounded-full items-center justify-center",
-                TYPE_BUTTON[formState.type].bg,
                 !canSave && "opacity-40",
               )}
+              style={{ backgroundColor: colors[TYPE_BUTTON[formState.type].bg] }}
             >
               {isSaving ? (
-                <ActivityIndicator color={colors["primary-foreground"]} />
+                <ActivityIndicator color={colors[TYPE_BUTTON[formState.type].text]} />
               ) : (
-                <Text className={cn("text-[15px] font-semibold", TYPE_BUTTON[formState.type].text)}>
+                <Text
+                  className="text-[15px] font-semibold"
+                  style={{ color: colors[TYPE_BUTTON[formState.type].text] }}
+                >
                   {ctaLabel}
                 </Text>
               )}
