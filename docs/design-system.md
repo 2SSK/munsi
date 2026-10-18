@@ -10,10 +10,12 @@ When in doubt, copy what those do.
 
 1. **Calm, one accent.** `primary` (#7aa2f7 dark / #2a6fdb light) marks only
    the active/focused state and the single primary action on a screen.
-2. **Colour only where it means something.** Income / money received →
-   `text-success`. Negative balances, errors, destructive actions →
-   `text-expense` / `text-destructive`. Expenses and money sent are plain
-   `text-foreground`. Never use raw Tailwind palette colours
+2. **Colour only where it means something.** Transaction amounts in lists
+   and forms use `text-success` (with `+`) for income / money received and
+   `text-expense` (with `-`) for expenses / money sent. Negative balances,
+   errors, destructive actions → `text-expense` / `text-destructive`. Plain
+   `text-foreground` is for neutral totals (e.g. a "Spent" column, a
+   non-negative net). Never use raw Tailwind palette colours
    (`green-500`, `red-500`, `blue-500`, `#hex`) in screens.
 3. **Grouped lists, hairlines.** Related rows sit inside one card:
    `bg-card rounded-2xl border border-border overflow-hidden`, rows

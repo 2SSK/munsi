@@ -23,6 +23,7 @@ import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import type {
   Business,
+  BusinessWithStats,
   BusinessTransaction,
   CreateBusinessInput,
   UpdateBusinessInput,
@@ -633,7 +634,7 @@ export function useBusinessTransactions(businessId?: string): BusinessTransactio
  * `withLiveStats`). Use this for anything displayed — the stored columns go
  * stale after transaction writes and "this month" must roll over.
  */
-export function useBusinessesWithStats(): Business[] {
+export function useBusinessesWithStats(): BusinessWithStats[] {
   const businesses = useBusinessStore((state) => state.businesses);
   const transactions = useBusinessStore((state) => state.transactions);
   const now = new Date();

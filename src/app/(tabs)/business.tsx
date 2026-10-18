@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { Plus, ChevronRight, Briefcase, TrendingUp } from "lucide-react-native";
+import { Plus, ChevronRight, Briefcase } from "lucide-react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddTransactionSheet } from "@/components/AddTransactionSheet";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
@@ -44,6 +44,19 @@ export default function BusinessScreen() {
   const { format } = useCurrency();
   const formatCurrency = (value: number) => format(Math.abs(value));
 
+  const totals = useMemo(
+    () =>
+      businesses.reduce(
+        (acc, s) => ({
+          income: acc.income + s.monthlyIncome,
+          expense: acc.expense + s.monthlyExpense,
+          net: acc.net + s.monthlyNet,
+        }),
+        { income: 0, expense: 0, net: 0 },
+      ),
+    [businesses],
+  );
+
   useEffect(() => {
     fetchAll();
   }, [fetchAll]);
@@ -75,31 +88,61 @@ export default function BusinessScreen() {
         contentContainerStyle={{ paddingBottom: tabBarHeight + 88 }}
         contentInsetAdjustmentBehavior="never"
       >
-        {/* Total Monthly Income Card */}
+        {/* This month — one card, hairline-divided columns */}
         <View className="px-5 pb-4 mt-4">
-          <View className="bg-card rounded-2xl p-5 border border-border">
-            <View className="flex-row items-center gap-2 mb-2">
-              <Icon as={TrendingUp} size={14} className="text-success" />
-              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                Monthly income
+          <View className="flex-row bg-card rounded-2xl border border-border">
+            <View className="flex-1 px-3 py-3">
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
+                Income
+              </Text>
+              <Text
+                className="font-mono text-[14px] tabular-nums text-success"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                +{formatCurrency(totals.income)}
               </Text>
             </View>
-            <Text className="font-mono text-[30px] tabular-nums text-foreground">
-              {formatCurrency(
-                businesses.reduce((sum, s) => sum + s.monthlyIncome, 0),
-              )}
-            </Text>
-            <Text className="text-[13px] text-muted-foreground mt-1">
-              from {businesses.length} sources
-            </Text>
+            <View className="flex-1 px-3 py-3 border-l border-border">
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
+                Spent
+              </Text>
+              <Text
+                className="font-mono text-[14px] tabular-nums text-foreground"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                -{formatCurrency(totals.expense)}
+              </Text>
+            </View>
+            <View className="flex-1 px-3 py-3 border-l border-border">
+              <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">
+                Net
+              </Text>
+              <Text
+                className={cn(
+                  "font-mono text-[14px] tabular-nums",
+                  totals.net < 0 ? "text-expense" : "text-foreground",
+                )}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {totals.net < 0 ? "-" : ""}
+                {formatCurrency(totals.net)}
+              </Text>
+            </View>
           </View>
+          <Text className="text-[13px] text-muted-foreground mt-2 px-1">
+            This month · {businesses.length}{" "}
+            {businesses.length === 1 ? "source" : "sources"}
+          </Text>
         </View>
 
         {/* Income Sources List */}
         <View className="px-5">
           <View className="flex-row items-center justify-between mb-2 px-1">
             <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Income sources
+              Sources
             </Text>
             <TouchableOpacity
               onPress={() => setShowAddSheet(true)}
@@ -174,19 +217,24 @@ export default function BusinessScreen() {
                     </Text>
                   </View>
 
-                  {/* Amount */}
+                  {/* This month's net, with the in/out split */}
                   <View className="items-end">
                     <Text
                       className={cn(
                         "font-mono text-[14px] tabular-nums",
-                        source.monthlyIncome > 0 ? "text-success" : "text-muted-foreground",
+                        source.monthlyNet > 0
+                          ? "text-success"
+                          : source.monthlyNet < 0
+                            ? "text-expense"
+                            : "text-muted-foreground",
                       )}
                     >
-                      {source.monthlyIncome > 0 ? "+" : ""}
-                      {formatCurrency(source.monthlyIncome)}
+                      {source.monthlyNet > 0 ? "+" : source.monthlyNet < 0 ? "-" : ""}
+                      {formatCurrency(source.monthlyNet)}
                     </Text>
-                    <Text className="text-[12px] text-muted-foreground mt-0.5">
-                      this month
+                    <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5">
+                      in {formatCurrency(source.monthlyIncome)} · out{" "}
+                      {formatCurrency(source.monthlyExpense)}
                     </Text>
                   </View>
 

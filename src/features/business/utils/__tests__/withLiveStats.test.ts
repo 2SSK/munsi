@@ -40,6 +40,33 @@ describe('withLiveStats', () => {
     expect(b.monthlyIncome).toBe(700);
   });
 
+  it('derives monthly expense and net from the given month only', () => {
+    const [b] = withLiveStats(
+      [makeBusiness()],
+      [
+        makeTxn({ type: 'income', amount: 500, date: '2026-10-03' }),
+        makeTxn({ type: 'expense', amount: 120, date: '2026-10-05' }),
+        makeTxn({ type: 'expense', amount: 30.5, date: '2026-10-28' }),
+        makeTxn({ type: 'expense', amount: 999, date: '2026-09-30' }),
+      ],
+      '2026-10',
+    );
+    expect(b.monthlyExpense).toBe(150.5);
+    expect(b.monthlyNet).toBe(349.5);
+  });
+
+  it('reports a negative net when the month spent more than it earned', () => {
+    const [b] = withLiveStats(
+      [makeBusiness()],
+      [
+        makeTxn({ type: 'income', amount: 100, date: '2026-10-03' }),
+        makeTxn({ type: 'expense', amount: 400, date: '2026-10-05' }),
+      ],
+      '2026-10',
+    );
+    expect(b.monthlyNet).toBe(-300);
+  });
+
   it('matches the DB trigger: total = all-time income, count = all rows, last = max date', () => {
     const [b] = withLiveStats(
       [makeBusiness()],
@@ -73,6 +100,8 @@ describe('withLiveStats', () => {
     expect(b.monthlyIncome).toBe(0);
     expect(b.totalIncome).toBe(0);
     expect(b.transactionCount).toBe(0);
+    expect(b.monthlyExpense).toBe(0);
+    expect(b.monthlyNet).toBe(0);
     expect(b.lastActivity).toBe('2026-02-01');
   });
 

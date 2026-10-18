@@ -307,7 +307,8 @@ export class ApiBusinessService implements IBusinessService {
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;
     if (data.date !== undefined) patch.occurred_at = data.date;
-    if (data.categoryId !== undefined) patch.category_id = data.categoryId;
+    // An empty string clears the category (the column is a nullable uuid).
+    if (data.categoryId !== undefined) patch.category_id = data.categoryId || null;
     if (data.notes !== undefined) patch.notes = data.notes;
 
     const { data: row, error } = await supabase

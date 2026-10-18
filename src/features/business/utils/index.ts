@@ -33,6 +33,7 @@ import {
 } from '@/shared/utils/formatters';
 import type {
   Business,
+  BusinessWithStats,
   BusinessTransaction,
   BusinessStats,
   SingleBusinessStats,
@@ -345,21 +346,25 @@ export function calculateSingleBusinessStats(
  * stored column at all — it must roll over without a write. Deriving here
  * keeps mock and API mode identical. Semantics mirror the trigger.
  *
- * @param month - 'YYYY-MM' for monthlyIncome
+ * @param month - 'YYYY-MM' for monthlyIncome / monthlyExpense / monthlyNet
  */
 export function withLiveStats(
   businesses: Business[],
   transactions: BusinessTransaction[],
   month: string
-): Business[] {
-  const stats = new Map<string, { monthly: number; total: number; count: number; last: string | null }>();
+): BusinessWithStats[] {
+  type Acc = { monthly: number; monthlyOut: number; total: number; count: number; last: string | null };
+  const stats = new Map<string, Acc>();
 
   for (const txn of transactions) {
-    const s = stats.get(txn.businessId) ?? { monthly: 0, total: 0, count: 0, last: null };
+    const s = stats.get(txn.businessId) ?? { monthly: 0, monthlyOut: 0, total: 0, count: 0, last: null };
+    const inMonth = txn.date.startsWith(month);
     s.count += 1;
     if (txn.type === 'income') {
       s.total += txn.amount;
-      if (txn.date.startsWith(month)) s.monthly += txn.amount;
+      if (inMonth) s.monthly += txn.amount;
+    } else if (inMonth) {
+      s.monthlyOut += txn.amount;
     }
     if (!s.last || txn.date > s.last) s.last = txn.date;
     stats.set(txn.businessId, s);
@@ -369,9 +374,13 @@ export function withLiveStats(
 
   return businesses.map((b) => {
     const s = stats.get(b.id);
+    const monthlyIncome = round(s?.monthly ?? 0);
+    const monthlyExpense = round(s?.monthlyOut ?? 0);
     return {
       ...b,
-      monthlyIncome: round(s?.monthly ?? 0),
+      monthlyIncome,
+      monthlyExpense,
+      monthlyNet: round(monthlyIncome - monthlyExpense),
       totalIncome: round(s?.total ?? 0),
       transactionCount: s?.count ?? 0,
       lastActivity: s?.last?.slice(0, 10) ?? b.lastActivity,

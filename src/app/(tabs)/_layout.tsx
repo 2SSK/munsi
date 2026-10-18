@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { useAuth, useTheme } from "@/providers";
 import { colors as themeColors } from "@/shared/theme";
-import { Wallet, Users, Briefcase, Settings } from "lucide-react-native";
+import { Wallet, Users, BookOpen, Settings } from "lucide-react-native";
 import { View, Text, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CONTENT_COLUMN_CLASS } from "@/components/layout/ContentColumn";
@@ -75,19 +75,19 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="business"
         options={{
-          title: "Business",
+          title: "Hisaab",
           headerTitle: () => (
             <View className={`mt-[-4px] ${CONTENT_COLUMN_CLASS}`}>
               <Text className="text-[28px] font-semibold tracking-tight text-foreground">
-                Business
+                Hisaab
               </Text>
               <Text className="text-sm text-muted-foreground">
-                Track your income sources
+                Income sources, business & more
               </Text>
             </View>
           ),
           tabBarIcon: ({ color, focused }) => (
-            <TabIcon icon={Briefcase} color={color} focused={focused} />
+            <TabIcon icon={BookOpen} color={color} focused={focused} />
           ),
         }}
       />

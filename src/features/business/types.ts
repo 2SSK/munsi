@@ -61,6 +61,16 @@ export interface Business {
 }
 
 /**
+ * Business with this month's live cash-flow figures (see `withLiveStats`).
+ */
+export interface BusinessWithStats extends Business {
+  /** Expenses recorded this month */
+  monthlyExpense: number;
+  /** This month's income − expenses */
+  monthlyNet: number;
+}
+
+/**
  * Business Transaction
  * 
  * A transaction associated with a business/income source.
