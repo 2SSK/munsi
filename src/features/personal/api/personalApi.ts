@@ -40,6 +40,7 @@ import {
   apiTransactionService,
   apiAccountService,
   apiCategoryService,
+  apiAttachmentService,
 } from '@/services/api';
 import type {
   CategoryEntity,
@@ -369,10 +370,22 @@ const categoryApi = {
  * 
  * Unified API interface for all personal finance operations
  */
+/**
+ * Receipt photos (private `attachments` bucket + `attachments` table).
+ */
+const attachmentApi = {
+  upload: (localUri: string, params: { userId: string; transactionId: string }) =>
+    apiAttachmentService.upload(localUri, params),
+  listForTransaction: (transactionId: string) => apiAttachmentService.listForTransaction(transactionId),
+  remove: (attachmentId: string) => apiAttachmentService.remove(attachmentId),
+  removeForTransaction: (transactionId: string) => apiAttachmentService.removeForTransaction(transactionId),
+};
+
 export const personalApi = {
   transactions: transactionApi,
   accounts: accountApi,
   categories: categoryApi,
+  attachments: attachmentApi,
 };
 
 /**
@@ -380,5 +393,6 @@ export const personalApi = {
  */
 export type PersonalApi = typeof personalApi;
 export type TransactionApi = typeof transactionApi;
+export type AttachmentApi = typeof attachmentApi;
 export type AccountApi = typeof accountApi;
 export type CategoryApi = typeof categoryApi;

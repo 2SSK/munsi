@@ -641,6 +641,16 @@ export const usePersonalStore = create<PersonalState>()(
 
         try {
           await personalApi.transactions.delete(id);
+
+          // The delete is a soft delete, so nothing cascades: remove the
+          // receipt files (storage objects + attachment rows) ourselves.
+          // Best effort — a cleanup failure must not undo the delete.
+          try {
+            await personalApi.attachments.removeForTransaction(id);
+          } catch (cleanupError) {
+            console.error('[Personal] Attachment cleanup failed:', cleanupError);
+          }
+
           // Success - transaction already removed optimistically. Re-fetch
           // the full list (server may have cascaded dependent rows).
           await get().fetchTransactions();

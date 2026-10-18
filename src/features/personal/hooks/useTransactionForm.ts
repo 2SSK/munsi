@@ -29,7 +29,7 @@
  * ```
  */
 
-import { useReducer, useCallback, useMemo } from 'react';
+import { useReducer, useCallback, useMemo, useEffect, useState } from 'react';
 import { Alert, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as Crypto from 'expo-crypto';
@@ -42,8 +42,53 @@ import {
 } from '../types/transactionForm';
 import { usePersonalStore } from '../stores/personalStore';
 import type { CreateTransactionInput, UpdateTransactionInput } from '../types';
+import { personalApi } from '../api';
+import {
+  diffAttachments,
+  syncTransactionAttachments,
+  type AttachmentPlan,
+  type AttachmentSyncResult,
+} from '../services/attachmentSync';
+import type { AttachmentEntity } from '@/services/types';
+import { MAX_ATTACHMENT_BYTES } from '@/services/api/attachmentService';
 import i18n from '@/i18n';
 import { useTranslation } from 'react-i18next';
+
+/** Max receipt photos per transaction. */
+export const MAX_ATTACHMENTS = 5;
+
+/**
+ * Alert (translated) for attachment work that failed after the transaction
+ * itself was saved. The transaction is kept either way.
+ */
+function reportAttachmentFailures(result: AttachmentSyncResult): void {
+  const { uploadFailed, removeFailed, tooLarge } = result;
+  if (uploadFailed === 0 && removeFailed === 0) return;
+  const lines: string[] = [];
+  if (uploadFailed > 0) {
+    lines.push(i18n.t('attachments.uploadFailedBody', { count: uploadFailed }));
+  }
+  if (tooLarge > 0) {
+    lines.push(
+      i18n.t('attachments.tooLargeBody', {
+        count: tooLarge,
+        max: Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024)),
+      })
+    );
+  }
+  if (removeFailed > 0) {
+    lines.push(i18n.t('attachments.removeFailedBody', { count: removeFailed }));
+  }
+  Alert.alert(i18n.t('attachments.syncFailedTitle'), lines.join('\n\n'));
+}
+
+/** Run an attachment plan in the background once the transaction id is known. */
+function syncInBackground(transactionId: string, plan: AttachmentPlan): void {
+  if (plan.toUpload.length === 0 && plan.toRemove.length === 0) return;
+  syncTransactionAttachments(transactionId, plan)
+    .then(reportAttachmentFailures)
+    .catch((error) => console.error('[TransactionForm] Attachment sync failed:', error));
+}
 
 // ==========================================
 // Reducer
@@ -132,8 +177,18 @@ export interface UseTransactionFormReturn {
   pickImage: () => Promise<void>;
   /** Take photo with camera */
   takePhoto: () => Promise<void>;
-  /** Remove attachment */
+  /**
+   * Remove attachment by display URI. A newly picked photo is dropped at once;
+   * an attachment loaded in edit mode is only deleted from the server when the
+   * edit is saved (discarding the edit keeps it).
+   */
   removeAttachment: (uri: string) => void;
+  /** Display URIs: loaded attachments (signed URLs) then new local picks */
+  attachmentUris: string[];
+  /** True while edit mode is loading the existing attachments */
+  isLoadingAttachments: boolean;
+  /** True when photos were added, or loaded ones removed */
+  attachmentsDirty: boolean;
   /** Reset form to initial state */
   resetForm: () => void;
   /** Validate and submit form (creates or updates per options.transactionId) */
@@ -220,6 +275,48 @@ export function useTransactionForm(
 
   const editingId = options?.transactionId ?? null;
 
+  // Edit mode: attachments already on the server. Kept outside the reducer so
+  // INITIALIZE/RESET (prefill) can't wipe them; formState.attachments holds
+  // only new local picks.
+  const [existingAttachments, setExistingAttachments] = useState<AttachmentEntity[]>([]);
+  const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
+  const [isLoadingAttachments, setIsLoadingAttachments] = useState(false);
+
+  useEffect(() => {
+    setExistingAttachments([]);
+    setRemovedAttachmentIds([]);
+    if (!editingId) return;
+    let cancelled = false;
+    setIsLoadingAttachments(true);
+    personalApi.attachments
+      .listForTransaction(editingId)
+      .then((rows) => {
+        if (!cancelled) setExistingAttachments(rows);
+      })
+      .catch((error) => {
+        console.error('[TransactionForm] Load attachments failed:', error);
+        if (!cancelled) {
+          Alert.alert(i18n.t('common.error'), i18n.t('attachments.loadFailed'));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingAttachments(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editingId]);
+
+  const keptAttachments = useMemo(
+    () => existingAttachments.filter((a) => a.url && !removedAttachmentIds.includes(a.id)),
+    [existingAttachments, removedAttachmentIds]
+  );
+  const attachmentUris = useMemo(
+    () => [...keptAttachments.map((a) => a.url as string), ...formState.attachments],
+    [keptAttachments, formState.attachments]
+  );
+  const attachmentsDirty = formState.attachments.length > 0 || removedAttachmentIds.length > 0;
+
   // ==========================================
   // Computed Values
   // ==========================================
@@ -271,8 +368,13 @@ export function useTransactionForm(
   }, []);
 
   const removeAttachment = useCallback((uri: string) => {
+    const loaded = existingAttachments.find((a) => a.url === uri);
+    if (loaded) {
+      setRemovedAttachmentIds((ids) => (ids.includes(loaded.id) ? ids : [...ids, loaded.id]));
+      return;
+    }
     dispatch({ type: 'REMOVE_ATTACHMENT', payload: uri });
-  }, []);
+  }, [existingAttachments]);
 
   const initializeForm = useCallback((initial: Partial<TransactionFormState>) => {
     dispatch({ type: 'INITIALIZE', payload: initial });
@@ -280,6 +382,7 @@ export function useTransactionForm(
 
   const resetForm = useCallback(() => {
     dispatch({ type: 'RESET' });
+    setRemovedAttachmentIds([]);
   }, []);
 
   // ==========================================
@@ -320,11 +423,12 @@ export function useTransactionForm(
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
         allowsMultipleSelection: true,
         quality: 0.8,
-        selectionLimit: 5 - formState.attachments.length, // Max 5 attachments
+        selectionLimit: Math.max(1, MAX_ATTACHMENTS - attachmentUris.length),
       });
 
       if (!result.canceled) {
-        result.assets.forEach((asset) => {
+        // Android ignores selectionLimit; enforce the cap here.
+        result.assets.slice(0, MAX_ATTACHMENTS - attachmentUris.length).forEach((asset) => {
           dispatch({ type: 'ADD_ATTACHMENT', payload: asset.uri });
         });
       }
@@ -332,7 +436,7 @@ export function useTransactionForm(
       console.error('[TransactionForm] Image picker error:', error);
       Alert.alert(i18n.t('common.error'), i18n.t('transactionForm.attachment.pickFailed'));
     }
-  }, [requestPermissions, formState.attachments.length]);
+  }, [requestPermissions, attachmentUris.length]);
 
   const takePhoto = useCallback(async () => {
     if (Platform.OS === 'web') {
@@ -409,6 +513,10 @@ export function useTransactionForm(
     const amount = parseFloat(formState.amount);
     const dateTime = getCombinedDateTime().toISOString();
 
+    // Receipts upload after the server returns the real transaction id; the
+    // optimistic row appears immediately regardless.
+    const attachmentPlan = diffAttachments(attachmentUris, existingAttachments);
+
     if (editingId) {
       // Edit mode: single update; the screen disables switching to transfer
       // while editing, so type stays income/expense.
@@ -420,7 +528,9 @@ export function useTransactionForm(
         date: dateTime,
         accountId: formState.accountId!,
       };
-      updateTransaction(editingId, input).catch(reportFailure);
+      updateTransaction(editingId, input)
+        .then(() => syncInBackground(editingId, attachmentPlan))
+        .catch(reportFailure);
     } else if (formState.type === 'transfer') {
       // Two legs of one move between the user's own accounts: type 'transfer'
       // (not income/expense, so stats ignore it), no category, linked by id.
@@ -435,10 +545,13 @@ export function useTransactionForm(
         date: dateTime,
         accountId,
       });
+      // Receipts belong to the 'out' leg only.
       Promise.all([
         createTransaction(leg('out', formState.fromAccountId!)),
         createTransaction(leg('in', formState.toAccountId!)),
-      ]).catch(reportFailure);
+      ])
+        .then(([outLeg]) => syncInBackground(outLeg.id, attachmentPlan))
+        .catch(reportFailure);
     } else {
       createTransaction({
         type: formState.type as 'income' | 'expense',
@@ -447,7 +560,9 @@ export function useTransactionForm(
         description: formState.description,
         date: dateTime,
         accountId: formState.accountId!,
-      }).catch(reportFailure);
+      })
+        .then((created) => syncInBackground(created.id, attachmentPlan))
+        .catch(reportFailure);
     }
 
     resetForm();
@@ -463,6 +578,8 @@ export function useTransactionForm(
     editingId,
     resetForm,
     onSuccess,
+    attachmentUris,
+    existingAttachments,
   ]);
 
   // ==========================================
@@ -486,6 +603,9 @@ export function useTransactionForm(
     pickImage,
     takePhoto,
     removeAttachment,
+    attachmentUris,
+    isLoadingAttachments,
+    attachmentsDirty,
     initializeForm,
     resetForm,
     handleSubmit,

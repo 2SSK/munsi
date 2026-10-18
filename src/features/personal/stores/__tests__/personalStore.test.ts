@@ -31,6 +31,9 @@ jest.mock('../../api', () => ({
       update: jest.fn(),
       remove: jest.fn(),
     },
+    attachments: {
+      removeForTransaction: jest.fn(async () => undefined),
+    },
   },
 }));
 
@@ -392,6 +395,33 @@ describe('personalStore', () => {
       const state = usePersonalStore.getState();
       expect(state.transactions.find(t => t.id === '1')).toBeDefined();
       expect(state.error).toBe('Delete failed');
+      // Receipts are only cleaned up once the transaction is really gone.
+      expect(personalApi.attachments.removeForTransaction).not.toHaveBeenCalled();
+    });
+
+    it('removes the transaction\'s receipt files after the delete succeeds', async () => {
+      (personalApi.transactions.delete as jest.Mock).mockResolvedValueOnce(undefined);
+
+      await act(async () => {
+        await usePersonalStore.getState().deleteTransaction('1');
+      });
+
+      expect(personalApi.attachments.removeForTransaction).toHaveBeenCalledWith('1');
+    });
+
+    it('keeps the delete when receipt cleanup fails', async () => {
+      (personalApi.transactions.delete as jest.Mock).mockResolvedValueOnce(undefined);
+      (personalApi.attachments.removeForTransaction as jest.Mock).mockRejectedValueOnce(new Error('storage down'));
+      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      await act(async () => {
+        await usePersonalStore.getState().deleteTransaction('1');
+      });
+
+      const state = usePersonalStore.getState();
+      expect(state.transactions.find(t => t.id === '1')).toBeUndefined();
+      expect(state.error).toBeNull();
+      errorSpy.mockRestore();
     });
   });
 

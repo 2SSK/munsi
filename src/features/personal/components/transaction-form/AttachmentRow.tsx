@@ -1,12 +1,15 @@
 import { useCallback } from "react";
-import { ActionSheetIOS, Alert, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Paperclip, Plus } from "lucide-react-native";
 
 import { Icon } from "@/components/ui/icon";
 import { useTranslation } from "react-i18next";
 
 interface AttachmentRowProps {
+  /** Display URIs: local picks (file://) and saved receipts (signed https URLs). */
   attachments: string[];
+  /** Edit mode: saved receipts are still loading. */
+  isLoading?: boolean;
   max: number;
   onPickImage: () => Promise<void>;
   onTakePhoto: () => Promise<void>;
@@ -16,10 +19,12 @@ interface AttachmentRowProps {
 
 /**
  * Attachments as one row of the details card: inline thumbnails plus an add
- * tile. Tap a thumbnail to preview, long-press to remove.
+ * tile. Tap a thumbnail to preview, long-press to remove (a saved receipt is
+ * deleted from the server only when the transaction is saved).
  */
 export function AttachmentRow({
   attachments,
+  isLoading = false,
   max,
   onPickImage,
   onTakePhoto,
@@ -59,7 +64,11 @@ export function AttachmentRow({
       <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center">
         <Icon as={Paperclip} size={18} className="text-secondary-foreground" />
       </View>
-      {attachments.length === 0 ? (
+      {isLoading && attachments.length === 0 ? (
+        <View className="flex-1 items-start" accessibilityLabel={t("attachments.loadingA11y")}>
+          <ActivityIndicator size="small" />
+        </View>
+      ) : attachments.length === 0 ? (
         <Pressable onPress={handleAdd} className="flex-1" accessibilityRole="button">
           <Text className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
             {t("transactionForm.attachment.receipt")}

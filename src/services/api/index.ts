@@ -30,5 +30,14 @@ export {
 // Category Service
 export { ApiCategoryService, apiCategoryService, toCategory } from './categoryService';
 
+// Attachment Service (receipt photos)
+export {
+  ApiAttachmentService,
+  apiAttachmentService,
+  toAttachment,
+  ATTACHMENTS_BUCKET,
+  MAX_ATTACHMENT_BYTES,
+} from './attachmentService';
+
 // Supabase error/auth helpers
 export { toServiceError, requireUserId, escapeLike } from './supabaseUtils';

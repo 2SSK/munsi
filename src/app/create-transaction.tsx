@@ -63,7 +63,7 @@ import { Icon } from "@/components/ui/icon";
 import { contentColumnStyle } from "@/components/layout/ContentColumn";
 import { useTheme } from "@/providers/ThemeProvider";
 import { getColors } from "@/shared/theme";
-import { useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
+import { MAX_ATTACHMENTS, useTransactionForm } from "@/features/personal/hooks/useTransactionForm";
 import { usePersonalStore } from "@/features/personal/stores/personalStore";
 import { useCurrency } from "@/features/settings";
 import { computeAccountBalance } from "@/features/personal/utils";
@@ -85,11 +85,13 @@ const STORAGE_KEYS = {
   lastCategory: "munsi:last-transaction-category",
 };
 
-const MAX_ATTACHMENTS = 5;
-
 type AccountSheetMode = "account" | "from" | "to";
 
-/** Comparable fingerprint of the editable fields (edit-mode dirty check). */
+/**
+ * Comparable fingerprint of the editable fields (edit-mode dirty check).
+ * Attachments are tracked separately by the form hook (`attachmentsDirty`),
+ * since the loaded ones arrive asynchronously.
+ */
 function formSnapshot(form: {
   type: string;
   amount: string;
@@ -98,7 +100,6 @@ function formSnapshot(form: {
   categoryId: string | null;
   description: string;
   accountId: string | null;
-  attachments: string[];
 }): string {
   return JSON.stringify([
     form.type,
@@ -108,7 +109,6 @@ function formSnapshot(form: {
     form.categoryId,
     form.description.trim(),
     form.accountId,
-    form.attachments.length,
   ]);
 }
 
@@ -406,6 +406,9 @@ export default function CreateTransactionScreen() {
     pickImage,
     takePhoto,
     removeAttachment,
+    attachmentUris,
+    isLoadingAttachments,
+    attachmentsDirty,
     handleSubmit,
   } = useTransactionForm(undefined, {
     transactionId: isEditing ? transactionId : null,
@@ -503,7 +506,7 @@ export default function CreateTransactionScreen() {
       description: existing.description ?? "",
       accountId: existing.accountId || null,
     };
-    initialSnapshot.current = formSnapshot({ ...initial, attachments: [] });
+    initialSnapshot.current = formSnapshot(initial);
     initializeForm(initial);
   }, [deleteTransaction, initializeForm, isEditing, router, t, transactionId]);
 
@@ -776,8 +779,8 @@ export default function CreateTransactionScreen() {
   // Edit: dirty only when something differs from what was loaded.
   // New: dirty once the user has entered anything.
   const isDirty = initialSnapshot.current !== null
-    ? formSnapshot(formState) !== initialSnapshot.current
-    : !!(formState.amount || formState.description || formState.attachments.length);
+    ? formSnapshot(formState) !== initialSnapshot.current || attachmentsDirty
+    : !!(formState.amount || formState.description || attachmentUris.length);
 
   const handleClose = useCallback(() => {
     if (!isDirty) {
@@ -1002,7 +1005,8 @@ export default function CreateTransactionScreen() {
                 />
               </FormRow>
               <AttachmentRow
-                attachments={formState.attachments}
+                attachments={attachmentUris}
+                isLoading={isLoadingAttachments}
                 max={MAX_ATTACHMENTS}
                 onPickImage={pickImage}
                 onTakePhoto={takePhoto}

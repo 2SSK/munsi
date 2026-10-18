@@ -694,3 +694,44 @@ export interface IBusinessService {
   ): Promise<BusinessTransactionEntity>;
   deleteTransaction(userId: string | undefined, id: string): Promise<void>;
 }
+
+// ==========================================
+// Attachments (receipt photos)
+// ==========================================
+
+/**
+ * A file attached to a transaction. Stored in the private `attachments`
+ * bucket at `{user_id}/{transaction_id}/{uuid}.{ext}` and tracked by a row in
+ * `public.attachments`.
+ */
+export interface AttachmentEntity {
+  id: string;
+  transactionId: string | null;
+  bucket: string;
+  objectKey: string;
+  mimeType: string | null;
+  fileSize: number | null;
+  createdAt: string;
+  /** Short-lived signed URL (private bucket). Null right after upload. */
+  url: string | null;
+}
+
+export interface UploadAttachmentParams {
+  userId: string;
+  transactionId: string;
+}
+
+/**
+ * Attachment service interface (backed by Supabase Storage + the
+ * `attachments` table).
+ */
+export interface IAttachmentService {
+  /** Read a local file, upload it and insert its attachments row. */
+  upload(localUri: string, params: UploadAttachmentParams): Promise<AttachmentEntity>;
+  /** Attachments of one transaction, each with a signed URL. */
+  listForTransaction(transactionId: string): Promise<AttachmentEntity[]>;
+  /** Delete one attachment's storage object, then its row. */
+  remove(attachmentId: string): Promise<void>;
+  /** Delete every attachment (objects + rows) of a transaction. */
+  removeForTransaction(transactionId: string): Promise<void>;
+}
