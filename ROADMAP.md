@@ -585,3 +585,7 @@ Pick up only after Phases 0–4 ship and you've used the app for real. Schema ru
 - [ ] Every screen in the phase works on a device (Expo Go or dev build), dark + light theme
 - [ ] Roadmap checkboxes updated + any new open items appended
 - [ ] Small, focused commits with clear messages, pushed to `dev`
+
+## Database log
+
+- **2026-10-18:** applied `013_people_phone` and `014_resync_person_balance` on the live project. Root cause of the zero balances: the live `sync_person_balance` summed the pre-001 `'lent'/'borrowed'` types, while every row is `'credit'/'debit'`. Verification query: 0 mismatched people. Advisors: nothing new. Pre-existing: GraphQL table exposure, 5 SECURITY DEFINER RPCs, leaked-password protection off.
