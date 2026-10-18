@@ -369,7 +369,7 @@ ${summary}
 <thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="num">In</th><th class="num">Out</th><th class="num">Balance</th></tr></thead>
 <tbody>
 ${rows}
-<tr class="subtotal"><td colspan="3">Subtotal</td><td class="num in">${money(section.totalIn)}</td><td class="num out">${money(section.totalOut)}</td><td class="num${section.net < 0 ? ' out' : ''}">${signed(section.net)}</td></tr>
+<tr class="subtotal"><td colspan="3">Subtotal</td><td class="num${section.totalIn ? ' in' : ''}">${money(section.totalIn)}</td><td class="num${section.totalOut ? ' out' : ''}">${money(section.totalOut)}</td><td class="num${section.net < 0 ? ' out' : ''}">${signed(section.net)}</td></tr>
 </tbody>
 </table>
 </section>`;
