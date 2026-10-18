@@ -1,0 +1,3 @@
+# Minimal CLI config so `supabase link` / `db push` work in CI. Local dev
+# (`supabase start`) is not used; the app talks to the hosted project.
+project_id = "munsi"
