@@ -9,7 +9,7 @@
 --   file as unapplied and try to re-run them all.
 --
 -- WHAT (one transaction)
---   1. Record every local file version (001 … 016) as applied, if missing.
+--   1. Record every local file version (001 … 019) as applied, if missing.
 --   2. Delete history rows whose version is not a local file version BUT whose
 --      name matches a local file (the MCP-applied duplicates).
 --   3. Abort if any remaining row matches no local file — an unknown
@@ -46,7 +46,10 @@ INSERT INTO local_migrations (version, name) VALUES
     ('013', 'people_phone'),
     ('014', 'resync_person_balance'),
     ('015', 'restore_backup'),
-    ('016', 'attachments_transaction_owner');
+    ('016', 'attachments_transaction_owner'),
+    ('017', 'feedback'),
+    ('018', 'balance_aggregates'),
+    ('019', 'ledger_fk_ownership');
 
 -- 1. Local versions recorded as applied.
 INSERT INTO supabase_migrations.schema_migrations (version, name)
