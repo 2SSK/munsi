@@ -391,6 +391,7 @@ export default function CreateTransactionScreen() {
   const fetchAccounts = usePersonalStore((state) => state.fetchAccounts);
   const fetchCategories = usePersonalStore((state) => state.fetchCategories);
   const deleteTransaction = usePersonalStore((state) => state.deleteTransaction);
+  const deleteTransfer = usePersonalStore((state) => state.deleteTransfer);
 
   const {
     formState,
@@ -476,9 +477,7 @@ export default function CreateTransactionScreen() {
 
     // A transfer is two linked legs; editing one leg would unbalance them.
     if (existing.type === "transfer") {
-      const legs = usePersonalStore
-        .getState()
-        .transactions.filter((t) => t.transferId && t.transferId === existing.transferId);
+      const transferId = existing.transferId;
       Alert.alert(
         t("transactionForm.transferTitle"),
         t("transactionForm.transferNotEditable"),
@@ -489,7 +488,7 @@ export default function CreateTransactionScreen() {
             style: "destructive",
             onPress: () => {
               router.back();
-              Promise.all(legs.map((leg) => deleteTransaction(leg.id))).catch((error) =>
+              (transferId ? deleteTransfer(transferId) : deleteTransaction(existing.id)).catch((error) =>
                 Alert.alert(t("transactionForm.notDeleted"), error instanceof Error ? error.message : String(error)),
               );
             },
@@ -513,7 +512,7 @@ export default function CreateTransactionScreen() {
     };
     initialSnapshot.current = formSnapshot(initial);
     initializeForm(initial);
-  }, [deleteTransaction, initializeForm, isEditing, router, t, transactionId]);
+  }, [deleteTransaction, deleteTransfer, initializeForm, isEditing, router, t, transactionId]);
 
   // Restore the last-used type for NEW entries only: in edit mode it would
   // overwrite the loaded transaction's type (and make the form look edited).

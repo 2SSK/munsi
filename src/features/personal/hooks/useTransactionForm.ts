@@ -271,6 +271,7 @@ export function useTransactionForm(
   const [formState, dispatch] = useReducer(formReducer, undefined, createInitialFormState);
   
   const createTransaction = usePersonalStore((state) => state.createTransaction);
+  const createTransfer = usePersonalStore((state) => state.createTransfer);
   const updateTransaction = usePersonalStore((state) => state.updateTransaction);
 
   const editingId = options?.transactionId ?? null;
@@ -532,24 +533,16 @@ export function useTransactionForm(
         .then(() => syncInBackground(editingId, attachmentPlan))
         .catch(reportFailure);
     } else if (formState.type === 'transfer') {
-      // Two legs of one move between the user's own accounts: type 'transfer'
-      // (not income/expense, so stats ignore it), no category, linked by id.
-      const transferId = Crypto.randomUUID();
-      const leg = (direction: 'in' | 'out', accountId: string): CreateTransactionInput => ({
-        type: 'transfer',
-        transferDirection: direction,
-        transferId,
+      // Two linked 'transfer' legs (stats ignore them), saved atomically.
+      // Receipts belong to the 'out' leg only.
+      createTransfer({
+        transferId: Crypto.randomUUID(),
+        fromAccountId: formState.fromAccountId!,
+        toAccountId: formState.toAccountId!,
         amount,
-        category: '',
         description: formState.description,
         date: dateTime,
-        accountId,
-      });
-      // Receipts belong to the 'out' leg only.
-      Promise.all([
-        createTransaction(leg('out', formState.fromAccountId!)),
-        createTransaction(leg('in', formState.toAccountId!)),
-      ])
+      })
         .then(([outLeg]) => syncInBackground(outLeg.id, attachmentPlan))
         .catch(reportFailure);
     } else {
@@ -574,6 +567,7 @@ export function useTransactionForm(
     formState,
     getCombinedDateTime,
     createTransaction,
+    createTransfer,
     updateTransaction,
     editingId,
     resetForm,

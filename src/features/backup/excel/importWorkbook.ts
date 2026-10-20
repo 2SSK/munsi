@@ -277,22 +277,30 @@ export function parseTransactionRows(rows: unknown[][], ctx: ImportContext): Imp
 // ==========================================
 
 /**
- * Same shape as the personal store's `CreateTransactionInput` (declared here
- * so this feature does not import another feature; the screen passes the
- * store's `createTransaction`, which accepts it structurally).
+ * One input per row, structurally matching the personal store's
+ * `CreateTransactionInput` (income/expense) or `CreateTransferInput`
+ * (declared here so this feature does not import another feature).
  */
-export interface ImportCreateInput {
-  type: ImportType;
-  amount: number;
-  category: string;
-  description: string;
-  date: string;
-  accountId: string;
-  transferDirection?: 'in' | 'out';
-  transferId?: string;
-}
+export type ImportCreateInput =
+  | {
+      type: 'income' | 'expense';
+      amount: number;
+      category: string;
+      description: string;
+      date: string;
+      accountId: string;
+    }
+  | {
+      type: 'transfer';
+      transferId: string;
+      fromAccountId: string;
+      toAccountId: string;
+      amount: number;
+      description: string;
+      date: string;
+    };
 
-/** One input per row; a transfer becomes two legs sharing `makeTransferId()`. */
+/** One input per row; a transfer is saved as two linked legs by the store. */
 export function toCreateInputs(
   rows: ImportedTransaction[],
   makeTransferId: () => string,
@@ -300,10 +308,15 @@ export function toCreateInputs(
   const inputs: ImportCreateInput[] = [];
   for (const row of rows) {
     const base = { amount: row.amount, description: row.note, date: toOccurredAt(row.date) };
-    if (row.type === 'transfer' && row.toAccountId) {
-      const transferId = makeTransferId();
-      inputs.push({ type: 'transfer', transferDirection: 'out', transferId, ...base, category: '', accountId: row.accountId });
-      inputs.push({ type: 'transfer', transferDirection: 'in', transferId, ...base, category: '', accountId: row.toAccountId });
+    if (row.type === 'transfer') {
+      if (!row.toAccountId) continue;
+      inputs.push({
+        type: 'transfer',
+        transferId: makeTransferId(),
+        fromAccountId: row.accountId,
+        toAccountId: row.toAccountId,
+        ...base,
+      });
     } else {
       inputs.push({ type: row.type, ...base, category: row.categoryId ?? '', accountId: row.accountId });
     }

@@ -180,7 +180,7 @@ describe('parseTransactionRows', () => {
 });
 
 describe('toCreateInputs', () => {
-  it('maps rows onto store inputs; a transfer becomes two linked legs', () => {
+  it('maps rows onto store inputs; a transfer is one input with both accounts', () => {
     const { transactions } = buildExportTables(exportInput());
     const parsed = parseTransactionRows(transactions, importContext());
     if (!parsed.ok) throw new Error('should parse');
@@ -188,8 +188,7 @@ describe('toCreateInputs', () => {
     expect(inputs).toEqual([
       { type: 'income', amount: 50000, category: SYS_SALARY, description: 'October salary', date: new Date(2026, 9, 1, 12).toISOString(), accountId: ACC_BANK },
       { type: 'expense', amount: 20, category: CAT_FOOD_CHAI, description: 'Morning chai', date: new Date(2026, 9, 2, 12).toISOString(), accountId: ACC_CASH },
-      { type: 'transfer', transferDirection: 'out', transferId: 'tid-1', amount: 2000, category: '', description: 'ATM', date: new Date(2026, 9, 5, 12).toISOString(), accountId: ACC_BANK },
-      { type: 'transfer', transferDirection: 'in', transferId: 'tid-1', amount: 2000, category: '', description: 'ATM', date: new Date(2026, 9, 5, 12).toISOString(), accountId: ACC_CASH },
+      { type: 'transfer', transferId: 'tid-1', fromAccountId: ACC_BANK, toAccountId: ACC_CASH, amount: 2000, description: 'ATM', date: new Date(2026, 9, 5, 12).toISOString() },
     ]);
   });
 });

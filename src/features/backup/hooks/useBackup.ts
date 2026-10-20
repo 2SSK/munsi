@@ -67,7 +67,7 @@ export interface RestorePreview {
 export interface ImportPreview {
   fileName: string;
   inputs: ImportCreateInput[];
-  /** Spreadsheet rows that will be imported (a transfer row = 2 inputs). */
+  /** Spreadsheet rows that will be imported. */
   validRows: number;
   errors: ImportRowError[];
 }
@@ -79,7 +79,7 @@ export interface UseBackupDeps {
   applySettings: (settings: BackupSettings) => void | Promise<void>;
   /** Re-fetch every store after a restore/import. */
   refreshAll: () => Promise<void>;
-  /** The personal store's createTransaction (optimistic + refetch). */
+  /** Saves one imported row (the screen routes transfers to createTransfer). */
   createTransaction: (input: ImportCreateInput) => Promise<unknown>;
   /** Accounts as the user sees them, for matching names on import. */
   accounts: ImportAccountRef[];

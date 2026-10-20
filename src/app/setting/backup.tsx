@@ -46,6 +46,7 @@ export default function BackupScreen() {
   const setCurrency = useSettingsStore((s) => s.setCurrency);
   const accounts = usePersonalStore((s) => s.accounts);
   const createTransaction = usePersonalStore((s) => s.createTransaction);
+  const createTransfer = usePersonalStore((s) => s.createTransfer);
   const [periodSheetOpen, setPeriodSheetOpen] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -89,8 +90,11 @@ export default function BackupScreen() {
 
   const createFromImport = useCallback(
     // One refetch at the end (refreshAll), not one per imported row.
-    (input: ImportCreateInput) => createTransaction(input, { refetch: false }),
-    [createTransaction]
+    (input: ImportCreateInput) =>
+      input.type === 'transfer'
+        ? createTransfer(input, { refetch: false })
+        : createTransaction(input, { refetch: false }),
+    [createTransaction, createTransfer]
   );
 
   const backup = useBackup({

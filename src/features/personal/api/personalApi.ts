@@ -26,7 +26,8 @@
 
 import type { Transaction, Account } from '@/types';
 import type { 
-  CreateTransactionInput, 
+  CreateTransactionInput,
+  CreateTransferInput,
   UpdateTransactionInput, 
   TransactionFilters,
   CreateAccountInput,
@@ -242,6 +243,16 @@ const transactionApi = {
 
     return apiTransactionService.delete(id);
   },
+
+  /** Both transfer legs in one atomic insert; returns [out, in]. */
+  async createTransfer(data: CreateTransferInput): Promise<[Transaction, Transaction]> {
+    return apiTransactionService.createTransfer({ ...data, description: data.description ?? '' });
+  },
+
+  /** Soft-delete both legs of a transfer atomically; returns their ids. */
+  async deleteTransfer(transferId: string): Promise<string[]> {
+    return apiTransactionService.deleteTransfer(transferId);
+  },
 };
 
 /**
@@ -283,7 +294,6 @@ const accountApi = {
    *       recomputed live from transactions (see computeAccountBalance).
    */
   async create(data: CreateAccountInput): Promise<Account> {
-    // creditLimit is persisted via accounts.credit_limit (Phase 3.5c).
     return apiAccountService.create({
       name: data.name,
       type: data.type,
@@ -300,7 +310,7 @@ const accountApi = {
   async update(id: string, data: UpdateAccountInput): Promise<Account> {
     // Forward EVERY editable field. isActive/currency used to be dropped here,
     // so the Active toggle sent an empty PATCH that matched zero rows and
-    // surfaced as "Account not found". creditLimit → credit_limit (Phase 3.5c).
+    // surfaced as "Account not found".
     return apiAccountService.update(id, {
       name: data.name,
       type: data.type,

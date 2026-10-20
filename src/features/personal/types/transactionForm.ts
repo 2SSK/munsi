@@ -59,12 +59,14 @@ export interface TransactionFormErrors {
  * Input for creating a transfer transaction
  */
 export interface CreateTransferInput {
+  /** Shared by both legs (transactions.metadata.transfer_id) */
+  transferId: string;
   fromAccountId: string;
   toAccountId: string;
   amount: number;
+  /** ISO instant or 'YYYY-MM-DD' */
   date: string;
   description?: string;
-  attachments?: string[];
 }
 
 // ==========================================

@@ -27,6 +27,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Transaction, Account } from '@/types';
 import type {
   CreateTransactionInput,
+  CreateTransferInput,
   UpdateTransactionInput,
   TransactionFilters,
   MonthlyStats,
@@ -139,6 +140,13 @@ export interface PersonalState {
   ) => Promise<Transaction>;
   updateTransaction: (id: string, data: UpdateTransactionInput) => Promise<Transaction>;
   deleteTransaction: (id: string) => Promise<void>;
+  /** Optimistic transfer: both legs saved (or rolled back) together. Returns [out, in]. */
+  createTransfer: (
+    data: CreateTransferInput,
+    options?: { refetch?: boolean },
+  ) => Promise<[Transaction, Transaction]>;
+  /** Delete both legs of a transfer together. */
+  deleteTransfer: (transferId: string) => Promise<void>;
 
   // Actions - Account CRUD
   createAccount: (data: CreateAccountInput) => Promise<Account>;
@@ -707,6 +715,121 @@ export const usePersonalStore = create<PersonalState>()(
           throw error;
         } finally {
           endWrite(epoch, options?.refetch !== false);
+        }
+      },
+
+      createTransfer: async (data: CreateTransferInput, options?: { refetch?: boolean }) => {
+        const { accounts } = get();
+        const stamp = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        const leg = (direction: 'out' | 'in', accountId: string): Transaction => ({
+          id: `temp_${stamp}_${direction}`,
+          type: 'transfer',
+          transferDirection: direction,
+          transferId: data.transferId,
+          amount: data.amount,
+          category: '',
+          description: data.description || '',
+          date: localDateKey(data.date),
+          occurredAt: toOccurredAt(data.date),
+          accountId,
+          account: accounts.find((a) => a.id === accountId)?.name ?? '',
+        });
+        const optimistic = [leg('out', data.fromAccountId), leg('in', data.toAccountId)];
+        const tempIds = new Set(optimistic.map((t) => t.id));
+        const applyNet = (
+          net: Record<string, number>,
+          from: Transaction[],
+          to: Transaction[]
+        ): Record<string, number> =>
+          to.reduce(
+            (acc, t) => netAfterReplace(acc, null, t),
+            from.reduce((acc, t) => netAfterReplace(acc, t, null), net)
+          );
+
+        const epoch = beginWrite();
+        set(
+          (state) => ({
+            transactions: [...optimistic, ...state.transactions],
+            accountNet: applyNet(state.accountNet, [], optimistic),
+          }),
+          false,
+          'createTransfer/optimistic'
+        );
+
+        try {
+          const legs = await personalApi.transactions.createTransfer(data);
+          if (epoch !== sessionEpoch) return legs;
+          set(
+            (state) => ({
+              transactions: legs.reduce(
+                (list, row, i) => upsertTransaction(list, row, optimistic[i].id),
+                state.transactions
+              ),
+              accountNet: applyNet(state.accountNet, optimistic, legs),
+            }),
+            false,
+            'createTransfer/success'
+          );
+          return legs;
+        } catch (error) {
+          console.error('[Personal] Create transfer failed:', error);
+          if (epoch === sessionEpoch) {
+            set(
+              (state) => ({
+                transactions: state.transactions.filter((t) => !tempIds.has(t.id)),
+                accountNet: applyNet(state.accountNet, optimistic, []),
+                error: getErrorMessage(error),
+              }),
+              false,
+              'createTransfer/rollback'
+            );
+          }
+          throw error;
+        } finally {
+          endWrite(epoch, options?.refetch !== false);
+        }
+      },
+
+      deleteTransfer: async (transferId: string) => {
+        const legs = get().transactions.filter((t) => t.transferId === transferId);
+        const legIds = new Set(legs.map((t) => t.id));
+
+        const epoch = beginWrite();
+        set(
+          (state) => ({
+            transactions: state.transactions.filter((t) => !legIds.has(t.id)),
+            accountNet: legs.reduce((acc, t) => netAfterReplace(acc, t, null), state.accountNet),
+          }),
+          false,
+          'deleteTransfer/optimistic'
+        );
+
+        try {
+          const deletedIds = await personalApi.transactions.deleteTransfer(transferId);
+          // Receipts live on the 'out' leg; best-effort cleanup as in deleteTransaction.
+          await Promise.all(
+            deletedIds.map((id) =>
+              personalApi.attachments.removeForTransaction(id).catch((cleanupError) => {
+                console.error('[Personal] Attachment cleanup failed:', cleanupError);
+              })
+            )
+          );
+        } catch (error) {
+          console.error('[Personal] Delete transfer failed:', error);
+          if (epoch === sessionEpoch) {
+            set(
+              (state) => ({
+                transactions: legs.reduce((list, t) => upsertTransaction(list, t), state.transactions),
+                accountNet: legs.reduce((acc, t) => netAfterReplace(acc, null, t), state.accountNet),
+                error: getErrorMessage(error),
+              }),
+              false,
+              'deleteTransfer/rollback'
+            );
+          }
+          throw error;
+        } finally {
+          endWrite(epoch, true);
         }
       },
 

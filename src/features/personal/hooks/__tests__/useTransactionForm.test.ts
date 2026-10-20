@@ -22,6 +22,7 @@ jest.mock('../../api', () => ({
       create: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
+      createTransfer: jest.fn(),
     },
     accounts: {
       list: jest.fn(),
@@ -284,10 +285,10 @@ describe('useTransactionForm', () => {
     });
 
     it('attaches transfer photos to the out leg only', async () => {
-      (personalApi.transactions.create as jest.Mock).mockImplementation(async (input: { transferDirection: string }) => ({
-        ...existingTxn,
-        id: input.transferDirection === 'out' ? 'leg_out' : 'leg_in',
-      }));
+      (personalApi.transactions.createTransfer as jest.Mock).mockResolvedValueOnce([
+        { ...existingTxn, id: 'leg_out', type: 'transfer', transferDirection: 'out' },
+        { ...existingTxn, id: 'leg_in', type: 'transfer', transferDirection: 'in' },
+      ]);
       (personalApi.transactions.listRange as jest.Mock).mockResolvedValue([]);
 
       const { result } = renderHook(() => useTransactionForm());
@@ -310,7 +311,8 @@ describe('useTransactionForm', () => {
         'file:///cache/receipt.jpg',
         expect.objectContaining({ transactionId: 'leg_out' })
       );
-      (personalApi.transactions.create as jest.Mock).mockReset();
+      expect(personalApi.transactions.createTransfer).toHaveBeenCalledTimes(1);
+      expect(personalApi.transactions.create).not.toHaveBeenCalled();
     });
 
     it('does not upload anything when the transaction fails to save', async () => {

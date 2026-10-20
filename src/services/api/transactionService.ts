@@ -74,6 +74,16 @@ export interface AccountLightRowDTO {
  * Shape of a joined transactions row as returned by PostgREST
  * (embedded categories/accounts objects).
  */
+/** Both legs of a move between two of the user's own accounts. */
+export interface CreateTransferData {
+  transferId: string;
+  fromAccountId: string;
+  toAccountId: string;
+  amount: number;
+  description: string;
+  date: string;
+}
+
 type TransactionRow = {
   id: string;
   description: string | null;
@@ -273,6 +283,62 @@ export class ApiTransactionService implements ITransactionService {
       throw ServiceError.notFound('Transaction');
     }
     return toTransaction(row as unknown as TransactionRow);
+  }
+
+  /**
+   * Create both legs of a transfer in one INSERT, so they commit or fail
+   * together (a single statement is atomic). Returns [out, in].
+   */
+  async createTransfer(data: CreateTransferData): Promise<[Transaction, Transaction]> {
+    const userId = await requireUserId();
+    const leg = (direction: 'out' | 'in', accountId: string) => ({
+      user_id: userId,
+      description: data.description,
+      amount: data.amount,
+      type: 'transfer',
+      category_id: null,
+      account_id: accountId,
+      occurred_at: toOccurredAt(data.date),
+      metadata: { transfer_id: data.transferId, transfer_direction: direction },
+    });
+
+    const { data: rows, error } = await supabase
+      .from('transactions')
+      .insert([leg('out', data.fromAccountId), leg('in', data.toAccountId)])
+      .select(TRANSACTION_SELECT);
+
+    if (error) {
+      throw toServiceError(error, 'TransactionService.createTransfer');
+    }
+    const legs = ((rows ?? []) as unknown as TransactionRow[]).map(toTransaction);
+    const out = legs.find((t) => t.transferDirection === 'out');
+    const inbound = legs.find((t) => t.transferDirection === 'in');
+    if (!out || !inbound) {
+      throw ServiceError.notFound('Transfer');
+    }
+    return [out, inbound];
+  }
+
+  /**
+   * Soft-delete both legs of a transfer in one UPDATE. Returns the leg ids.
+   */
+  async deleteTransfer(transferId: string): Promise<string[]> {
+    const userId = await requireUserId();
+    const { data: rows, error } = await supabase
+      .from('transactions')
+      .update({ is_deleted: true })
+      .eq('user_id', userId)
+      .eq('metadata->>transfer_id', transferId)
+      .eq('is_deleted', false)
+      .select('id');
+
+    if (error) {
+      throw toServiceError(error, `Transfer "${transferId}"`);
+    }
+    if (!rows || rows.length === 0) {
+      throw ServiceError.notFound('Transfer', transferId);
+    }
+    return rows.map((r: { id: string }) => r.id);
   }
 
   /**
