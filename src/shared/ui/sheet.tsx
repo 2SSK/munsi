@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
-import Animated, { SlideInDown } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { X } from "lucide-react-native";
 
 import { Icon } from "@/shared/ui/icon";
 import { contentColumnStyle } from "@/shared/components/layout/ContentColumn";
-import { DURATION, EASE_OUT_WORKLET } from "@/shared/theme/motion";
+import { useSheetEnter } from "@/shared/hooks/useSheetEnter";
 import { useTranslation } from "react-i18next";
 
 interface SheetProps {
@@ -36,6 +36,7 @@ export function Sheet({
 }: SheetProps) {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation();
+  const enterStyle = useSheetEnter(visible);
 
   return (
     <Modal
@@ -53,9 +54,8 @@ export function Sheet({
           accessibilityLabel={t("common.close")}
         />
         <Animated.View
-          entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
           className={`bg-card rounded-t-3xl md:rounded-3xl border-t border-border md:border ${heightClassName ?? ""}`}
-          style={[contentColumnStyle, { paddingBottom: Math.max(insets.bottom, 12) }]}
+          style={[contentColumnStyle, { paddingBottom: Math.max(insets.bottom, 12) }, enterStyle]}
         >
           <View className="items-center pt-2.5 pb-1">
             <View className="w-9 h-1 rounded-full bg-border" />

@@ -12,12 +12,12 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
-import Animated, { SlideInDown } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePersonalStore } from '@/features/personal/stores/personalStore';
 import { cn } from '@/shared/utils/cn';
 import { getColors } from '@/shared/theme';
-import { DURATION, EASE_OUT_WORKLET } from '@/shared/theme/motion';
+import { useSheetEnter } from '@/shared/hooks/useSheetEnter';
 import { useTheme } from '@/providers';
 import { CURRENCIES } from '@/features/settings/constants';
 import type { Account } from '@/types';
@@ -78,6 +78,7 @@ interface Props {
 
 export default function AccountEditorModal({ visible, onClose, editing }: Props) {
   const insets = useSafeAreaInsets();
+  const enterStyle = useSheetEnter(visible);
   const { t } = useTranslation();
   const { isDark } = useTheme();
   const colors = getColors(isDark);
@@ -165,9 +166,8 @@ export default function AccountEditorModal({ visible, onClose, editing }: Props)
           accessibilityLabel={t('common.close')}
         />
         <Animated.View
-          entering={SlideInDown.duration(DURATION.normal).easing(EASE_OUT_WORKLET)}
           className="bg-card rounded-t-3xl md:rounded-3xl border-t border-border md:border max-h-[90%]"
-          style={[contentColumnStyle, { paddingBottom: Math.max(insets.bottom, 12) + 8 }]}
+          style={[contentColumnStyle, { paddingBottom: Math.max(insets.bottom, 12) + 8 }, enterStyle]}
         >
           <View className="items-center pt-2.5 pb-1">
             <View className="w-9 h-1 rounded-full bg-border" />
