@@ -24,6 +24,7 @@
  * ```
  */
 
+import type { LucideIcon } from 'lucide-react-native';
 import type { Transaction, Account } from '@/types';
 import type { 
   CreateTransactionInput,
@@ -57,7 +58,7 @@ import type {
 interface CategoryWithIcon {
   id: string;
   name: string;
-  icon: any; // LucideIcon from lucide-react-native
+  icon: LucideIcon;
   color: string;
   type: 'expense' | 'income' | 'transfer';
   parentId?: string | null;

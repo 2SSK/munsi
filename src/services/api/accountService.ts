@@ -4,12 +4,9 @@
  * Real Supabase-backed implementation of IAccountService.
  *
  * Mapping notes (see PHASE3.md):
- * - accounts.pending doesn't exist in the DB — that field is mock-only and is
- *   never set on the mapped Account.
- * - accounts.credit_limit IS a real column (011_accounts_credit_limit.sql,
- *   Phase 3.5c) — mapped onto Account.creditLimit for credit-type accounts.
- * - Deleting an account CASCADES to its transactions in the DB (the mock
- *   simply removed the account object). Documented in PHASE3.md.
+ * - accounts.credit_limit (011_accounts_credit_limit.sql) maps onto
+ *   Account.creditLimit for credit-type accounts.
+ * - Deleting an account CASCADES to its transactions in the DB.
  *
  * @module services/api/accountService
  */
@@ -138,7 +135,6 @@ export class ApiAccountService implements IAccountService {
     if (data.currency !== undefined) patch.currency = data.currency;
     if (data.isActive !== undefined) patch.is_active = data.isActive;
     if (data.creditLimit !== undefined) patch.credit_limit = data.creditLimit;
-    // NOTE: data.pending is mock-only and intentionally not persisted.
 
     // An empty PATCH is a no-op in PostgREST that returns zero rows, which
     // `.single()` would misreport as NOT_FOUND. Nothing to write → return the

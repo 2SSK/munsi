@@ -56,11 +56,10 @@ export interface Account {
   type: AccountType;
   /** Opening balance (set at creation; used as base for live recompute). */
   balance: number;
-  pending?: number;
   color?: string;
   /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
   currency?: string;
-  /** Credit limit for credit-type cards. Backed by `accounts.credit_limit` (Phase 3.5c). */
+  /** Credit limit for credit-type cards. Backed by `accounts.credit_limit`. */
   creditLimit?: number;
   /** Account active/inactive toggle. Matches schema `accounts.is_active` (default true). */
   isActive?: boolean;
@@ -95,7 +94,7 @@ export interface Person {
   balance: number; // positive = they owe you, negative = you owe them
   transactionCount: number;
   interestRate?: number; // monthly % rate (ByajKhata pattern)
-  phone?: string; // people.phone (migration 013)
+  phone?: string;
 }
 
 export interface PersonTransaction {

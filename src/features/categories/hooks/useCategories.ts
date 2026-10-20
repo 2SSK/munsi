@@ -40,11 +40,6 @@ export function useCategories() {
     }
   }, [userId]);
 
-  // NOTE: categories realtime (the deleted useRealtimeCategories no-op) is
-  // intentionally absent — a subscription would have to live outside the
-  // api-layer seam and violate the mock-mode no-network rule. If desired,
-  // reintroduce it through the seam (see ROADMAP Phase 3.5a acceptance).
-
   useEffect(() => {
     fetch();
   }, [fetch]);

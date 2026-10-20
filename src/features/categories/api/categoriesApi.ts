@@ -1,8 +1,8 @@
 /**
  * Categories Feature API Layer
  *
- * The single data-access seam for the categories feature (ROADMAP Phase 3.5a),
- * backed by apiCategoryService (Supabase). This file maps the
+ * The single data-access layer for the categories feature, backed by
+ * apiCategoryService (Supabase). This file maps the
  * ICategoryService's camelCase entities onto the feature's snake_case Category
  * shape that the stores, hooks and components already consume.
  *

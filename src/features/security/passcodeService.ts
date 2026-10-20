@@ -7,8 +7,8 @@
  * record lives in AsyncStorage (plain app storage). A 4–6 digit code has at
  * most 1.1M values, so anyone who can read app storage could brute-force the
  * hash offline. This lock keeps casual eyes out of an unlocked phone; it is
- * not encryption. Move to expo-secure-store (Keychain/Keystore) in ROADMAP
- * Phase 5.7 — only `defaultDeps.storage` needs to change.
+ * not encryption. Moving to expo-secure-store (Keychain/Keystore) only needs
+ * `defaultDeps.storage` to change.
  *
  * @module features/security/passcodeService
  */

@@ -2,7 +2,7 @@
  * computeNetByPerson: aggregate every ledger row the user has (one query,
  * person_id/type/amount only) into a per-person net balance in the app
  * convention (positive = they owe you). Independent of people.balance, which
- * the live trigger leaves stale until migration 014 runs.
+ * a stale trigger could leave behind.
  */
 import { computeNetByPerson, computeNetBalance } from '../index';
 

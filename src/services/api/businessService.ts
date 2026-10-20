@@ -6,7 +6,7 @@
  * Semantics locked from the DB schema (see PHASE3.md):
  * - businesses.total_income = SUM(business_transactions.amount) where
  *   type = 'income' only; transaction_count counts ALL rows; last_activity =
- *   MAX(occurred_at). This matches the mock create() mutation.
+ *   MAX(occurred_at).
  * - dates are surfaced as local YYYY-MM-DD keys (shared/utils/occurredAt).
  *
  * @module services/api/businessService

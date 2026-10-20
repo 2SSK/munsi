@@ -438,10 +438,8 @@ export interface TopPayee {
 /**
  * Compute the top payees (merchants) by expense amount.
  *
- * The app-level `Transaction` type has no `payee` field yet (the Supabase
- * `transactions.payee` column will be threaded through in the DB phase), so
- * the mock data carries the merchant in `description` — e.g. "Whole Foods
- * Market". This treats expense `description` as the payee label.
+ * The app's `Transaction` has no `payee` field, so the expense `description`
+ * is used as the payee label.
  *
  * @param transactions - Array of transactions (any mix of income/expense)
  * @param limit - Maximum number of payees to return
@@ -625,8 +623,8 @@ export function computeAccountBalance(account: Account, transactions: Transactio
  * `creditLimit + balance`. Positive (credit) balances do not extend the
  * limit beyond the approved amount.
  *
- * @note `creditLimit` maps to `accounts.credit_limit` (Phase 3.5c). When absent,
- *       returns null.
+ * @note `creditLimit` maps to `accounts.credit_limit`. When absent, returns
+ *       null.
  *
  * @param account - Account (credit type)
  * @param computedBalance - Recomputed balance (from computeAccountBalance)

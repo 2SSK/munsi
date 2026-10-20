@@ -119,7 +119,7 @@ export default function SettingsScreen() {
 
   const handleNavigate = (screen: (typeof menuItems)[number]["id"]) => {
     console.log(`Navigating to: /setting/${screen}`);
-    router.push(`/setting/${screen}` as any);
+    router.push(`/setting/${screen}`);
   };
 
   return (

@@ -40,8 +40,7 @@ export default function PeopleScreen() {
   const createPerson = usePeopleStore((state) => state.createPerson);
   const isLoadingPeople = usePeopleStore((state) => state.isLoadingPeople);
   const error = usePeopleStore((state) => state.error);
-  // Net per person from the ledger (positive = they owe you); people.balance
-  // is not trusted (the live trigger leaves it at 0 until migration 014).
+  // Net per person (positive = they owe you), refreshed with the people list.
   const netByPerson = usePeopleStore((state) => state.netByPerson);
 
   // Explicit colours: NativeWind's scheme can disagree with the app theme
@@ -97,10 +96,7 @@ export default function PeopleScreen() {
       phone: newPersonPhone.trim() || undefined,
       interestRate,
     })
-      .then((result) => {
-        if (result.phoneNotSaved) {
-          Alert.alert(t("people.phoneNotSavedTitle"), t("people.phoneNotSavedBody"));
-        }
+      .then(() => {
         setShowAddSheet(false);
         setNewPersonName("");
         setNewPersonNote("");

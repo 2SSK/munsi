@@ -78,7 +78,7 @@ export const INCOME_TYPE_COLORS: Record<IncomeSourceType, string> = {
 
 /**
  * Parent rows in the shared categories tree whose children the business form
- * offers (seeded as system rows by migration 012 / mock categories dataset).
+ * offers (seeded as system rows by migration 012).
  */
 export const BUSINESS_EXPENSE_PARENT_ID = '00000000-0000-4000-8000-00000000010a';
 export const BUSINESS_INCOME_PARENT_ID = '00000000-0000-4000-8000-000000000301';
@@ -339,8 +339,8 @@ export function calculateSingleBusinessStats(
  * The `businesses` columns are denormalized (the `sync_business_stats` trigger
  * keeps total/count/last-activity current server-side), but the store's copy
  * goes stale after transaction writes, and "this month" income cannot be a
- * stored column at all — it must roll over without a write. Deriving here
- * keeps mock and API mode identical. Semantics mirror the trigger.
+ * stored column at all — it must roll over without a write. Semantics mirror
+ * the trigger.
  *
  * @param month - 'YYYY-MM' for monthlyIncome / monthlyExpense / monthlyNet
  */

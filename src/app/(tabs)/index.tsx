@@ -147,7 +147,7 @@ export default function ExpensesScreen() {
           </View>
           
           <Pressable 
-            onPress={() => router.push('/stats' as any)}
+            onPress={() => router.push('/stats')}
             accessibilityRole="button"
             accessibilityLabel={t('personal.openStats')}
             className="p-2 rounded-full active:bg-muted md:p-3.5"
@@ -299,7 +299,7 @@ export default function ExpensesScreen() {
       <FloatingButton
         bottomOffset={tabBarHeight + 16}
         icon={Plus}
-        onPress={() => router.push('/create-transaction' as any)}
+        onPress={() => router.push('/create-transaction')}
         accessibilityLabel={t('personal.addTransaction')}
         className="z-50"
       />

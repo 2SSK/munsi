@@ -291,28 +291,6 @@ jest.mock('lucide-react-native', () => {
 });
 
 // ==========================================
-// Application Context Mocks
-// ==========================================
-
-// Theme Context - using the provider pattern
-jest.mock('@/context/ThemeContext', () => ({
-  ThemeProvider: ({ children }) => children,
-  useTheme: () => ({
-    theme: 'light',
-    setTheme: jest.fn(),
-    isDark: false,
-    toggleTheme: jest.fn(),
-    resolvedTheme: 'light',
-    isLoading: false,
-  }),
-  ThemeMode: {
-    LIGHT: 'light',
-    DARK: 'dark',
-    SYSTEM: 'system',
-  },
-}));
-
-// ==========================================
 // Global Test Utilities
 // ==========================================
 

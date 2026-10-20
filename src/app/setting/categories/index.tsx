@@ -7,6 +7,7 @@
  * @module app/setting/categories
  */
 
+import type { LucideIcon } from 'lucide-react-native';
 import React, { useCallback, useMemo, useState, useEffect } from "react";
 import {
   View,
@@ -48,7 +49,7 @@ type CategoryItem = {
   id: string;
   name: string;
   color: string;
-  icon?: any;
+  icon?: LucideIcon;
   type?: CategoryType;
   parentId?: string | null;
 };
@@ -149,7 +150,7 @@ export default function CategoriesSettingsScreen() {
       name: string;
       type?: CategoryType;
       color?: string;
-      icon?: any;
+      icon?: LucideIcon;
       parentId?: string | null;
     }) => {
       setInitialParentId(c.parentId ?? null);
@@ -214,7 +215,7 @@ export default function CategoriesSettingsScreen() {
       parentId?: string | null;
       type?: CategoryType;
       color?: string;
-      icon?: any;
+      icon?: LucideIcon;
     }) => {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 

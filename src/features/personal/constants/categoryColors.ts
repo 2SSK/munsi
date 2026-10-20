@@ -30,7 +30,7 @@ export const CATEGORY_COLORS: string[] = [
 export const DEFAULT_CATEGORY_COLOR = '#6366f1';
 
 /**
- * Expand a color name (mock shorthand like 'orange') or hex into a hex value.
+ * Expand a color name (shorthand like 'orange') or hex into a hex value.
  * Falls back to the default when unrecognized.
  */
 export function normalizeCategoryColor(color?: string | null): string {

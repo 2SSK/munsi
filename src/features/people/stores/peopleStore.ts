@@ -32,7 +32,7 @@ import type {
   PersonStats,
   PeopleByType,
   InterestSummary,
-  PersonSaveResult,
+
 } from '../types';
 import { peopleApi } from '../api/peopleApi';
 import {
@@ -85,8 +85,8 @@ export interface PeopleState {
   fetchTransactions: (personId: string) => Promise<void>;
 
   // Actions - CRUD
-  createPerson: (data: CreatePersonInput) => Promise<PersonSaveResult>;
-  updatePerson: (id: string, data: UpdatePersonInput) => Promise<PersonSaveResult>;
+  createPerson: (data: CreatePersonInput) => Promise<Person>;
+  updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
   deletePerson: (id: string) => Promise<void>;
 
   // Actions - Interest (ByajKhata pattern)
@@ -165,11 +165,6 @@ function currentBalance(
   return ledger ? computeNetBalance(ledger) : person.balance;
 }
 
-/** Drop the write-only phoneNotSaved flag before a person goes into state. */
-function stripSaveSignal(result: PersonSaveResult): Person {
-  const { phoneNotSaved: _phoneNotSaved, ...person } = result;
-  return person;
-}
 
 /** netByPerson with `delta` added to one person's entry. */
 function shiftNet(
@@ -388,8 +383,7 @@ export const usePeopleStore = create<PeopleState>()(
         );
 
         try {
-          const result = await peopleApi.create(data);
-          const newPerson = stripSaveSignal(result);
+          const newPerson = await peopleApi.create(data);
 
           // Replace temp with real person
           set(
@@ -403,9 +397,7 @@ export const usePeopleStore = create<PeopleState>()(
           );
 
           // The insert returns the server row — no people-list refetch.
-
-          // Caller shows phoneNotSaved (i18n key people.phoneNotSavedBody) if set.
-          return result;
+          return newPerson;
         } catch (error) {
           console.error('[People] Create person failed:', error);
 
@@ -453,8 +445,7 @@ export const usePeopleStore = create<PeopleState>()(
         );
 
         try {
-          const result = await peopleApi.update(id, data);
-          const saved = stripSaveSignal(result);
+          const saved = await peopleApi.update(id, data);
 
           // Update with server response
           set(
@@ -466,7 +457,7 @@ export const usePeopleStore = create<PeopleState>()(
           );
 
           // The update returns the server row — no people-list refetch.
-          return result;
+          return saved;
         } catch (error) {
           console.error('[People] Update person failed:', error);
 

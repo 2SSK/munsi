@@ -30,18 +30,11 @@ import type {
   UpdatePersonTransactionInput,
   PersonFilters,
   PersonWithStats,
-  PersonSaveResult,
 } from '../types';
 import { apiPeopleService } from '@/services/api';
 import type { PersonEntity } from '@/services/types';
 import { calculatePersonStats, computeNetByPerson, type PersonLedgerRow } from '../utils';
 
-/** Person plus the service's phone-not-saved write signal. */
-function toSaveResult(person: PersonEntity): PersonSaveResult {
-  const result: PersonSaveResult = toPersonFromEntity(person);
-  if (person.phoneNotSaved) result.phoneNotSaved = true;
-  return result;
-}
 
 /**
  * Map a DB-backed PersonEntity onto the app Person shape (note is never null
@@ -152,14 +145,14 @@ const peopleApi = {
    * });
    * ```
    */
-  async create(data: CreatePersonInput): Promise<PersonSaveResult> {
+  async create(data: CreatePersonInput): Promise<Person> {
     const created = await apiPeopleService.create({
       name: data.name,
       note: data.note ?? null,
       interestRate: data.interestRate ?? null,
       phone: data.phone ?? null,
     });
-    return toSaveResult(created);
+    return toPersonFromEntity(created);
   },
 
   /**
@@ -169,14 +162,14 @@ const peopleApi = {
    * @param data - Partial person data to update
    * @returns Promise resolving to updated person
    */
-  async update(id: string, data: UpdatePersonInput): Promise<PersonSaveResult> {
+  async update(id: string, data: UpdatePersonInput): Promise<Person> {
     const updated = await apiPeopleService.update(undefined, id, {
       name: data.name,
       note: data.note,
       interestRate: data.interestRate,
       phone: data.phone,
     });
-    return toSaveResult(updated);
+    return toPersonFromEntity(updated);
   },
 
   /**

@@ -1,6 +1,5 @@
 /**
- * Backup feature — JSON backup/restore (Phase 4.2) and Excel export/import
- * (Phase 4.3).
+ * Backup feature — JSON backup/restore and Excel export/import.
  *
  * @module features/backup
  */

@@ -1,22 +1,7 @@
 /**
- * People Feature Module
- * 
- * Central export point for all people management functionality including
- * types, hooks, API, and utilities.
- * 
+ * People feature public API: types, store, API layer and utilities.
+ *
  * @module features/people
- * 
- * @example
- * ```typescript
- * // Import hooks
- * import { usePeople, usePerson, usePeopleActions } from '@/features/people';
- * 
- * // Import API
- * import { peopleApi } from '@/features/people';
- * 
- * // Import utilities
- * import { formatPersonName, calculatePersonStats, filterPeople } from '@/features/people';
- * ```
  */
 
 // ==========================================
@@ -24,10 +9,6 @@
 // ==========================================
 export * from './types';
 
-// ==========================================
-// Hooks
-// ==========================================
-export * from './hooks';
 
 // ==========================================
 // State Management (Zustand Store)
@@ -56,13 +37,3 @@ export type { PeopleApi } from './api/peopleApi';
 // ==========================================
 export * from './utils';
 
-// ==========================================
-// Components (Future)
-// ==========================================
-// export { PersonCard } from './components/PersonCard';
-// export { PersonList } from './components/PersonList';
-
-// ==========================================
-// Screens (Future)
-// ==========================================
-// export { PeopleScreen } from './screens/PeopleScreen';

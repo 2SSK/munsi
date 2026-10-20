@@ -1,9 +1,8 @@
 /**
  * Category Icon Registry
  *
- * Maps human-readable icon names (stored in mock/local/DB data) to Lucide
- * icon components for rendering. The DB `categories.icon` column stores the
- * string name; the mock API layer resolves it to a component via this map.
+ * Maps the icon names stored in `categories.icon` (and the local cache) to
+ * Lucide components for rendering.
  *
  * @module features/personal/constants/categoryIcons
  */
@@ -75,8 +74,7 @@ import {
 } from 'lucide-react-native';
 
 /**
- * Full name → component registry. Used by the mock API to resolve a stored
- * icon name into a renderable lucide component.
+ * Full name → component registry, used to resolve a stored icon name.
  */
 export const CATEGORY_ICON_COMPONENTS: Record<string, LucideIcon> = {
   utensils: Utensils,
@@ -225,8 +223,7 @@ export function resolveCategoryIcon(name?: string | null): LucideIcon {
 }
 
 /**
- * Reverse-lookup: resolve a lucide component (e.g. from mock store state) back
- * to its registry name. Falls back to the default icon name.
+ * Reverse-lookup: resolve a lucide component back to its registry name. Falls back to the default icon name.
  */
 export function resolveIconName(icon?: LucideIcon | null): string {
   if (!icon) return DEFAULT_CATEGORY_ICON;

@@ -17,6 +17,7 @@
  * ```
  */
 
+import type { LucideIcon } from 'lucide-react-native';
 import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { useMemo } from 'react';
 import { create } from 'zustand';
@@ -48,7 +49,7 @@ import {
   upsertTransaction,
 } from '../utils/transactionWindow';
 import { localCategoryService } from '../services/localCategoryService';
-import { resolveCategoryIcon, DEFAULT_CATEGORY_ICON } from '../constants/categoryIcons';
+import { resolveCategoryIcon } from '../constants/categoryIcons';
 import { CATEGORIES_STORAGE_KEY } from '@/types/category';
 import { createInflight } from '@/shared/utils/inflight';
 import { createPersistedCache } from '@/shared/utils/persistedCache';
@@ -60,10 +61,20 @@ import { createPersistedCache } from '@/shared/utils/persistedCache';
 /**
  * Category type with icon component (from API)
  */
+/** Category as kept in local storage (no icon component). */
+interface StoredCategory {
+  id: string;
+  name: string;
+  color?: string;
+  type?: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  iconName?: string;
+}
+
 export interface CategoryWithIcon {
   id: string;
   name: string;
-  icon: any; // LucideIcon from lucide-react-native
+  icon: LucideIcon;
   color: string;
   type: 'expense' | 'income' | 'transfer';
   parentId?: string | null;
@@ -327,12 +338,11 @@ export const usePersonalStore = create<PersonalState>()(
           try {
             const raw = await AsyncStorage.getItem(CATEGORIES_STORAGE_KEY);
             const parsed = raw ? JSON.parse(raw) : [];
-            // parsed items should be { id, name, color, type?, iconName?, parentId? }
-            const mapped = (parsed || []).map((p: any) => ({
+            const mapped = ((parsed || []) as StoredCategory[]).map((p) => ({
               id: p.id,
               name: p.name,
               color: p.color || '#2563eb',
-              icon: undefined,
+              icon: resolveCategoryIcon(p.iconName),
               type: p.type ?? 'expense',
               parentId: p.parentId ?? null,
             }));
@@ -409,11 +419,11 @@ export const usePersonalStore = create<PersonalState>()(
           await localCategoryService.seedDefaultsIfNeeded();
 
           const local = await localCategoryService.fetchAll();
-          const mapped = (local || []).map((p: any) => ({
+          const mapped = ((local || []) as StoredCategory[]).map((p) => ({
             id: p.id,
             name: p.name,
             color: p.color || '#2563eb',
-            icon: undefined,
+            icon: resolveCategoryIcon(p.iconName),
             type: p.type ?? 'expense',
             parentId: p.parentId ?? null,
           }));
@@ -431,7 +441,7 @@ export const usePersonalStore = create<PersonalState>()(
         const newCat = {
           id: payload.id,
           name: payload.name,
-          icon: undefined,
+          icon: resolveCategoryIcon(null),
           color: payload.color || '#9ca3af',
           type,
         };
@@ -1276,7 +1286,7 @@ export function applyPersonalCache(data: PersonalCacheData): Partial<PersonalSta
     accounts: data.accounts ?? [],
     categories: (data.categories ?? []).map((c) => ({
       ...c,
-      icon: c.iconName ? resolveCategoryIcon(c.iconName ?? DEFAULT_CATEGORY_ICON) : undefined,
+      icon: resolveCategoryIcon(c.iconName),
     })),
     accountNet: data.accountNet ?? {},
     loadedFrom: data.loadedFrom ?? null,
@@ -1492,8 +1502,7 @@ export interface CategorySpendingItem {
  * Get category spending breakdown for the selected month
  *
  * Computes expense-only totals grouped by category, mapped to display names,
- * ordered by amount descending. Replaces the static `categorySpending`
- * constant that used to live in the deprecated mock data barrel.
+ * ordered by amount descending.
  *
  * @returns Category spending items for the selected month
  */

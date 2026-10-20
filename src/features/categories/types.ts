@@ -1,12 +1,8 @@
 /* Category types
  *
  * The features layer speaks snake_case Category rows (matching the Supabase
- * `categories` table columns). The ICategoryService seam — api/mock services —
- * speaks camelCase CategoryEntity from @/services/types; the feature api layer
- * (api/categoriesApi.ts) maps between the two.
- *
- * CategoryRecord/CategoryBase were removed in Phase 3.5a when the bypass
- * service that produced them was deleted.
+ * `categories` table columns); the service speaks camelCase CategoryEntity
+ * from @/services/types, and api/categoriesApi.ts maps between the two.
  */
 export type CategoryType = 'expense' | 'income' | 'transfer';
 

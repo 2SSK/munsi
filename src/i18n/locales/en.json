@@ -148,9 +148,6 @@
       "stars_one": "{{count}} star",
       "stars_other": "{{count}} stars",
       "type": "Type",
-      "typeGeneral": "General",
-      "typeBug": "Bug report",
-      "typeSuggestion": "Suggestion",
       "message": "Message",
       "messagePlaceholder": "Tell us what you think…",
       "submit": "Submit feedback"
@@ -161,15 +158,7 @@
       "userGuide": "User guide",
       "liveChat": "Live chat",
       "emailSupport": "Email support",
-      "faq": "Frequently asked",
-      "faqAddTransactionQ": "How do I add a new transaction?",
-      "faqAddTransactionA": "Navigate to the relevant section and tap the + button.",
-      "faqPeopleQ": "How do I track payments with people?",
-      "faqPeopleA": "Go to People tab and add a person to track transactions.",
-      "faqExportQ": "Can I export my data?",
-      "faqExportA": "Yes, go to Settings > Backup > Export Data.",
-      "faqThemeQ": "How do I change the theme?",
-      "faqThemeA": "Go to Settings > Configuration to change the app theme."
+      "faq": "Frequently asked"
     },
     "components": {
       "title": "Components",
@@ -366,8 +355,6 @@
     "nameRequiredEditBody": "Enter a name for this person.",
     "invalidRateTitle": "Invalid interest rate",
     "invalidRateBody": "Enter a rate between 0 and 100.",
-    "phoneNotSavedTitle": "Phone not saved",
-    "phoneNotSavedBody": "Saved, but the phone number couldn't be stored yet — the database update (migration 013) hasn't been applied.",
     "addFailed": "Failed to add person",
     "saveFailed": "Failed to save person",
     "form": {

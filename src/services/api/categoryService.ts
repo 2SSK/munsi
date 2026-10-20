@@ -11,10 +11,7 @@
  *   hierarchy and the app's sync-friendly design.
  * - Deleting a category reparents its children to null first, so grandchild
  *   categories stay usable.
- *
- * This service backs the shared ICategoryService seam consumed by the
- * categories feature's api layer (features/categories/api/categoriesApi.ts,
- * ROADMAP Phase 3.5a): api mode lists/creates/updates/reorders through it.
+ * - Consumed by features/categories/api/categoriesApi.ts.
  *
  * @module services/api/categoryService
  */

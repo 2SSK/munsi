@@ -37,17 +37,10 @@ export interface CreatePersonInput {
   note?: string;
   /** Optional monthly interest rate (%) — ByajKhata pattern */
   interestRate?: number;
-  /** Optional phone number (people.phone, migration 013) */
+  /** Optional phone number */
   phone?: string;
 }
 
-/**
- * Result of a person create/update. `phoneNotSaved` is true when a phone
- * number was given but the database could not store it yet (people.phone is
- * added by migration 013); everything else was saved. Never stored in state.
- * Screens explain it with the `people.phoneNotSavedBody` translation.
- */
-export type PersonSaveResult = Person & { phoneNotSaved?: boolean };
 
 /**
  * Input for updating an existing person
@@ -215,8 +208,8 @@ export interface PeopleState {
   fetchPerson: (id: string) => Promise<Person | null>;
   
   // Actions - CRUD
-  createPerson: (data: CreatePersonInput) => Promise<PersonSaveResult>;
-  updatePerson: (id: string, data: UpdatePersonInput) => Promise<PersonSaveResult>;
+  createPerson: (data: CreatePersonInput) => Promise<Person>;
+  updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
   deletePerson: (id: string) => Promise<void>;
 
   // Actions - Interest (ByajKhata pattern)
@@ -242,41 +235,4 @@ export interface PeopleState {
   // Actions - State Management
   reset: () => void;
   setError: (error: string | null) => void;
-}
-
-// ==========================================
-// Hook Return Types
-// ==========================================
-
-/**
- * Return type for usePeople hook
- */
-export interface UsePeopleReturn {
-  people: Person[];
-  isLoading: boolean;
-  error: string | null;
-  refetch: () => Promise<void>;
-}
-
-/**
- * Return type for usePerson hook
- */
-export interface UsePersonReturn {
-  person: Person | null;
-  stats: PersonStats;
-  transactions: PersonTransaction[];
-  isLoading: boolean;
-  error: string | null;
-  refetch: () => Promise<void>;
-}
-
-/**
- * Return type for usePeopleActions hook
- */
-export interface UsePeopleActionsReturn {
-  createPerson: (data: CreatePersonInput) => Promise<PersonSaveResult>;
-  updatePerson: (id: string, data: UpdatePersonInput) => Promise<PersonSaveResult>;
-  deletePerson: (id: string) => Promise<void>;
-  isLoading: boolean;
-  error: string | null;
 }

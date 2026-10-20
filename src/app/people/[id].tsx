@@ -330,11 +330,8 @@ export default function PersonDetailScreen() {
       phone: editPhone.trim() || null,
       interestRate,
     })
-      .then((result) => {
+      .then(() => {
         setShowEditSheet(false);
-        if (result.phoneNotSaved) {
-          Alert.alert(t('people.phoneNotSavedTitle'), t('people.phoneNotSavedBody'));
-        }
       })
       .catch((error) => {
         console.error('[People] Update person failed:', error);

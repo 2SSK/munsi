@@ -1,22 +1,8 @@
 /**
- * Personal Finance Feature Module
- * 
- * Central export point for all personal finance functionality including
- * types, hooks, services, API, and utilities.
- * 
+ * Personal finance feature public API: types, hooks, store, API layer,
+ * category constants and utilities.
+ *
  * @module features/personal
- * 
- * @example
- * ```typescript
- * // Import hooks
- * import { useTransactions, useMonthlyTransactions } from '@/features/personal';
- * 
- * // Import API
- * import { personalApi } from '@/features/personal';
- * 
- * // Import utilities
- * import { formatDate, groupTransactionsByDate } from '@/features/personal';
- * ```
  */
 
 // ==========================================
@@ -70,24 +56,9 @@ export {
   normalizeCategoryColor,
 } from './constants/categoryColors';
 
-// ==========================================
-// Services (Legacy - prefer using API directly)
-// ==========================================
-export { transactionService } from './services/transactionService';
 
 // ==========================================
 // Utilities
 // ==========================================
 export * from './utils';
 
-// ==========================================
-// Components (Phase 4)
-// ==========================================
-// export { MonthNavigator } from './components/MonthNavigator';
-// export { StatsGrid } from './components/StatsGrid';
-// export { TransactionList } from './components/TransactionList';
-
-// ==========================================
-// Screens (Phase 4)
-// ==========================================
-// export { PersonalScreen } from './screens/PersonalScreen';

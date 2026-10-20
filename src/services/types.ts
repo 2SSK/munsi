@@ -1,9 +1,8 @@
 /**
  * Service Layer Types
  * 
- * Core interfaces and types for the service layer architecture.
- * Supports both mock and API implementations through a common interface.
- * 
+ * Core interfaces and types for the Supabase-backed service layer.
+ *
  * @module services/types
  */
 
@@ -181,11 +180,6 @@ export interface ITransactionService {
    * Delete a transaction
    */
   delete(id: string): Promise<void>;
-
-  /**
-   * Reset mock data to initial state (mock only)
-   */
-  resetMockData?(): void;
 }
 
 // ==========================================
@@ -214,7 +208,7 @@ export interface UpdateAccountData {
   name?: string;
   type?: 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
   balance?: number;
-  pending?: number; // accepted for seam compatibility, not persisted (mock-only field)
+
   color?: string;
   currency?: string;
   isActive?: boolean;
@@ -250,11 +244,6 @@ export interface IAccountService {
    * Delete an account
    */
   delete(id: string): Promise<void>;
-
-  /**
-   * Reset mock data to initial state (mock only)
-   */
-  resetMockData?(): void;
 }
 
 // ==========================================
@@ -317,18 +306,6 @@ export interface IUserService {
   isAuthenticated(): Promise<boolean>;
 }
 
-// ==========================================
-// Service Factory Types
-// ==========================================
-
-/**
- * Service factory interface for dependency injection
- */
-export interface IServiceFactory {
-  transactionService: ITransactionService;
-  accountService: IAccountService;
-  userService: IUserService;
-}
 
 // ==========================================
 // Category Service Types
@@ -390,9 +367,8 @@ export interface UpdateCategoryData {
 }
 
 /**
- * Category service interface (mock + Supabase-backed API implementations both
- * satisfy it). Wired into the categories feature via
- * features/categories/api/categoriesApi.ts (ROADMAP Phase 3.5a).
+ * Category service interface, consumed by the categories feature through
+ * features/categories/api/categoriesApi.ts.
  */
 export interface ICategoryService {
   /** User categories + readable system defaults (deleted rows excluded) */
@@ -430,14 +406,8 @@ export interface PersonEntity {
   transactionCount: number;
   /** Monthly interest percentage (e.g. 2 = 2% per month) */
   interestRate?: number;
-  /** Phone number (people.phone, migration 013); absent when unset */
+  /** Phone number; absent when unset */
   phone?: string;
-  /**
-   * Write-result signal, set only by create()/update(): a phone number was
-   * given but could not be stored because people.phone does not exist yet
-   * (migration 013 not applied). The rest of the row was saved.
-   */
-  phoneNotSaved?: true;
 }
 
 /** Minimal ledger row (people_transactions) for netting balances per person. */
@@ -488,7 +458,7 @@ export interface CreatePersonData {
   note?: string | null;
   /** Monthly interest percentage; null/undefined leaves the column NULL */
   interestRate?: number | null;
-  /** Phone number; if migration 013 is not applied yet it is dropped and the result carries phoneNotSaved */
+  /** Phone number; blank is stored as NULL */
   phone?: string | null;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
@@ -501,7 +471,7 @@ export interface UpdatePersonData {
   name?: string;
   note?: string | null;
   interestRate?: number | null;
-  /** Pass null to clear; dropped (result.phoneNotSaved) if migration 013 is not applied yet */
+  /** Pass null to clear */
   phone?: string | null;
 }
 
