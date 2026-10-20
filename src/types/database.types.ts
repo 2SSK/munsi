@@ -384,6 +384,59 @@ export type Database = {
           },
         ]
       }
+      feedback: {
+        Row: {
+          app_version: string | null
+          created_at: string
+          device: string | null
+          email: string | null
+          id: string
+          locale: string | null
+          message: string
+          os_version: string | null
+          platform: string | null
+          rating: number | null
+          type: string
+          user_id: string
+        }
+        Insert: {
+          app_version?: string | null
+          created_at?: string
+          device?: string | null
+          email?: string | null
+          id?: string
+          locale?: string | null
+          message: string
+          os_version?: string | null
+          platform?: string | null
+          rating?: number | null
+          type: string
+          user_id?: string
+        }
+        Update: {
+          app_version?: string | null
+          created_at?: string
+          device?: string | null
+          email?: string | null
+          id?: string
+          locale?: string | null
+          message?: string
+          os_version?: string | null
+          platform?: string | null
+          rating?: number | null
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       people: {
         Row: {
           balance: number

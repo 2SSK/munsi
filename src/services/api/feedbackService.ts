@@ -19,7 +19,9 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
-import { toServiceError, type Supabase } from './supabaseUtils';
+import { toServiceError } from './supabaseUtils';
+
+type TypedSupabase = typeof supabase;
 
 export const FEEDBACK_TYPES: readonly FeedbackType[] = ['bug', 'idea', 'praise', 'other'];
 export const FEEDBACK_MESSAGE_MAX = 4000;
@@ -81,9 +83,7 @@ export function buildFeedbackRow(input: FeedbackInput, context: FeedbackContext)
 }
 
 export class ApiFeedbackService implements IFeedbackService {
-  // Untyped client: `feedback` is not in database.types.ts until 017 is
-  // applied and types are regenerated. The row shape is FeedbackInsertRow.
-  constructor(private readonly client: Supabase = supabase as unknown as Supabase) {}
+  constructor(private readonly client: TypedSupabase = supabase) {}
 
   async submit(input: FeedbackInput, context: FeedbackContext): Promise<FeedbackReceipt> {
     const problem = validateFeedback(input);
