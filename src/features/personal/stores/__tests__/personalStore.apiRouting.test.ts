@@ -306,7 +306,7 @@ describe('personalStore api routing', () => {
       transactions: mockTransactions,
       accountNet: { cash: -50 },
     });
-    (personalApi.accounts.remove as jest.Mock).mockResolvedValueOnce(undefined);
+    (personalApi.accounts.remove as jest.Mock).mockResolvedValueOnce({ transactionIds: [], attachmentKeys: [] });
 
     await act(async () => {
       await usePersonalStore.getState().deleteAccount('cash');

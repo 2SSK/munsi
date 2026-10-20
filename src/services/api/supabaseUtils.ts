@@ -37,6 +37,7 @@ export function toServiceError(error: unknown, context: string): ServiceError {
 
   switch (code) {
     case 'PGRST116': // row set returned no rows (e.g. .single() on a missing row)
+    case 'P0002': // no_data_found, raised by RPCs for a missing/foreign row
       return ServiceError.notFound(context);
     case '42501': // insufficient_privilege (RLS blocks the operation)
     case 'PGRST301':

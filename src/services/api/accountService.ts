@@ -6,7 +6,10 @@
  * Mapping notes (see PHASE3.md):
  * - accounts.credit_limit (011_accounts_credit_limit.sql) maps onto
  *   Account.creditLimit for credit-type accounts.
- * - Deleting an account CASCADES to its transactions in the DB.
+ * - Deleting an account goes through the delete_account RPC (020): it
+ *   cascades the account's transactions, soft-deletes the other leg of each
+ *   of its transfers, and returns the affected ids + receipt keys. Before 020
+ *   is applied it falls back to a plain DELETE (FK cascade only).
  *
  * @module services/api/accountService
  */
@@ -14,14 +17,22 @@
 import type { Account, AccountType } from '@/types';
 import type {
   IAccountService,
+  AccountDeleteResult,
   CreateAccountData,
   UpdateAccountData,
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
-import { requireUserId, toServiceError } from './supabaseUtils';
+import type { TablesUpdate } from '@/types/database.types';
+import { requireUserId, toServiceError, isMissingRpcError } from './supabaseUtils';
 
 const ACCOUNT_TYPE_VALUES = ['cash', 'bank', 'credit', 'wallet', 'investment', 'other'] as const;
+
+/** One row of `delete_account()` (Postgres arrays; NULL when empty). */
+type DeleteAccountRow = {
+  transaction_ids: string[] | null;
+  object_keys: string[] | null;
+};
 
 type AccountRow = {
   id: string;
@@ -127,7 +138,7 @@ export class ApiAccountService implements IAccountService {
   async update(id: string, data: UpdateAccountData): Promise<Account> {
     await requireUserId();
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'accounts'> = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.type !== undefined) patch.type = data.type;
     if (data.balance !== undefined) patch.balance = data.balance;
@@ -162,21 +173,37 @@ export class ApiAccountService implements IAccountService {
   }
 
   /**
-   * Delete an account (CASCADES to its transactions in the DB)
+   * Delete an account atomically via the delete_account RPC (020): its
+   * transactions, the other leg of its transfers, and their attachments rows.
+   * Returns the affected transaction ids and receipt keys for client cleanup.
    */
-  async delete(id: string): Promise<void> {
+  async delete(id: string): Promise<AccountDeleteResult> {
     await requireUserId();
 
-    const { error } = await supabase
+    const { data, error } = await supabase.rpc('delete_account', { p_account_id: id });
+    if (!error) {
+      const row = (Array.isArray(data) ? data[0] : data) as DeleteAccountRow | null | undefined;
+      return {
+        transactionIds: row?.transaction_ids ?? [],
+        attachmentKeys: row?.object_keys ?? [],
+      };
+    }
+    if (!isMissingRpcError(error)) {
+      throw toServiceError(error, `Account "${id}"`);
+    }
+
+    // Pre-020 fallback: FK cascade only (transfer legs elsewhere survive).
+    const { error: deleteError } = await supabase
       .from('accounts')
       .delete()
       .eq('id', id)
       .select('id')
       .single();
 
-    if (error) {
-      throw toServiceError(error, `Account "${id}"`);
+    if (deleteError) {
+      throw toServiceError(deleteError, `Account "${id}"`);
     }
+    return { transactionIds: [], attachmentKeys: [] };
   }
 }
 

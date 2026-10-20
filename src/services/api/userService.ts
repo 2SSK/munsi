@@ -11,6 +11,7 @@
 import type { IUserService, User, Credentials, AuthResult } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import type { TablesUpdate } from '@/types/database.types';
 import { toServiceError } from './supabaseUtils';
 
 /**
@@ -170,7 +171,7 @@ export class ApiUserService implements IUserService {
   async updateProfile(data: ProfileUpdateData): Promise<User> {
     const authUser = await this.requireAuthUser();
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'profiles'> = {};
     if (data.fullName !== undefined) patch.full_name = data.fullName;
     if (data.avatarPath !== undefined) patch.avatar_path = data.avatarPath;
     if (data.currency !== undefined) patch.currency = data.currency;

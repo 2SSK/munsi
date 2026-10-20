@@ -39,6 +39,7 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import type { TablesInsert, TablesUpdate } from '@/types/database.types';
 import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { requireUserId, toServiceError, escapeLike, fetchAllPages, isMissingRpcError } from './supabaseUtils';
 
@@ -174,7 +175,7 @@ export class ApiPeopleService implements IPeopleService {
   async create(data: CreatePersonData): Promise<PersonEntity> {
     const uid = await requireUserId(data.userId);
 
-    const payload: Record<string, unknown> = {
+    const payload: TablesInsert<'people'> = {
       user_id: uid,
       name: data.name,
       note: data.note ?? null,
@@ -208,7 +209,7 @@ export class ApiPeopleService implements IPeopleService {
   ): Promise<PersonEntity> {
     const uid = await requireUserId(userId);
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'people'> = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.note !== undefined) patch.note = data.note;
     if (data.interestRate !== undefined) patch.interest_rate = data.interestRate;
@@ -323,24 +324,33 @@ export class ApiPeopleService implements IPeopleService {
   }
 
   /**
-   * Create a person transaction. `category` marks principal vs interest.
+   * Create a person transaction. `category` marks principal vs interest;
+   * `interestMonth` (interest rows) is unique per person (020), so a repeat
+   * accrual for the same month fails with CONFLICT.
    */
   async createTransaction(data: CreatePersonTransactionData): Promise<PersonTransactionEntity> {
     const uid = await requireUserId(data.userId);
 
-    const { data: row, error } = await supabase
-      .from('people_transactions')
-      .insert({
-        user_id: uid,
-        person_id: data.personId,
-        description: data.description,
-        amount: data.amount,
-        type: data.type,
-        occurred_at: toOccurredAt(data.date),
-        category: data.category ?? null,
-      })
-      .select('*')
-      .single();
+    const base: TablesInsert<'people_transactions'> = {
+      user_id: uid,
+      person_id: data.personId,
+      description: data.description,
+      amount: data.amount,
+      type: data.type,
+      occurred_at: toOccurredAt(data.date),
+      category: data.category ?? null,
+    };
+    const insert = (payload: TablesInsert<'people_transactions'>) =>
+      supabase.from('people_transactions').insert(payload).select('*').single();
+
+    let { data: row, error } = await insert(
+      data.interestMonth ? { ...base, interest_month: data.interestMonth } : base
+    );
+    // Until 020 is applied PostgREST doesn't know the column (PGRST204);
+    // write the row without it rather than failing the accrual.
+    if (error && data.interestMonth && (error as { code?: string }).code === 'PGRST204') {
+      ({ data: row, error } = await insert(base));
+    }
 
     if (error) {
       throw toServiceError(error, 'PeopleService.createTransaction');
@@ -361,7 +371,7 @@ export class ApiPeopleService implements IPeopleService {
   ): Promise<PersonTransactionEntity> {
     const uid = await requireUserId(userId);
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'people_transactions'> = {};
     if (data.description !== undefined) patch.description = data.description;
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;

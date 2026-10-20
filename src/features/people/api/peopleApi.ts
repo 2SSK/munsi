@@ -218,6 +218,7 @@ const peopleApi = {
       type: data.type,
       date: data.date,
       category: data.category ?? 'principal',
+      interestMonth: data.interestMonth,
     });
   },
 

@@ -141,6 +141,26 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=
 
 The Supabase client also supports an MCP/proxy route via `EXPO_PUBLIC_SUPABASE_MCP_URL` + `EXPO_PUBLIC_SUPABASE_MCP_ANON_KEY` (used automatically when present) — see `src/services/supabase/client.ts`.
 
+Optional: `EXPO_PUBLIC_SUPPORT_EMAIL` and `EXPO_PUBLIC_SUPPORT_WHATSAPP` (Settings → Help rows; see `src/config/support.ts`).
+
+If the Supabase URL or anon key is missing, the app shows a full-screen "App is not configured" error instead of crashing (`supabaseConfigError` in `src/services/supabase/client.ts`).
+
+### EAS builds
+
+`.env` is not uploaded to EAS, and `EXPO_PUBLIC_` values are inlined into the JS bundle at build time, so they must exist on EAS before `eas build`. Never put them (or any secret) in `eas.json`. Create them once per environment:
+
+```bash
+for env in development production; do
+  eas env:create --environment $env --name EXPO_PUBLIC_SUPABASE_URL --value "https://<ref>.supabase.co" --visibility plaintext
+  eas env:create --environment $env --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "<anon key>" --visibility sensitive
+  eas env:create --environment $env --name EXPO_PUBLIC_SUPPORT_EMAIL --value "<support inbox>" --visibility plaintext
+  eas env:create --environment $env --name EXPO_PUBLIC_SUPPORT_WHATSAPP --value "<E.164 digits>" --visibility plaintext
+done
+eas env:list --environment production   # verify
+```
+
+Each build profile in `eas.json` names the EAS environment it reads (`"environment"`: `development` / `production`). The anon key is public by design (RLS protects data); the service-role key must never be an `EXPO_PUBLIC_` var.
+
 ## Current features
 
 - **Transactions**: income/expense add + delete, monthly filtering, realtime-correct stats

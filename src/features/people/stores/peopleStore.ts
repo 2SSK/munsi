@@ -189,6 +189,109 @@ function bumpRecent(ids: string[], id: string): string[] {
   return [id, ...ids.filter((x) => x !== id)].slice(0, RECENT_PEOPLE_LIMIT);
 }
 
+/** Error the API raises when the row breaks a unique key (ServiceError CONFLICT / raw 23505). */
+function isDuplicateError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === 'CONFLICT' || code === '23505';
+}
+
+/**
+ * Post one interest accrual for `personId` for the current local month.
+ * People_transactions has a unique (person_id, interest_month) key for
+ * interest rows (020), so a second accrual in the same month is rejected
+ * server-side; that surfaces as a friendly "already accrued" error.
+ */
+async function accrueInterest(
+  get: () => PeopleState,
+  set: (partial: (state: PeopleState) => Partial<PeopleState>, replace: false, action: string) => void,
+  personId: string
+): Promise<PersonTransaction> {
+  const { people, personTransactions } = get();
+  const ledgerWasLoaded = personId in personTransactions;
+  const person = people.find((p) => p.id === personId);
+  if (!person) {
+    throw new Error(`Person ${personId} not found`);
+  }
+  if (!person.interestRate || person.interestRate <= 0) {
+    throw new Error(i18n.t('people.errors.interestRateMissing'));
+  }
+  const balance = currentBalance(person, personTransactions[personId]);
+  if (balance === 0) {
+    throw new Error(i18n.t('people.errors.nothingToAccrue'));
+  }
+
+  // Interest grows whichever side holds the debt:
+  // balance > 0 → they owe you → debit entry (they owe you more)
+  // balance < 0 → you owe them → credit entry (you owe them more)
+  const type = balance > 0 ? 'debit' : 'credit';
+  const amount = roundMoney(
+    (Math.abs(balance) * person.interestRate) / 100
+  );
+
+  const now = new Date();
+  const monthLabel = now.toLocaleString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
+  // The user's month, not UTC's: 00:30 IST on the 1st is still the previous
+  // month in UTC.
+  const interestMonth = localDateKey(now.toISOString()).slice(0, 7);
+
+  let transaction: PersonTransaction;
+  try {
+    transaction = await peopleApi.createTransaction({
+      personId,
+      description: `Interest accrued - ${monthLabel}`,
+      amount,
+      type,
+      date: now.toISOString(),
+      category: 'interest',
+      interestMonth,
+    });
+  } catch (error) {
+    if (isDuplicateError(error)) {
+      throw new Error(i18n.t('people.errors.interestAlreadyAccrued', { month: monthLabel }));
+    }
+    throw error;
+  }
+
+  // Sync local state (person balance + cached ledger)
+  set(
+    (state) => ({
+      personTransactions: {
+        ...state.personTransactions,
+        [personId]: [
+          transaction,
+          ...(state.personTransactions[personId] || []),
+        ],
+      },
+      people: state.people.map((p) =>
+        p.id === personId
+          ? {
+              ...p,
+              balance: roundMoney(
+                balance + personTransactionDelta({ type, amount })
+              ),
+              transactionCount: p.transactionCount + 1,
+            }
+          : p
+      ),
+      netByPerson: {
+        ...state.netByPerson,
+        [personId]: 0 + roundMoney(balance + personTransactionDelta({ type, amount })),
+      },
+    }),
+    false,
+    'recomputeInterest/success'
+  );
+
+  // The ledger now holds the server row — derive balance/net from it.
+  await convergeAfterWrite(get, set, personId, ledgerWasLoaded);
+
+  return transaction;
+}
+
 /**
  * After a ledger write the server row is already in the ledger, which is the
  * person's complete history — so the person's balance, count and net follow
@@ -539,79 +642,11 @@ export const usePeopleStore = create<PeopleState>()(
       // Interest Actions (ByajKhata)
       // ==========================================
 
-      recomputeInterest: async (personId: string) => {
-        const { people, personTransactions } = get();
-        const ledgerWasLoaded = personId in personTransactions;
-        const person = people.find((p) => p.id === personId);
-        if (!person) {
-          throw new Error(`Person ${personId} not found`);
-        }
-        if (!person.interestRate || person.interestRate <= 0) {
-          throw new Error(i18n.t('people.errors.interestRateMissing'));
-        }
-        const balance = currentBalance(person, personTransactions[personId]);
-        if (balance === 0) {
-          throw new Error(i18n.t('people.errors.nothingToAccrue'));
-        }
-
-        // Interest grows whichever side holds the debt:
-        // balance > 0 → they owe you → debit entry (they owe you more)
-        // balance < 0 → you owe them → credit entry (you owe them more)
-        const type = balance > 0 ? 'debit' : 'credit';
-        const amount = roundMoney(
-          (Math.abs(balance) * person.interestRate) / 100
-        );
-
-        const now = new Date();
-        const monthLabel = now.toLocaleString('en-US', {
-          month: 'long',
-          year: 'numeric',
-        });
-
-        const transaction = await peopleApi.createTransaction({
-          personId,
-          description: `Interest accrued - ${monthLabel}`,
-          amount,
-          type,
-          date: now.toISOString(),
-          category: 'interest',
-        });
-
-        // Sync local state (person balance + cached ledger)
-        set(
-          (state) => ({
-            personTransactions: {
-              ...state.personTransactions,
-              [personId]: [
-                transaction,
-                ...(state.personTransactions[personId] || []),
-              ],
-            },
-            people: state.people.map((p) =>
-              p.id === personId
-                ? {
-                    ...p,
-                    balance: roundMoney(
-                      balance + personTransactionDelta({ type, amount })
-                    ),
-                    transactionCount: p.transactionCount + 1,
-                  }
-                : p
-            ),
-            netByPerson: {
-              ...state.netByPerson,
-              [personId]: 0 + roundMoney(balance + personTransactionDelta({ type, amount })),
-            },
-          }),
-          false,
-          'recomputeInterest/success'
-        );
-
-        // The ledger now holds the server row — derive balance/net from it.
-        await convergeAfterWrite(get, set, personId, ledgerWasLoaded);
-
-        return transaction;
-      },
+      // A double tap while the first accrual is in flight shares its promise;
+      // the server's (person_id, interest_month) unique index (020) catches
+      // anything else (another device, a later tap in the same month).
+      recomputeInterest: (personId: string) =>
+        inflight.run(`interest:${personId}`, () => accrueInterest(get, set, personId)),
 
       // ==========================================
       // Person Transaction Actions

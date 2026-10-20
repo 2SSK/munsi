@@ -18,6 +18,7 @@
     },
     "android": {
       "package": "com.munsi.app",
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/images/adaptive-icon.png",
         "monochromeImage": "./src/assets/images/monochrome-icon.png",
@@ -53,7 +54,8 @@
           ]
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true

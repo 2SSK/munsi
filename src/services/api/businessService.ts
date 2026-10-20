@@ -26,6 +26,7 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import type { TablesUpdate } from '@/types/database.types';
 import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { requireUserId, toServiceError, escapeLike, fetchAllPages } from './supabaseUtils';
 
@@ -182,7 +183,7 @@ export class ApiBusinessService implements IBusinessService {
   ): Promise<BusinessEntity> {
     const uid = await requireUserId(userId);
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'businesses'> = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.type !== undefined) patch.type = data.type;
     if (data.description !== undefined) patch.description = data.description;
@@ -318,7 +319,7 @@ export class ApiBusinessService implements IBusinessService {
   ): Promise<BusinessTransactionEntity> {
     const uid = await requireUserId(userId);
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'business_transactions'> = {};
     if (data.description !== undefined) patch.description = data.description;
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;

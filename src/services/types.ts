@@ -241,9 +241,21 @@ export interface IAccountService {
   update(id: string, data: UpdateAccountData): Promise<Account>;
 
   /**
-   * Delete an account
+   * Delete an account with its transactions and the other leg of each of its
+   * transfers (delete_account RPC, 020). Returns what the caller must clean up.
    */
-  delete(id: string): Promise<void>;
+  delete(id: string): Promise<AccountDeleteResult>;
+}
+
+/**
+ * What deleting an account removed server-side, for client cleanup.
+ * Both lists are empty on the pre-020 fallback (plain DELETE + FK cascade).
+ */
+export interface AccountDeleteResult {
+  /** The account's transactions plus the soft-deleted other legs of its transfers. */
+  transactionIds: string[];
+  /** Receipt object keys (bucket `attachments`) whose rows were deleted. */
+  attachmentKeys: string[];
 }
 
 // ==========================================
@@ -486,6 +498,11 @@ export interface CreatePersonTransactionData {
   type: 'credit' | 'debit';
   date: string; // YYYY-MM-DD
   category?: PersonTransactionCategory | null;
+  /**
+   * Interest rows only: the local month ('YYYY-MM') accrued. Unique per person
+   * among interest rows (020), so a repeat accrual fails with CONFLICT.
+   */
+  interestMonth?: string | null;
   /** Optional: resolved by requireUserId() when omitted */
   userId?: string;
 }
@@ -706,6 +723,8 @@ export interface IAttachmentService {
   remove(attachmentId: string): Promise<void>;
   /** Delete every attachment (objects + rows) of a transaction. */
   removeForTransaction(transactionId: string): Promise<void>;
+  /** Delete storage objects whose rows are already gone (e.g. after delete_account). */
+  removeObjects(objectKeys: string[]): Promise<void>;
 }
 
 // ==========================================

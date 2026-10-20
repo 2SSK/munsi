@@ -25,6 +25,7 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import type { TablesUpdate } from '@/types/database.types';
 import { requireUserId, toServiceError } from './supabaseUtils';
 import { createInflight } from '@/shared/utils/inflight';
 
@@ -196,7 +197,7 @@ export class ApiCategoryService implements ICategoryService {
   async update(id: string, data: UpdateCategoryData): Promise<CategoryEntity> {
     await requireUserId();
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'categories'> = {};
     if (data.name !== undefined) patch.name = data.name;
     if (data.type !== undefined) patch.type = data.type;
     if (data.parentId !== undefined) patch.parent_id = data.parentId;

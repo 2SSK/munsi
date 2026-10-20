@@ -84,6 +84,8 @@ export interface CreatePersonTransactionInput {
   date: string;
   /** Ledger kind (people_transactions.category); interest entries are highlighted */
   category?: 'principal' | 'interest';
+  /** Interest rows: local month accrued ('YYYY-MM'); one per person per month. */
+  interestMonth?: string;
 }
 
 /**

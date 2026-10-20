@@ -20,6 +20,8 @@ import { useAuth } from "@/providers/AuthProvider";
 import { PasscodeGate } from "@/features/security";
 import { DataCacheGate } from "@/providers/DataCacheGate";
 import { resolveAuthRedirect } from "@/services/auth";
+import { supabaseConfigError } from "@/services/supabase/client";
+import { ConfigErrorScreen } from "@/components/ConfigErrorScreen";
 
 import { Providers, useTheme } from "@/providers";
 import { hydrateLanguage } from "@/i18n";
@@ -166,6 +168,10 @@ export default function RootLayout() {
   useEffect(() => {
     void hydrateLanguage().finally(() => setLanguageReady(true));
   }, []);
+
+  // A build without its Supabase env vars would otherwise fail deep inside
+  // the auth/data providers; show the reason instead and mount none of them.
+  if (supabaseConfigError) return <ConfigErrorScreen message={supabaseConfigError} />;
 
   // Fonts load from local assets in a few ms; holding the first paint for them
   // (as for the language) means UI text never flashes the system font. On a

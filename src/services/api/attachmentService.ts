@@ -35,6 +35,9 @@ export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 /** Signed URL lifetime for thumbnails/previews. */
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
+/** Keys per storage remove() call. */
+const REMOVE_BATCH_SIZE = 100;
+
 const ATTACHMENT_SELECT =
   'id, transaction_id, bucket, object_key, mime_type, file_size, created_at';
 
@@ -257,6 +260,20 @@ export class ApiAttachmentService implements IAttachmentService {
       .eq('transaction_id', transactionId);
     if (deleteError) {
       throw toServiceError(deleteError, 'Attachments');
+    }
+  }
+
+  /**
+   * Remove storage objects whose rows the server already deleted (the
+   * delete_account RPC returns their keys). Batched to keep each request small.
+   */
+  async removeObjects(objectKeys: string[]): Promise<void> {
+    const storage = supabase.storage.from(ATTACHMENTS_BUCKET);
+    for (let i = 0; i < objectKeys.length; i += REMOVE_BATCH_SIZE) {
+      const { error } = await storage.remove(objectKeys.slice(i, i + REMOVE_BATCH_SIZE));
+      if (error) {
+        throw toServiceError(error, 'Attachment files');
+      }
     }
   }
 }

@@ -46,6 +46,7 @@ import {
   apiAttachmentService,
 } from '@/services/api';
 import type {
+  AccountDeleteResult,
   CategoryEntity,
   UpdateTransactionData,
   UpdateCategoryData,
@@ -324,9 +325,11 @@ const accountApi = {
   },
 
   /**
-   * Delete an account
+   * Delete an account, its transactions and the other leg of its transfers
+   * (delete_account RPC). Returns the removed transaction ids and the receipt
+   * keys to clean up in storage (both empty on the pre-020 fallback).
    */
-  async remove(id: string): Promise<void> {
+  async remove(id: string): Promise<AccountDeleteResult> {
     return apiAccountService.delete(id);
   },
 };
@@ -417,6 +420,8 @@ const attachmentApi = {
   listForTransaction: (transactionId: string) => apiAttachmentService.listForTransaction(transactionId),
   remove: (attachmentId: string) => apiAttachmentService.remove(attachmentId),
   removeForTransaction: (transactionId: string) => apiAttachmentService.removeForTransaction(transactionId),
+  /** Storage-only cleanup for objects whose rows the server already deleted. */
+  removeObjects: (objectKeys: string[]) => apiAttachmentService.removeObjects(objectKeys),
 };
 
 export const personalApi = {

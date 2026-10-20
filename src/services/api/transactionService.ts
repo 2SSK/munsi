@@ -22,6 +22,7 @@ import type {
 } from '@/services/types';
 import { ServiceError } from '@/services/types';
 import { supabase } from '@/services/supabase/client';
+import type { TablesUpdate } from '@/types/database.types';
 import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { requireUserId, toServiceError, fetchAllPages, isMissingRpcError } from './supabaseUtils';
 
@@ -347,7 +348,7 @@ export class ApiTransactionService implements ITransactionService {
   async update(id: string, data: UpdateTransactionData): Promise<Transaction> {
     const userId = await requireUserId();
 
-    const patch: Record<string, unknown> = {};
+    const patch: TablesUpdate<'transactions'> = {};
     if (data.description !== undefined) patch.description = data.description;
     if (data.amount !== undefined) patch.amount = data.amount;
     if (data.type !== undefined) patch.type = data.type;

@@ -796,7 +796,7 @@ describe('personalStore', () => {
     });
 
     it('should delete optimistically and remove from store', async () => {
-      (personalApi.accounts.remove as jest.Mock).mockResolvedValue(undefined);
+      (personalApi.accounts.remove as jest.Mock).mockResolvedValue({ transactionIds: [], attachmentKeys: [] });
 
       await act(async () => {
         await usePersonalStore.getState().deleteAccount('acc-1');

@@ -421,7 +421,8 @@
     },
     "errors": {
       "interestRateMissing": "पहले इस व्यक्ति की ब्याज दर तय करें",
-      "nothingToAccrue": "ब्याज जोड़ने को कुछ नहीं (बकाया 0 है)"
+      "nothingToAccrue": "ब्याज जोड़ने को कुछ नहीं (बकाया 0 है)",
+      "interestAlreadyAccrued": "इस व्यक्ति के लिए {{month}} का ब्याज पहले ही जोड़ा जा चुका है"
     },
     "reminder": {
       "owed": "नमस्ते {{name}}, बस याद दिलाना था कि {{amount}} बकाया है। — Munsi से भेजा गया",

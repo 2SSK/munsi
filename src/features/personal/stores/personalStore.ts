@@ -26,6 +26,7 @@ import { devtools } from 'zustand/middleware';
 import { useShallow } from 'zustand/react/shallow';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Transaction, Account } from '@/types';
+import type { AccountDeleteResult } from '@/services/types';
 import type {
   CreateTransactionInput,
   CreateTransferInput,
@@ -1083,6 +1084,7 @@ export const usePersonalStore = create<PersonalState>()(
 
         // Optimistic delete. The DB cascades the account's transactions, so
         // drop them (and the account's net) locally too instead of refetching.
+        const epoch = beginWrite();
         set(
           (state) => {
             const { [id]: _dropped, ...restNet } = state.accountNet;
@@ -1096,33 +1098,63 @@ export const usePersonalStore = create<PersonalState>()(
           'deleteAccount/optimistic'
         );
 
+        let result: AccountDeleteResult;
         try {
-          await personalApi.accounts.remove(id);
+          result = await personalApi.accounts.remove(id);
         } catch (error) {
           console.error('[Personal] Delete account failed:', error);
 
           // Rollback - restore account at its original position
+          if (epoch === sessionEpoch) {
+            set(
+              (state) => {
+                const next = [...state.accounts];
+                next.splice(Math.min(previousIndex, next.length), 0, previousAccount);
+                const restored = previousTransactions.reduce(
+                  (list, t) => upsertTransaction(list, t),
+                  state.transactions
+                );
+                return {
+                  accounts: next,
+                  transactions: restored,
+                  accountNet:
+                    previousNet === undefined ? state.accountNet : { ...state.accountNet, [id]: previousNet },
+                  error: getErrorMessage(error),
+                };
+              },
+              false,
+              'deleteAccount/rollback'
+            );
+          }
+          endWrite(epoch, false);
+          throw error;
+        }
+
+        // The server also soft-deleted the other leg of each transfer (in
+        // other accounts): drop the loaded ones and move their accounts' nets.
+        // Legs outside the loaded window are caught by the balance re-check
+        // that endWrite schedules.
+        if (epoch === sessionEpoch && result.transactionIds.length > 0) {
+          const removed = new Set(result.transactionIds);
           set(
             (state) => {
-              const next = [...state.accounts];
-              next.splice(Math.min(previousIndex, next.length), 0, previousAccount);
-              const restored = previousTransactions.reduce(
-                (list, t) => upsertTransaction(list, t),
-                state.transactions
-              );
+              const legs = state.transactions.filter((t) => removed.has(t.id));
               return {
-                accounts: next,
-                transactions: restored,
-                accountNet:
-                  previousNet === undefined ? state.accountNet : { ...state.accountNet, [id]: previousNet },
-                error: getErrorMessage(error),
+                transactions: state.transactions.filter((t) => !removed.has(t.id)),
+                accountNet: legs.reduce((acc, t) => netAfterReplace(acc, t, null), state.accountNet),
               };
             },
             false,
-            'deleteAccount/rollback'
+            'deleteAccount/pairedLegs'
           );
+        }
+        endWrite(epoch, true);
 
-          throw error;
+        // Receipt files: the rows are gone, so this is best-effort only.
+        if (result.attachmentKeys.length > 0) {
+          await personalApi.attachments.removeObjects(result.attachmentKeys).catch((cleanupError: unknown) => {
+            console.error('[Personal] Attachment cleanup failed:', cleanupError);
+          });
         }
       },
 

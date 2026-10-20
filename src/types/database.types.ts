@@ -438,6 +438,7 @@ export type Database = {
           created_at: string
           description: string
           id: string
+          interest_month: string | null
           occurred_at: string
           person_id: string
           type: string
@@ -450,6 +451,7 @@ export type Database = {
           created_at?: string
           description: string
           id?: string
+          interest_month?: string | null
           occurred_at: string
           person_id: string
           type: string
@@ -462,6 +464,7 @@ export type Database = {
           created_at?: string
           description?: string
           id?: string
+          interest_month?: string | null
           occurred_at?: string
           person_id?: string
           type?: string
@@ -683,6 +686,13 @@ export type Database = {
         Returns: {
           account_id: string
           net: number
+        }[]
+      }
+      delete_account: {
+        Args: { p_account_id: string }
+        Returns: {
+          object_keys: string[]
+          transaction_ids: string[]
         }[]
       }
       get_dashboard_stats: {

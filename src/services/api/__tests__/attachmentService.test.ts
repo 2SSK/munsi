@@ -254,4 +254,38 @@ describe('ApiAttachmentService', () => {
       expect(supabase.from).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('removeObjects', () => {
+    it('removes the given keys from the attachments bucket only (rows are already gone)', async () => {
+      const service = new ApiAttachmentService();
+
+      await service.removeObjects(['u1/t1/a.jpg', 'u1/t2/b.png']);
+
+      expect(supabase.storage.from).toHaveBeenCalledWith('attachments');
+      expect(bucket.remove).toHaveBeenCalledWith(['u1/t1/a.jpg', 'u1/t2/b.png']);
+      expect(supabase.from).not.toHaveBeenCalled();
+    });
+
+    it('batches large key lists', async () => {
+      const service = new ApiAttachmentService();
+      const keys = Array.from({ length: 250 }, (_, i) => `u1/t${i}/x.jpg`);
+
+      await service.removeObjects(keys);
+
+      expect(bucket.remove).toHaveBeenCalledTimes(3);
+      expect(bucket.remove.mock.calls.flatMap((call: unknown[]) => call[0] as string[])).toEqual(keys);
+    });
+
+    it('is a no-op for an empty list', async () => {
+      const service = new ApiAttachmentService();
+      await service.removeObjects([]);
+      expect(bucket.remove).not.toHaveBeenCalled();
+    });
+
+    it('throws when storage refuses', async () => {
+      const service = new ApiAttachmentService();
+      bucket.remove.mockResolvedValueOnce({ data: null, error: { message: 'denied' } });
+      await expect(service.removeObjects(['u1/t1/a.jpg'])).rejects.toThrow();
+    });
+  });
 });

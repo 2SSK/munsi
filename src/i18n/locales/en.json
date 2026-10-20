@@ -421,7 +421,8 @@
     },
     "errors": {
       "interestRateMissing": "Set an interest rate on this person first",
-      "nothingToAccrue": "Nothing to accrue interest on (balance is 0)"
+      "nothingToAccrue": "Nothing to accrue interest on (balance is 0)",
+      "interestAlreadyAccrued": "Interest for {{month}} has already been added for this person"
     },
     "reminder": {
       "owed": "Hi {{name}}, a friendly reminder that {{amount}} is pending. — sent from Munsi",

@@ -670,6 +670,7 @@ describe('peopleStore', () => {
         type: 'debit',
         date: expect.any(String),
         category: 'interest',
+        interestMonth: expect.stringMatching(/^\d{4}-\d{2}$/),
       });
 
       const state = usePeopleStore.getState();
@@ -703,6 +704,7 @@ describe('peopleStore', () => {
         type: 'credit',
         date: expect.any(String),
         category: 'interest',
+        interestMonth: expect.stringMatching(/^\d{4}-\d{2}$/),
       });
 
       const state = usePeopleStore.getState();
@@ -733,6 +735,67 @@ describe('peopleStore', () => {
           );
         }
       });
+    });
+
+    it("stamps the row with the device's local month (YYYY-MM)", async () => {
+      jest.useFakeTimers({ now: new Date(2026, 9, 31, 23, 30) }); // local 31 Oct 23:30
+      try {
+        (peopleApi.createTransaction as jest.Mock).mockResolvedValueOnce({
+          id: 'ptxn-int-m',
+          personId: 'person-1',
+          description: 'Interest accrued',
+          amount: 10,
+          type: 'debit',
+          date: '2026-10-31',
+          category: 'interest',
+        });
+        await act(async () => {
+          await usePeopleStore.getState().recomputeInterest('person-1');
+        });
+        expect(peopleApi.createTransaction).toHaveBeenCalledWith(
+          expect.objectContaining({ interestMonth: '2026-10' })
+        );
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('posts once when tapped twice while the first accrual is in flight', async () => {
+      let release!: (t: PersonTransaction) => void;
+      (peopleApi.createTransaction as jest.Mock).mockReturnValueOnce(
+        new Promise<PersonTransaction>((r) => (release = r))
+      );
+      const interestTxn: PersonTransaction = {
+        id: 'ptxn-int-once',
+        personId: 'person-1',
+        description: 'Interest accrued',
+        amount: 10,
+        type: 'debit',
+        date: '2026-02-20',
+        category: 'interest',
+      };
+
+      const first = usePeopleStore.getState().recomputeInterest('person-1');
+      const second = usePeopleStore.getState().recomputeInterest('person-1');
+      await act(async () => {
+        release(interestTxn);
+        await Promise.all([first, second]);
+      });
+
+      expect(peopleApi.createTransaction).toHaveBeenCalledTimes(1);
+      expect(usePeopleStore.getState().people.find((p) => p.id === 'person-1')?.balance).toBe(510);
+    });
+
+    it('reports "already accrued this month" when the server rejects a duplicate month', async () => {
+      const conflict = Object.assign(new Error('PeopleService.createTransaction: duplicate record'), {
+        code: 'CONFLICT',
+      });
+      (peopleApi.createTransaction as jest.Mock).mockRejectedValueOnce(conflict);
+
+      await expect(usePeopleStore.getState().recomputeInterest('person-1')).rejects.toThrow(
+        /already been added for/
+      );
+      expect(usePeopleStore.getState().people.find((p) => p.id === 'person-1')?.balance).toBe(500);
     });
 
     it('should throw if person not found', async () => {
