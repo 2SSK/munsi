@@ -741,56 +741,60 @@ export default function PersonDetailScreen() {
           onLayout={(e) => setBottomBarHeight(e.nativeEvent.layout.height)}
         >
           <View className={cn('px-5 gap-3', CONTENT_COLUMN_CLASS)}>
-            {/* Net balance, with call / remind beside it */}
-            <View className="bg-card rounded-2xl border border-border px-4 py-3.5 flex-row items-center gap-3">
-              <View className="flex-1">
-                <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
+            {/* Net balance; call / remind sit small in the card's header row */}
+            <View className="bg-card rounded-2xl border border-border px-4 py-3.5">
+              <View className="flex-row items-center gap-2 min-h-8">
+                <Text className="flex-1 text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
                   {currentBalance > 0
                     ? t('people.detail.theyOweYou')
                     : currentBalance < 0
                       ? t('people.detail.youOweThem')
                       : t('people.detail.allSettled')}
                 </Text>
-                <Text
-                  className={cn(
-                    'font-mono text-[30px] tabular-nums mt-1',
-                    currentBalance > 0
-                      ? 'text-success'
-                      : currentBalance < 0
-                        ? 'text-expense'
-                        : 'text-foreground'
-                  )}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                >
-                  {formatCurrency(currentBalance)}
-                </Text>
-              </View>
-              {person.phone ? (
-                <>
-                  <BalanceAction
-                    icon={Phone}
-                    label={t('people.detail.call')}
-                    a11y={t('people.detail.callA11y', { name: person.name })}
-                    onPress={handleCall}
-                  />
-                  {currentBalance > 0 ? (
+                {person.phone ? (
+                  <>
                     <BalanceAction
-                      icon={BellRing}
-                      label={t('people.detail.remind')}
-                      a11y={t('people.detail.remindA11y', { name: person.name })}
-                      onPress={handleRemind}
+                      icon={Phone}
+                      a11y={t('people.detail.callA11y', { name: person.name })}
+                      onPress={handleCall}
                     />
-                  ) : null}
-                </>
-              ) : (
-                <BalanceAction
-                  icon={Phone}
-                  label={t('people.detail.addPhone')}
-                  a11y={t('people.detail.addPhone')}
-                  onPress={handleOpenEdit}
-                />
-              )}
+                    {currentBalance > 0 ? (
+                      <BalanceAction
+                        icon={BellRing}
+                        a11y={t('people.detail.remindA11y', { name: person.name })}
+                        onPress={handleRemind}
+                      />
+                    ) : null}
+                  </>
+                ) : (
+                  <TouchableOpacity
+                    onPress={handleOpenEdit}
+                    activeOpacity={0.6}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    className="flex-row items-center gap-1"
+                  >
+                    <Icon as={Phone} size={13} className="text-primary" />
+                    <Text className="font-sans-medium text-[12px] text-primary">
+                      {t('people.detail.addPhone')}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+              <Text
+                className={cn(
+                  'font-mono text-[30px] tabular-nums',
+                  currentBalance > 0
+                    ? 'text-success'
+                    : currentBalance < 0
+                      ? 'text-expense'
+                      : 'text-foreground'
+                )}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {formatCurrency(currentBalance)}
+              </Text>
             </View>
 
             {/* Actions */}
@@ -1117,15 +1121,13 @@ export default function PersonDetailScreen() {
   );
 }
 
-/** Round icon button with a caption, used beside the balance. */
+/** Small round icon button for the balance card header (44pt with hitSlop). */
 function BalanceAction({
   icon,
-  label,
   a11y,
   onPress,
 }: {
   icon: LucideIcon;
-  label: string;
   a11y: string;
   onPress: () => void;
 }) {
@@ -1133,16 +1135,12 @@ function BalanceAction({
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.6}
+      hitSlop={6}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      className="items-center gap-1 min-w-[52px]"
+      className="w-8 h-8 rounded-full bg-secondary items-center justify-center"
     >
-      <View className="w-11 h-11 rounded-full bg-secondary items-center justify-center">
-        <Icon as={icon} size={18} className="text-secondary-foreground" />
-      </View>
-      <Text className="font-sans text-[11px] text-muted-foreground" numberOfLines={1}>
-        {label}
-      </Text>
+      <Icon as={icon} size={15} className="text-secondary-foreground" />
     </TouchableOpacity>
   );
 }

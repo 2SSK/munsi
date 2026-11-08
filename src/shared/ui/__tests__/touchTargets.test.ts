@@ -197,7 +197,7 @@ describe("measured touch targets in the settings screens", () => {
     { file: "app/setting/categories/index.tsx", match: "px-5 h-11 bg-primary rounded-full", hitSlop: 0, label: "Create Category" },
     { file: "app/setting/categories/index.tsx", match: "w-10 h-10 md:w-11 md:h-11 rounded-full", hitSlop: 0, label: "header back/add" },
     // Wave 2 audit (detail screens, form, sheets, primitives).
-    { file: "app/people/[id].tsx", match: "w-11 h-11 rounded-full bg-secondary", hitSlop: 0, label: "person call/remind" },
+    { file: "app/people/[id].tsx", match: "w-8 h-8 rounded-full bg-secondary", hitSlop: 6, label: "person call/remind" },
     { file: "app/people/[id].tsx", match: "px-3.5 h-8 md:h-11 rounded-full", hitSlop: 0, label: "person entry type chip" },
     { file: "app/business/[id].tsx", match: "w-8 h-8 md:w-11 md:h-11 rounded-full", hitSlop: 0, label: "hisaab month switcher" },
     { file: "app/business/[id].tsx", match: "flex-1 h-9 md:h-11 rounded-full", hitSlop: 0, label: "hisaab in/out toggle" },
