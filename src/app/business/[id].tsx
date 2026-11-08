@@ -638,7 +638,7 @@ export default function BusinessDetailScreen() {
         }
       >
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
+          <View className="px-5">
             {/* Type toggle (edit only — add mode is picked by the button pressed) */}
             {editingId && (
               <View className="flex-row bg-secondary rounded-full p-1 mb-4">
@@ -787,7 +787,7 @@ export default function BusinessDetailScreen() {
                 </TouchableOpacity>
               )}
             </View>
-          </ScrollView>
+          </View>
         </KeyboardAvoidingView>
 
         <DateTimePickerModal

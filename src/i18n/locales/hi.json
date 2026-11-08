@@ -527,7 +527,7 @@
     "activateFailed": "{{name}} चालू नहीं हो सका। फिर से कोशिश करें।",
     "deactivateFailed": "{{name}} बंद नहीं हो सका। फिर से कोशिश करें।",
     "deleteTitle": "\"{{name}}\" हटाएँ?",
-    "deleteBody": "इस खाते से जुड़े लेन-देन पर खाते का नाम बना रहेगा।",
+    "deleteBody": "इससे इस खाते के सभी लेन-देन, उसके ट्रांसफ़र की दोनों एंट्री और रसीद की फ़ोटो भी हट जाएँगी। इसे वापस नहीं लाया जा सकता।",
     "deleteFailedTitle": "खाता हटाया नहीं जा सका",
     "deleteFailedBody": "{{name}} वापस आ गया है। फिर से कोशिश करें।",
     "editor": {
@@ -756,7 +756,7 @@
     "notConfigured": "इस वर्ज़न में अभी चालू नहीं है",
     "openFailedTitle": "{{channel}} नहीं खुल सका",
     "whatsappFailed": "इस डिवाइस पर WhatsApp नहीं खुल सका।",
-    "emailFailed": "इस डिवाइस पर कोई ईमेल ऐप नहीं खुल सका।",
+    "emailFailed": "इस डिवाइस पर कोई ईमेल ऐप नहीं खुल सका। हमें {{email}} पर लिखें।",
     "emailChannel": "ईमेल",
     "whatsappMessage": "नमस्ते Munsi सहायता, मुझे इसमें मदद चाहिए … (Munsi {{version}}, {{platform}})",
     "emailSubject": "Munsi सहायता",

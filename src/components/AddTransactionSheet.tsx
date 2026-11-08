@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Modal, Pressable, Platform, KeyboardAvoidingView } from 'react-native';
+import { View, Text, Modal, Pressable, Platform, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { X } from 'lucide-react-native';
 import { Icon } from '@/shared/ui/icon';
@@ -14,7 +14,9 @@ interface AddTransactionSheetProps {
 
 /**
  * Generic bottom sheet: card surface, grab handle, title + close, and a body
- * padded clear of the bottom safe area (Android is edge-to-edge).
+ * padded clear of the bottom safe area (Android is edge-to-edge). Capped at
+ * 92% of the screen; the body scrolls so the bottom actions (Save, Delete)
+ * stay reachable on short phones.
  */
 export function AddTransactionSheet({ isOpen, onClose, title, children }: AddTransactionSheetProps) {
   const insets = useSafeAreaInsets();
@@ -38,7 +40,7 @@ export function AddTransactionSheet({ isOpen, onClose, title, children }: AddTra
         />
 
         <View
-          className="bg-card rounded-t-3xl md:rounded-3xl overflow-hidden border-t border-border md:border"
+          className="bg-card rounded-t-3xl md:rounded-3xl overflow-hidden border-t border-border md:border max-h-[92%]"
           style={contentColumnStyle}
         >
           {/* Grab handle */}
@@ -63,9 +65,14 @@ export function AddTransactionSheet({ isOpen, onClose, title, children }: AddTra
           </View>
 
           {/* Content */}
-          <View style={{ paddingBottom: insets.bottom + 16 }}>
+          <ScrollView
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
             {children}
-          </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

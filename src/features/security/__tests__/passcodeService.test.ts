@@ -93,7 +93,7 @@ describe('derivePasscodeHash', () => {
   });
 
   it('uses the documented production iteration count', async () => {
-    expect(PASSCODE_ITERATIONS).toBe(10_000);
+    expect(PASSCODE_ITERATIONS).toBe(4_000);
     expect(await derivePasscodeHash('482913', 'salt', PASSCODE_ITERATIONS, sha256)).toBe(
       referenceStretch('482913', 'salt', PASSCODE_ITERATIONS),
     );
@@ -268,6 +268,16 @@ describe('passcodeService legacy migration', () => {
     store.set(
       PASSCODE_KEY,
       JSON.stringify({ v: 2, kdf: 'sha256-iter', iterations: 1, salt: 'x', hash: referenceStretch('1234', 'x', 1), length: 4 }),
+    );
+    expect(await service.verifyPasscode('1234')).toEqual({ ok: true });
+    expect(JSON.parse(store.get(PASSCODE_KEY)!).iterations).toBe(TEST_ITERATIONS);
+  });
+
+  it('re-hashes a record made with more iterations than the current setting', async () => {
+    const { service, store } = setup();
+    store.set(
+      PASSCODE_KEY,
+      JSON.stringify({ v: 2, kdf: 'sha256-iter', iterations: 7, salt: 'x', hash: referenceStretch('1234', 'x', 7), length: 4 }),
     );
     expect(await service.verifyPasscode('1234')).toEqual({ ok: true });
     expect(JSON.parse(store.get(PASSCODE_KEY)!).iterations).toBe(TEST_ITERATIONS);

@@ -10,14 +10,14 @@
  *
  * HASH (record v2, kdf `sha256-iter`): h1 = SHA-256(seed),
  * hN = SHA-256(h(N-1) || seed) with seed = UTF-8 `munsi-passcode:v2:{salt}:{code}`,
- * PASSCODE_ITERATIONS (10,000) rounds through expo-crypto's native digest.
+ * PASSCODE_ITERATIONS (4,000) rounds through expo-crypto's native digest.
  * A 4-6 digit code has at most ~1.1M values, so stretching only raises the
- * offline brute-force cost (~10,000x vs. the old single hash); the secure
+ * offline brute-force cost (~4,000x vs. the old single hash); the secure
  * store is what keeps the hash out of reach. The iteration count is stored
- * per record, so it can be retuned: a record made with fewer rounds than
+ * per record, so it can be retuned: a record whose round count differs from
  * the current setting is re-hashed on the next successful unlock.
- * Budget: < ~300 ms per verify on a mid-range phone (each round is one
- * synchronous JSI call into the platform SHA-256; ~10-25 us per round).
+ * Budget: < ~300 ms per verify. Measured ~50 us per round in a debug build
+ * on Waydroid (10,000 rounds took ~500 ms, hence 4,000).
  * `__DEV__` builds log the measured time.
  *
  * MIGRATION: v1 records (single salted SHA-256, in AsyncStorage under
@@ -50,7 +50,7 @@ export const PASSCODE_MIN_LENGTH = 4;
 export const PASSCODE_MAX_LENGTH = 6;
 
 /** SHA-256 rounds for new records. See the module doc for the time budget. */
-export const PASSCODE_ITERATIONS = 10_000;
+export const PASSCODE_ITERATIONS = 4_000;
 
 /** Yield to the event loop every this many rounds so the UI can paint. */
 const YIELD_EVERY = 2_000;
@@ -262,7 +262,7 @@ export function createPasscodeService(deps: PasscodeDeps): PasscodeService {
   };
 
   const needsRehash = (record: PasscodeRecord): boolean =>
-    record.v === 1 || record.iterations < iterations;
+    record.v === 1 || record.iterations !== iterations;
 
   return {
     async setPasscode(code) {

@@ -67,7 +67,7 @@ export default function HelpScreen() {
     void openUrl(
       buildSupportMailtoUrl(supportConfig.email, t("support.emailSubject"), body),
       t("support.emailChannel"),
-      t("support.emailFailed")
+      t("support.emailFailed", { email: supportConfig.email })
     );
   }, [appInfo.appVersion, platformLabel, session, openUrl, t]);
 

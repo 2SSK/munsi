@@ -820,7 +820,7 @@ export default function PersonDetailScreen() {
               : t('people.detail.sendTo', { name: person.name })
         }
       >
-        <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
+        <View className="px-5">
           {/* Type toggle (edit only; add mode is picked by the button pressed) */}
           {editingId ? (
             <View className="flex-row bg-secondary rounded-full p-1 mb-2">
@@ -998,7 +998,7 @@ export default function PersonDetailScreen() {
               </Text>
             </TouchableOpacity>
           ) : null}
-        </ScrollView>
+        </View>
 
         <DateTimePickerModal
           isVisible={showDatePicker}
@@ -1020,7 +1020,7 @@ export default function PersonDetailScreen() {
         onClose={() => setShowEditSheet(false)}
         title={t('people.detail.editPerson')}
       >
-        <ScrollView className="px-5 max-h-[80vh]" keyboardShouldPersistTaps="handled">
+        <View className="px-5">
           <View className="gap-4">
             <View>
               <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2 px-1">
@@ -1093,7 +1093,7 @@ export default function PersonDetailScreen() {
               {isSavingPerson ? t('common.saving') : t('common.save')}
             </Text>
           </TouchableOpacity>
-        </ScrollView>
+        </View>
       </AddTransactionSheet>
     </SafeAreaView>
   );

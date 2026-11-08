@@ -527,7 +527,7 @@
     "activateFailed": "{{name}} could not be activated. Please try again.",
     "deactivateFailed": "{{name}} could not be deactivated. Please try again.",
     "deleteTitle": "Delete \"{{name}}\"?",
-    "deleteBody": "Transactions linked to this account will keep their account label.",
+    "deleteBody": "This also deletes the account's transactions, both sides of its transfers, and their receipt photos. This can't be undone.",
     "deleteFailedTitle": "Couldn't delete account",
     "deleteFailedBody": "{{name}} was restored. Please try again.",
     "editor": {
@@ -756,7 +756,7 @@
     "notConfigured": "Not set up in this version yet",
     "openFailedTitle": "Couldn't open {{channel}}",
     "whatsappFailed": "WhatsApp could not be opened on this device.",
-    "emailFailed": "No email app could be opened on this device.",
+    "emailFailed": "No email app could be opened on this device. Write to us at {{email}}.",
     "emailChannel": "email",
     "whatsappMessage": "Hi Munsi support, I need help with … (Munsi {{version}}, {{platform}})",
     "emailSubject": "Munsi support",
