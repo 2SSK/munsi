@@ -16,6 +16,7 @@ on:
         type: choice
         options:
           - development
+          - preview
           - production
 
 concurrency:
