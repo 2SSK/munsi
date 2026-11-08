@@ -409,7 +409,9 @@
       "deleteEntryTitle": "एंट्री हटाएँ?",
       "editPerson": "व्यक्ति बदलें",
       "paymentReceived": "भुगतान मिला",
-      "paymentSent": "भुगतान किया"
+      "paymentSent": "भुगतान किया",
+      "remind": "याद दिलाएँ",
+      "addPhone": "फ़ोन जोड़ें"
     },
     "quickNotes": {
       "payment": "भुगतान",

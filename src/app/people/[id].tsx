@@ -24,6 +24,7 @@ import {
   Phone,
   Pencil,
   BellRing,
+  type LucideIcon,
 } from 'lucide-react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
@@ -587,28 +588,6 @@ export default function PersonDetailScreen() {
           transactions={transactions}
           formatCurrency={format}
         />
-        {person.phone ? (
-          <TouchableOpacity
-            onPress={handleCall}
-            activeOpacity={0.6}
-            accessibilityRole="button"
-            accessibilityLabel={t('people.detail.callA11y', { name: person.name })}
-            className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-secondary items-center justify-center"
-          >
-            <Icon as={Phone} size={18} className="text-secondary-foreground" />
-          </TouchableOpacity>
-        ) : null}
-        {person.phone ? (
-          <TouchableOpacity
-            onPress={handleRemind}
-            activeOpacity={0.6}
-            accessibilityRole="button"
-            accessibilityLabel={t('people.detail.remindA11y', { name: person.name })}
-            className="w-10 h-10 md:w-11 md:h-11 rounded-full bg-secondary items-center justify-center"
-          >
-            <Icon as={BellRing} size={18} className="text-secondary-foreground" />
-          </TouchableOpacity>
-        ) : null}
         <TouchableOpacity
           onPress={handleOpenEdit}
           activeOpacity={0.6}
@@ -762,27 +741,56 @@ export default function PersonDetailScreen() {
           onLayout={(e) => setBottomBarHeight(e.nativeEvent.layout.height)}
         >
           <View className={cn('px-5 gap-3', CONTENT_COLUMN_CLASS)}>
-            {/* Net balance */}
-            <View className="bg-card rounded-2xl border border-border px-4 py-3.5">
-              <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                {currentBalance > 0
-                  ? t('people.detail.theyOweYou')
-                  : currentBalance < 0
-                    ? t('people.detail.youOweThem')
-                    : t('people.detail.allSettled')}
-              </Text>
-              <Text
-                className={cn(
-                  'font-mono text-[30px] tabular-nums mt-1',
-                  currentBalance > 0
-                    ? 'text-success'
+            {/* Net balance, with call / remind beside it */}
+            <View className="bg-card rounded-2xl border border-border px-4 py-3.5 flex-row items-center gap-3">
+              <View className="flex-1">
+                <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  {currentBalance > 0
+                    ? t('people.detail.theyOweYou')
                     : currentBalance < 0
-                      ? 'text-expense'
-                      : 'text-foreground'
-                )}
-              >
-                {formatCurrency(currentBalance)}
-              </Text>
+                      ? t('people.detail.youOweThem')
+                      : t('people.detail.allSettled')}
+                </Text>
+                <Text
+                  className={cn(
+                    'font-mono text-[30px] tabular-nums mt-1',
+                    currentBalance > 0
+                      ? 'text-success'
+                      : currentBalance < 0
+                        ? 'text-expense'
+                        : 'text-foreground'
+                  )}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {formatCurrency(currentBalance)}
+                </Text>
+              </View>
+              {person.phone ? (
+                <>
+                  <BalanceAction
+                    icon={Phone}
+                    label={t('people.detail.call')}
+                    a11y={t('people.detail.callA11y', { name: person.name })}
+                    onPress={handleCall}
+                  />
+                  {currentBalance > 0 ? (
+                    <BalanceAction
+                      icon={BellRing}
+                      label={t('people.detail.remind')}
+                      a11y={t('people.detail.remindA11y', { name: person.name })}
+                      onPress={handleRemind}
+                    />
+                  ) : null}
+                </>
+              ) : (
+                <BalanceAction
+                  icon={Phone}
+                  label={t('people.detail.addPhone')}
+                  a11y={t('people.detail.addPhone')}
+                  onPress={handleOpenEdit}
+                />
+              )}
             </View>
 
             {/* Actions */}
@@ -857,13 +865,13 @@ export default function PersonDetailScreen() {
           ) : null}
 
           {/* Amount display */}
-          <View className="items-center justify-center pt-2 pb-5">
+          <View className="items-center justify-center pt-1 pb-3">
             <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground">
               {t('common.amount')}
             </Text>
             <Text
               className={cn(
-                'font-mono text-[36px] tabular-nums mt-1',
+                'font-mono text-[32px] tabular-nums mt-0.5',
                 transactionType === 'credit' ? 'text-success' : 'text-expense'
               )}
               numberOfLines={1}
@@ -880,7 +888,7 @@ export default function PersonDetailScreen() {
             activeOpacity={0.7}
             accessibilityRole="button"
             accessibilityLabel={t('common.dateA11y', { date: entryDateLabel(entryDate) })}
-            className="flex-row items-center gap-2.5 h-11 px-4 rounded-xl bg-secondary mb-4"
+            className="flex-row items-center gap-2.5 h-11 px-4 rounded-xl bg-secondary mb-3"
           >
             <Icon as={Calendar} size={16} className="text-muted-foreground" />
             <Text className="font-sans text-[15px] text-foreground">
@@ -888,8 +896,14 @@ export default function PersonDetailScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Quick notes */}
-          <View className="flex-row flex-wrap gap-2 mb-4">
+          {/* Quick notes: one swipeable row keeps the sheet's height fixed */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            className="mb-3 -mx-5"
+            contentContainerClassName="gap-2 px-5"
+            keyboardShouldPersistTaps="handled"
+          >
             {quickNotes.map((note) => {
               const isSelected = description === note;
               return (
@@ -913,10 +927,10 @@ export default function PersonDetailScreen() {
                 </TouchableOpacity>
               );
             })}
-          </View>
+          </ScrollView>
 
           {/* Note input */}
-          <View className="mb-5">
+          <View className="mb-1">
             {!showNoteInput ? (
               <TouchableOpacity
                 onPress={() => setShowNoteInput(true)}
@@ -961,15 +975,33 @@ export default function PersonDetailScreen() {
           </View>
 
           {/* Numeric keypad */}
-          <NumericKeypad value={amount} onChange={setAmount} />
+          <NumericKeypad value={amount} onChange={setAmount} compact />
 
-          {/* Submit (+ delete when editing) */}
+          {/* Submit, with delete beside it when editing */}
+          <View className="flex-row gap-2 mt-2 mb-2">
+          {editingId ? (
+            <TouchableOpacity
+              onPress={handleDeleteTransaction}
+              disabled={isSubmitting}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              className={cn(
+                'flex-1 h-12 rounded-full bg-secondary items-center justify-center',
+                isSubmitting && 'opacity-50'
+              )}
+            >
+              <Text className="text-[15px] font-sans-semibold text-expense" numberOfLines={1}>
+                {t('people.detail.deleteEntry')}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
           <TouchableOpacity
             onPress={handleSubmitTransaction}
             disabled={!isAmountValid || isSubmitting}
             activeOpacity={0.8}
+            accessibilityRole="button"
             className={cn(
-              'mt-5 mb-2 h-12 rounded-full bg-primary items-center justify-center',
+              'flex-[2] h-12 rounded-full bg-primary items-center justify-center',
               (!isAmountValid || isSubmitting) && 'opacity-50'
             )}
           >
@@ -983,21 +1015,7 @@ export default function PersonDetailScreen() {
                     : t('people.detail.confirmSent')}
             </Text>
           </TouchableOpacity>
-          {editingId ? (
-            <TouchableOpacity
-              onPress={handleDeleteTransaction}
-              disabled={isSubmitting}
-              activeOpacity={0.8}
-              className={cn(
-                'mb-2 h-12 rounded-full bg-secondary items-center justify-center',
-                isSubmitting && 'opacity-50'
-              )}
-            >
-              <Text className="text-[15px] font-sans-semibold text-expense">
-                {t('people.detail.deleteEntry')}
-              </Text>
-            </TouchableOpacity>
-          ) : null}
+          </View>
         </View>
 
         <DateTimePickerModal
@@ -1096,5 +1114,35 @@ export default function PersonDetailScreen() {
         </View>
       </AddTransactionSheet>
     </SafeAreaView>
+  );
+}
+
+/** Round icon button with a caption, used beside the balance. */
+function BalanceAction({
+  icon,
+  label,
+  a11y,
+  onPress,
+}: {
+  icon: LucideIcon;
+  label: string;
+  a11y: string;
+  onPress: () => void;
+}) {
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      activeOpacity={0.6}
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      className="items-center gap-1 min-w-[52px]"
+    >
+      <View className="w-11 h-11 rounded-full bg-secondary items-center justify-center">
+        <Icon as={icon} size={18} className="text-secondary-foreground" />
+      </View>
+      <Text className="font-sans text-[11px] text-muted-foreground" numberOfLines={1}>
+        {label}
+      </Text>
+    </TouchableOpacity>
   );
 }

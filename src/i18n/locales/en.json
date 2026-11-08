@@ -409,7 +409,9 @@
       "deleteEntryTitle": "Delete entry?",
       "editPerson": "Edit person",
       "paymentReceived": "Payment received",
-      "paymentSent": "Payment sent"
+      "paymentSent": "Payment sent",
+      "remind": "Remind",
+      "addPhone": "Add phone"
     },
     "quickNotes": {
       "payment": "Payment",
