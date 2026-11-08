@@ -22,7 +22,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./src/assets/images/adaptive-icon.png",
         "monochromeImage": "./src/assets/images/monochrome-icon.png",
-        "backgroundColor": "#1a1b26"
+        "backgroundColor": "#2a6fdb"
       },
       "edgeToEdgeEnabled": true
     },
