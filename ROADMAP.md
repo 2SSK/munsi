@@ -24,11 +24,11 @@ git commit           # small, focused commits per task
 | 0 — Stabilize | ✅ Complete (2026-09-13) |
 | 1 — Complete demo-data frontend | ✅ Complete (2026-09-17) |
 | 2 — Auth (Google OAuth) | ✅ Complete (2026-10-17, device-verified) |
-| 3 — Supabase integration | 🔄 Cutover done (3.4); signed-in device pass + second-user RLS check open |
+| 3 — Supabase integration | ✅ Cutover done; RLS cross-user PASS; migrations 001–020 applied (2026-11-08) |
 | 3.5 — Deferred Phase 1 gaps | ✅ Complete (2026-10-17) |
 | UI — Design system (Tokyo Night) | ✅ All screens, Inter, single `shared/ui` (2026-10-18) |
-| 4 — Backup + export/import | 🔄 Hisaab PDF statements shipped; backup/restore, xlsx, khata PDF, passcode in progress |
-| 5 — v2 backlog | ⬜ |
+| 4 — Backup + export/import | ✅ JSON backup/restore, xlsx export/import (SheetJS 0.20.3), Hisaab + khata PDFs, secure passcode. Open: personal monthly PDF, device restore round-trip |
+| 5 — v2 backlog | 🔄 5.3 receipts ✅, 5.4 net worth on Stats ✅, 5.7 secure passcode ✅; budgets, recurring, offline write queue, OTP ⬜ |
 
 ---
 
@@ -459,10 +459,10 @@ ones store category **ids**. The two cannot share a tree until that is unified.
 - [x] **DB:** 013 (people.phone) + 014 (balance trigger restored; live function had drifted to 'lent'/'borrowed') applied 2026-10-18.
 
 ### Known gaps (tracked)
-- [ ] Receipt photos picked in the form are never uploaded/saved → in progress.
-- [ ] Theme: two sources of truth (below) → in progress.
+- [x] Receipt photos upload (compressed) and are cleaned up on delete.
+- [x] Theme: one source of truth (NativeWind scheme).
 - [x] RLS cross-user check → PASS (2026-10-18).
-- [ ] Advisors (pre-existing): pg_graphql exposes 12 tables to anon/authenticated (app doesn't use GraphQL — disable); review 5 SECURITY DEFINER RPCs; leaked-password protection off (irrelevant while Google-only).
+- [x] Advisors: pg_graphql dropped, 002 RPCs → SECURITY INVOKER, anon revoked (020). Only leaked-password protection remains (dashboard toggle).
 
 ## Cross-cutting — UI design system (Tokyo Night)
 
