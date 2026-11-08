@@ -5,13 +5,8 @@ name: Supabase Edge Functions (production)
 # (SMTP_*, CONTACT_EMAIL, …) are set once with `supabase secrets set`; see
 # each function's README.
 
+# Manual only (see supabase-deploy-prod.yml for why).
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'supabase/functions/**'
-      - '.github/workflows/supabase-functions.yml'
   workflow_dispatch:
     inputs:
       function_name:

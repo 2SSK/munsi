@@ -1,19 +1,14 @@
 name: Supabase migrations (production)
 
-# Single project (production); there is no staging. Every run waits for a
-# manual approval on the GitHub `production` environment (Settings →
-# Environments → production → Required reviewers), shows the plan, and only
-# then pushes. Requires the migration history to be reconciled with the
+# Single project (production); there is no staging. Each run shows the
+# migration list and a dry run before pushing. Requires the migration history to be reconciled with the
 # 001…NNN file versions (supabase/scripts/reconcile_migration_history.sql);
 # the dry run fails loudly if it isn't, instead of re-running old migrations.
-
+#
+# Manual only: required reviewers on environments need a paid plan for
+# private repos, so a push-triggered deploy would run unapproved. Migrations
+# are normally applied through the Supabase MCP; use this to push from CI.
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'supabase/migrations/**'
-      - '.github/workflows/supabase-deploy-prod.yml'
   workflow_dispatch:
 
 concurrency:

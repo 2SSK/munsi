@@ -4,14 +4,15 @@ One Supabase project (production, `llkyvmrsadrwiawbfcyt`); there is no staging.
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| `ci.yml` | every PR; push to `dev`/`main` | `npm ci`, type-check, Jest — make it a required check on `main` |
-| `eas-build.yml` | push to `main` → development build; tag `v*` → production build | EAS Android builds (uses EAS credits) |
-| `supabase-deploy-prod.yml` | push to `main` touching `supabase/migrations/**`, or manual | links the project, shows `migration list`, **dry run**, then `db push` |
-| `supabase-functions.yml` | push to `main` touching `supabase/functions/**`, or manual (optionally one function) | deploys Edge Functions (`--no-verify-jwt` for functions marked `verify_jwt: false`) |
+| `ci.yml` | every PR; push to `dev`/`main` | `npm ci`, type-check, Jest |
+| `eas-build.yml` | tag `v*` → production build; manual (pick profile) | EAS Android builds (uses EAS credits) |
+| `supabase-deploy-prod.yml` | manual only | links the project, shows `migration list`, **dry run**, then `db push` |
+| `supabase-functions.yml` | manual only (optionally one function) | deploys Edge Functions (`--no-verify-jwt` for functions marked `verify_jwt: false`) |
 
-Both Supabase workflows run in the GitHub **`production` environment**: add
-yourself as a required reviewer (Settings → Environments → production) so
-nothing reaches the database without an approval.
+The Supabase workflows are manual: environment required reviewers need a
+paid GitHub plan for private repos, so a push-triggered deploy would run
+without approval. Migrations are normally applied through the Supabase MCP
+(then `supabase/scripts/reconcile_migration_history.sql`).
 
 ## Secrets
 
