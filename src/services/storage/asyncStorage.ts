@@ -17,7 +17,7 @@ import { config } from '@/config';
  * Storage error class
  */
 export class StorageError extends Error {
-  constructor(message: string, public operation: string, public originalError?: any) {
+  constructor(message: string, public operation: string, public originalError?: unknown) {
     super(message);
     this.name = 'StorageError';
   }

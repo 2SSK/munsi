@@ -9,7 +9,14 @@ export default function (api) {
       // Disable NativeWind during tests to avoid cssInterop Babel transformation issues
       isTest 
         ? "babel-preset-expo"
-        : ["babel-preset-expo", { jsxImportSource: "nativewind" }],
+        : ["babel-preset-expo", {
+            jsxImportSource: "nativewind",
+            // zustand v5's ESM middleware (used by our stores) ships `import.meta.env`
+            // and Metro serves the web bundle as a classic <script>, so without this
+            // transform the whole bundle dies with "Cannot use 'import.meta' outside a module".
+            // Scoped to web: native resolves zustand/middleware to its CJS build already.
+            web: { unstable_transformImportMeta: true },
+          }],
       // Only apply nativewind/babel in non-test environments
       ...(!isTest ? ["nativewind/babel"] : []),
     ],

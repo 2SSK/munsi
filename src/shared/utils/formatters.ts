@@ -9,16 +9,16 @@
  * Format number as currency
  * 
  * @param amount - Numeric amount to format
- * @param currency - ISO currency code (default: 'USD')
+ * @param currency - ISO currency code (default: 'INR')
  * @param locale - Locale string (default: 'en-US')
  * 
  * @example
- * formatCurrency(1234.56) // '$1,234.56'
+ * formatCurrency(1234.56) // '₹1,234.56'
  * formatCurrency(1234.56, 'EUR', 'de-DE') // '1.234,56 €'
  */
 export function formatCurrency(
   amount: number,
-  currency: string = 'USD',
+  currency: string = 'INR',
   locale: string = 'en-US'
 ): string {
   try {
@@ -31,6 +31,35 @@ export function formatCurrency(
   } catch (error) {
     // Fallback if locale/currency not supported
     return `${currency} ${amount.toFixed(2)}`;
+  }
+}
+
+/**
+ * Format number as compact currency (e.g. ₹1.2K, ₹3.5M)
+ * 
+ * @param amount - Numeric amount to format
+ * @param currency - ISO currency code (default: 'INR')
+ * @param locale - Locale string (default: 'en-US')
+ * 
+ * @example
+ * formatCurrencyCompact(1234) // '₹1.2K'
+ * formatCurrencyCompact(1234567) // '₹1.2M'
+ */
+export function formatCurrencyCompact(
+  amount: number,
+  currency: string = 'INR',
+  locale: string = 'en-US'
+): string {
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: 'currency',
+      currency,
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    }).format(amount);
+  } catch (error) {
+    // Fallback if locale/currency not supported
+    return `${currency} ${amount.toFixed(1)}`;
   }
 }
 

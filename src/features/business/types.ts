@@ -61,6 +61,16 @@ export interface Business {
 }
 
 /**
+ * Business with this month's live cash-flow figures (see `withLiveStats`).
+ */
+export interface BusinessWithStats extends Business {
+  /** Expenses recorded this month */
+  monthlyExpense: number;
+  /** This month's income − expenses */
+  monthlyNet: number;
+}
+
+/**
  * Business Transaction
  * 
  * A transaction associated with a business/income source.
@@ -76,10 +86,12 @@ export interface BusinessTransaction {
   amount: number;
   /** Transaction type (income or expense) */
   type: 'income' | 'expense';
-  /** Transaction date (ISO format) */
+  /** Local calendar day ('YYYY-MM-DD') of `occurredAt` */
   date: string;
-  /** Optional category */
-  category?: string;
+  /** Full occurred_at instant */
+  occurredAt?: string;
+  /** Shared categories tree reference (id from the category feature) */
+  categoryId?: string;
   /** Optional notes */
   notes?: string;
   /** Creation timestamp */
@@ -145,8 +157,8 @@ export interface CreateBusinessTransactionInput {
   type: 'income' | 'expense';
   /** Transaction date (ISO format) */
   date: string;
-  /** Optional category */
-  category?: string;
+  /** Shared categories tree reference (id from the category feature) */
+  categoryId?: string;
   /** Optional notes */
   notes?: string;
 }
@@ -163,8 +175,8 @@ export interface UpdateBusinessTransactionInput {
   type?: 'income' | 'expense';
   /** Transaction date (ISO format) */
   date?: string;
-  /** Optional category */
-  category?: string;
+  /** Shared categories tree reference (id from the category feature) */
+  categoryId?: string;
   /** Optional notes */
   notes?: string;
 }
@@ -340,4 +352,27 @@ export interface BusinessTypeGroup {
   businesses: Business[];
   /** Total income for this type */
   totalIncome: number;
+}
+
+// ==========================================
+// Profit & Loss Types
+// ==========================================
+
+/**
+ * Monthly profit & loss for a single business.
+ * The money metric: income − expenses grouped by expense category.
+ */
+export interface MonthlyPnL {
+  /** Business ID the P&L covers */
+  businessId: string;
+  /** Month key (YYYY-MM) */
+  month: string;
+  /** Total income for the month */
+  income: number;
+  /** Total expenses for the month */
+  expenses: number;
+  /** Net = income − expenses */
+  net: number;
+  /** Expense breakdown by category (uncategorized -> 'other') */
+  byCategory: Record<string, number>;
 }

@@ -21,6 +21,7 @@
  * ```
  */
 
+import { formatCurrency, formatCurrencyCompact } from '@/shared/utils/formatters';
 import type { Person, PersonTransaction } from '@/types';
 import type {
   PersonStats,
@@ -90,20 +91,81 @@ export function getFirstName(name: string): string {
 }
 
 // ==========================================
+// Balance Convention
+// ==========================================
+
+/**
+ * Signed effect of one ledger entry on a person's balance.
+ *
+ * App convention: `Person.balance > 0` means THEY OWE YOU.
+ * - debit  = you gave them money → they owe you more → `+amount`
+ * - credit = they gave you money → they owe you less → `-amount`
+ *
+ * The DB trigger `sync_person_balance` (001) stores the opposite sign
+ * (`SUM(credit) - SUM(debit)`); ApiPeopleService negates it on read so the
+ * whole app works in this one convention.
+ */
+export function personTransactionDelta(
+  transaction: Pick<PersonTransaction, 'type' | 'amount'>
+): number {
+  return transaction.type === 'debit' ? transaction.amount : -transaction.amount;
+}
+
+/** Round money to 2 decimal places to avoid floating-point drift. */
+function roundMoney(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Net balance (positive = they owe you) from a person's ledger.
+ *
+ * @param transactions - The person's ledger entries (any order)
+ */
+export function computeNetBalance(
+  transactions: ReadonlyArray<Pick<PersonTransaction, 'type' | 'amount'>>
+): number {
+  let balance = 0;
+  for (const t of transactions) {
+    balance += personTransactionDelta(t);
+  }
+  // `0 +` folds -0 to 0 so a settled person never renders as "-0".
+  return 0 + roundMoney(balance);
+}
+
+/** Minimal ledger row needed to compute balances (one query for all people). */
+export type PersonLedgerRow = Pick<PersonTransaction, 'personId' | 'type' | 'amount'>;
+
+/**
+ * Net balance per person (positive = they owe you) from ALL of the user's
+ * ledger rows. Groups by person and reuses computeNetBalance, so the list and
+ * the detail screen always agree. People with no rows are absent from the map
+ * (callers treat a missing entry as 0 / settled).
+ */
+export function computeNetByPerson(
+  rows: ReadonlyArray<PersonLedgerRow>
+): Record<string, number> {
+  const byPerson = new Map<string, PersonLedgerRow[]>();
+  for (const row of rows) {
+    const list = byPerson.get(row.personId);
+    if (list) list.push(row);
+    else byPerson.set(row.personId, [row]);
+  }
+  const net: Record<string, number> = {};
+  for (const [personId, list] of byPerson) {
+    net[personId] = computeNetBalance(list);
+  }
+  return net;
+}
+
+// ==========================================
 // Statistics Calculations
 // ==========================================
 
 /**
  * Calculate statistics from person transactions
- * 
+ *
  * @param transactions - Array of person transactions
- * @returns Person statistics object
- * 
- * @example
- * ```typescript
- * const stats = calculatePersonStats(transactions);
- * // { balance: 500, totalCredited: 1000, totalDebited: 500, transactionCount: 5, lastActivity: '2026-02-15' }
- * ```
+ * @returns Person statistics object (balance > 0 = they owe you)
  */
 export function calculatePersonStats(
   transactions: PersonTransaction[]
@@ -121,7 +183,7 @@ export function calculatePersonStats(
   );
 
   return {
-    balance: totalCredited - totalDebited,
+    balance: computeNetBalance(transactions),
     totalCredited,
     totalDebited,
     transactionCount: transactions.length,
@@ -352,24 +414,21 @@ export function groupPeopleByType(people: Person[]): PeopleByType {
  * Format balance for display with sign
  * 
  * @param balance - Balance amount
- * @param currency - Currency code (default: 'USD')
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Formatted balance string
  * 
  * @example
  * ```typescript
- * formatBalance(500); // "+$500.00"
- * formatBalance(-200); // "-$200.00"
- * formatBalance(0); // "$0.00"
+ * formatBalance(500); // "+₹500.00"
+ * formatBalance(-200); // "-₹200.00"
+ * formatBalance(0); // "₹0.00"
  * ```
  */
 export function formatBalance(
   balance: number,
-  currency: string = 'USD'
+  currency?: string
 ): string {
-  const formatted = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  }).format(Math.abs(balance));
+  const formatted = formatCurrency(Math.abs(balance), currency);
 
   if (balance > 0) {
     return `+${formatted}`;
@@ -384,21 +443,17 @@ export function formatBalance(
  * Format balance as compact notation
  * 
  * @param balance - Balance amount
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Compact formatted balance
  * 
  * @example
  * ```typescript
- * formatBalanceCompact(1500); // "+$1.5K"
- * formatBalanceCompact(-2500); // "-$2.5K"
+ * formatBalanceCompact(1500); // "+₹1.5K"
+ * formatBalanceCompact(-2500); // "-₹2.5K"
  * ```
  */
-export function formatBalanceCompact(balance: number): string {
-  const formatted = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(Math.abs(balance));
+export function formatBalanceCompact(balance: number, currency?: string): string {
+  const formatted = formatCurrencyCompact(Math.abs(balance), currency);
 
   if (balance > 0) {
     return `+${formatted}`;
@@ -448,3 +503,9 @@ export function isValidPersonNote(note: string | undefined): boolean {
   if (!note) return true;
   return note.length <= 500;
 }
+
+// ==========================================
+// Reminders (WhatsApp / SMS)
+// ==========================================
+
+export * from './reminder';

@@ -1,6 +1,6 @@
-import { Icon } from '@/components/ui/icon';
-import { Text, TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
+import { Icon } from '@/shared/ui/icon';
+import { Text, TextClassContext } from '@/shared/ui/text';
+import { cn } from '@/shared/utils';
 import type { LucideIcon } from 'lucide-react-native';
 import * as React from 'react';
 import { View, type ViewProps } from 'react-native';
@@ -50,7 +50,7 @@ function AlertTitle({
 }: React.ComponentProps<typeof Text> & React.RefAttributes<Text>) {
   return (
     <Text
-      className={cn('mb-1 ml-0.5 min-h-4 pl-6 font-medium leading-none tracking-tight', className)}
+      className={cn('mb-1 ml-0.5 min-h-4 pl-6 font-sans-medium leading-none tracking-tight', className)}
       {...props}
     />
   );

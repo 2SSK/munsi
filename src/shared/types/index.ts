@@ -17,7 +17,7 @@ export interface ApiResponse<T = any> {
     page?: number;
     limit?: number;
     total?: number;
-    [key: string]: any;
+    [key: string]: unknown;
   };
 }
 
@@ -65,7 +65,7 @@ export interface SortParams {
  * Filter parameters (generic)
  */
 export interface FilterParams {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 /**
@@ -136,7 +136,7 @@ export interface AppError {
   message: string;
   code?: string;
   statusCode?: number;
-  details?: any;
+  details?: unknown;
 }
 
 /**

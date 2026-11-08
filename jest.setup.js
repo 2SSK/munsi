@@ -92,6 +92,11 @@ jest.mock('nativewind', () => ({
     get: jest.fn(() => 'light'),
   },
   cssInterop: jest.fn((component) => component),
+  useColorScheme: jest.fn(() => ({
+    colorScheme: 'light',
+    setColorScheme: jest.fn(),
+    toggleColorScheme: jest.fn(),
+  })),
 }));
 
 // ==========================================
@@ -286,28 +291,6 @@ jest.mock('lucide-react-native', () => {
 });
 
 // ==========================================
-// Application Context Mocks
-// ==========================================
-
-// Theme Context - using the provider pattern
-jest.mock('@/context/ThemeContext', () => ({
-  ThemeProvider: ({ children }) => children,
-  useTheme: () => ({
-    theme: 'light',
-    setTheme: jest.fn(),
-    isDark: false,
-    toggleTheme: jest.fn(),
-    resolvedTheme: 'light',
-    isLoading: false,
-  }),
-  ThemeMode: {
-    LIGHT: 'light',
-    DARK: 'dark',
-    SYSTEM: 'system',
-  },
-}));
-
-// ==========================================
 // Global Test Utilities
 // ==========================================
 
@@ -337,3 +320,12 @@ console.error = (...args) => {
   }
   originalError.call(console, ...args);
 };
+
+// ==========================================
+// i18n
+// ==========================================
+
+// Real i18next init with the bundled locale files (not a mock), pinned to
+// English so assertions on English copy hold whatever the machine locale is.
+// Tests that exercise Hindi switch with `setLanguage('hi')` and switch back.
+require('./src/i18n').default.changeLanguage('en');

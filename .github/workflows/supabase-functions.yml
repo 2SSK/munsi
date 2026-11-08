@@ -1,0 +1,59 @@
+name: Supabase Edge Functions (production)
+
+# Single project (production); there is no staging. Every run waits for a
+# manual approval on the GitHub `production` environment. Function secrets
+# (SMTP_*, CONTACT_EMAIL, …) are set once with `supabase secrets set`; see
+# each function's README.
+
+# Manual only (see supabase-deploy-prod.yml for why).
+on:
+  workflow_dispatch:
+    inputs:
+      function_name:
+        description: 'Deploy only this function (empty = all)'
+        required: false
+        type: string
+
+concurrency:
+  group: supabase-functions-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy functions to production
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROD_REF }}
+      ONLY: ${{ github.event.inputs.function_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Deploy
+        run: |
+          set -euo pipefail
+          for dir in supabase/functions/*/; do
+            name="$(basename "$dir")"
+            [ "$name" = "_shared" ] && continue
+            [ -n "$ONLY" ] && [ "$name" != "$ONLY" ] && continue
+            [ -f "$dir/index.ts" ] || continue
+            echo "Deploying $name"
+            # Functions with their own secret-based auth declare
+            # "verify_jwt: false" in index.ts and deploy without the JWT gate.
+            if grep -q 'verify_jwt: false' "$dir/index.ts"; then
+              supabase functions deploy "$name" --project-ref "$PROJECT_REF" --no-verify-jwt
+            else
+              supabase functions deploy "$name" --project-ref "$PROJECT_REF"
+            fi
+          done
+
+      - name: List deployed functions
+        run: supabase functions list --project-ref "$PROJECT_REF"

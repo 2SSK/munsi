@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import useCategoryStore from '../stores/useCategoryStore';
-import { categoryService } from '../services/categoryService';
-import { useRealtimeCategories } from './useRealtimeCategories';
+import { categoriesApi } from '../api';
 import { Category, CategoryTreeNode } from '../types';
 import { useUserId } from '@/providers';
+
+/**
+ * Fetch the category tree into the store. Concurrent callers (preload, every
+ * mounted useCategories) share one request (see apiCategoryService.list).
+ * Exported for the launch preload.
+ */
+export async function loadCategories(userId: string): Promise<void> {
+  const data = await categoriesApi.list(userId);
+  useCategoryStore.getState().set(data);
+}
 
 export function useCategories() {
   const userId = useUserId();
 
   const categories = useCategoryStore((s) => s.categories);
-  const set = useCategoryStore((s) => s.set);
   const addLocal = useCategoryStore((s) => s.add);
   const updateLocal = useCategoryStore((s) => s.update);
   const removeLocal = useCategoryStore((s) => s.remove);
@@ -20,19 +28,17 @@ export function useCategories() {
 
   const fetch = useCallback(async () => {
     if (!userId) return;
-    setLoading(true);
+    // Spinner only when nothing is cached yet; otherwise refresh quietly.
+    setLoading(useCategoryStore.getState().categories.length === 0);
     setError(null);
     try {
-      const data = await categoryService.listForUser(userId);
-      set(data);
+      await loadCategories(userId);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setLoading(false);
     }
-  }, [userId, set]);
-
-  useRealtimeCategories(userId, fetch);
+  }, [userId]);
 
   useEffect(() => {
     fetch();
@@ -45,7 +51,12 @@ export function useCategories() {
     const temp: Category = { id: tempId, name: payload.name ?? 'New', user_id: userId, parent_id: payload.parent_id ?? null, icon: payload.icon ?? null, color: payload.color ?? null, position: payload.position ?? null } as Category;
     addLocal(temp);
     try {
-      const created = await categoryService.create({ ...payload, user_id: userId });
+      const created = await categoriesApi.create(userId, {
+        name: payload.name ?? 'New',
+        parent_id: payload.parent_id ?? null,
+        icon: payload.icon ?? null,
+        color: payload.color ?? null,
+      });
       // replace temp id
       useCategoryStore.getState().replaceTempId(tempId, created.id);
       return created;
@@ -59,8 +70,7 @@ export function useCategories() {
   const update = useCallback(async (id: string, patch: Partial<Category>) => {
     updateLocal(id, patch);
     try {
-      const updated = await categoryService.update(id, patch);
-      return updated;
+      return await categoriesApi.update(id, patch);
     } catch (err) {
       throw err;
     }
@@ -69,7 +79,7 @@ export function useCategories() {
   const remove = useCallback(async (id: string) => {
     removeLocal(id);
     try {
-      await categoryService.delete(id);
+      await categoriesApi.remove(id);
     } catch (err) {
       throw err;
     }
@@ -79,7 +89,7 @@ export function useCategories() {
     reorderLocal(idsInOrder);
     try {
       const updates = idsInOrder.map((id, idx) => ({ id, position: idx }));
-      await categoryService.reorder(updates);
+      await categoriesApi.reorder(updates);
     } catch (err) {
       throw err;
     }

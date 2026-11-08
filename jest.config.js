@@ -10,6 +10,11 @@
  * - Coverage thresholds set for production quality
  */
 
+// Dates bucket by the device's local day (shared/utils/occurredAt); pin the
+// zone so fixtures stored as UTC instants land on the same day everywhere.
+// Set here (not per test) so the workers inherit it before any Date is made.
+process.env.TZ = 'Asia/Kolkata';
+
 module.exports = {
   // Expo preset for React Native
   preset: 'jest-expo',
@@ -40,6 +45,11 @@ module.exports = {
     ')',
   ],
 
+  // Runs before test files are imported — sets the Supabase env vars that
+  // src/services/supabase/client.ts reads at module scope, so the client is
+  // constructible in tests (no global @supabase/supabase-js mock).
+  setupFiles: ['<rootDir>/jest-setup.ts'],
+
   // Setup files run after test framework
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
 
@@ -56,9 +66,12 @@ module.exports = {
     '/ios/',
     '/dist/',
     '\\.examples\\.tsx$',
-    // TEMPORARY: Skip UI component tests due to NativeWind v4 + Jest compatibility
-    '/src/components/ui/',
-    '/src/shared/ui/',
+    // TEMPORARY: skip *rendering* UI tests — NativeWind v4's cssInterop does not
+    // survive this Jest setup. Scoped to the known-broken test BY NAME, not to the
+    // whole directory: a blanket '/src/shared/ui/' prefix is a path-prefix match,
+    // so it silently swallowed every non-rendering test placed under those dirs
+    // too (src/shared/ui/__tests__/touchTargets.test.ts parses class strings and
+    // renders nothing, yet never ran). Add new rendering tests here by name.
     'floating-button.test.tsx',
   ],
 
@@ -73,8 +86,7 @@ module.exports = {
     '!src/app/**/*',           // Expo Router files
     '!src/assets/**/*',        // Static assets
     '!src/data/mockData.ts',   // Legacy mock data
-    '!src/components/ui/**/*', // UI components (NativeWind blocker)
-    '!src/shared/ui/**/*',     // Shared UI components
+    '!src/shared/ui/**/*',     // UI primitives (NativeWind blocker)
     '!src/test-utils/**/*',    // Test utilities
   ],
 

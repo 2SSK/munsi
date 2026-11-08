@@ -145,6 +145,19 @@ import { cn } from '@/shared/utils';
 
 ## Supabase Integration
 
+### MCP (Managed / Proxy) Server
+
+If you're running requests through an intermediate MCP (proxy/edge) server, point the client at the MCP URL and use the MCP publishable key.
+This is useful when you need additional server logic, rate limiting, request signing, or to avoid exposing the raw Supabase URL behind certain environments.
+
+Environment variables (recommended):
+- `EXPO_PUBLIC_SUPABASE_MCP_URL` — optional MCP/proxy URL (if present, client will prefer this)
+- `EXPO_PUBLIC_SUPABASE_MCP_ANON_KEY` — optional publishable key for the MCP server
+
+Notes:
+- MCP must preserve the underlying Supabase authentication semantics (bearer tokens, session cookies, CORS) so the client can use the normal Supabase auth flows.
+- The DB schema used by the MCP must match the generated types used in the mobile app. Regenerate types after any schema change.
+
 ### Client Configuration
 
 ```typescript
@@ -153,18 +166,23 @@ import { AppState, Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, processLock } from '@supabase/supabase-js';
-import type { Database } from '@/types/database.types';
+// import type { Database } from '@/types/database.types';
 
-export const supabase = createClient<Database>(
-  process.env.EXPO_PUBLIC_SUPABASE_URL!,
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!,
+// Prefer MCP env vars when present so we can route through the MCP proxy in staging/production
+const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_MCP_URL ?? process.env.EXPO_PUBLIC_SUPABASE_URL!;
+const SUPABASE_KEY = process.env.EXPO_PUBLIC_SUPABASE_MCP_ANON_KEY ?? process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
+
+// If you generate Supabase types, replace `any` with `Database` for stronger typing.
+export const supabase = createClient<any>(
+  SUPABASE_URL,
+  SUPABASE_KEY,
   {
     auth: {
       storage: Platform.OS !== 'web' ? AsyncStorage : undefined,
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
-      lock: processLock,
+      // processLock is supported in newer supabase-js; include if your version exposes it.
       storageKey: 'munsi-auth',
     },
   }
@@ -388,7 +406,7 @@ export const transactionService = new TransactionService();
 ## Known Issues
 
 - **NativeWind v4 + Jest**: UI component tests skipped due to `cssInterop` compatibility
-- **Legacy paths**: `src/components/` and `src/lib/` exist for backward compatibility; prefer `src/shared/`
+- **`src/components/`** holds app-level composites only (layout, brand, keypad, add-transaction sheet); primitives live in `src/shared/ui`, utilities in `src/shared/utils` (the old `src/components/ui` and `src/lib` twins were removed)
 
 ---
 

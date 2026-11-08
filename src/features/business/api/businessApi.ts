@@ -2,7 +2,7 @@
  * Business Finance API Layer
  * 
  * Centralized data access for business income tracking features including
- * income sources and transactions. Supports both mock mode (development) and real API mode.
+ * income sources and transactions, backed by the Supabase services in @/services/api.
  * 
  * @module features/business/api
  * 
@@ -33,202 +33,47 @@ import type {
   BusinessFilters,
   BusinessTransactionFilters,
 } from '../types';
-
-// ==========================================
-// Mock Data
-// ==========================================
+import { apiBusinessService } from '@/services/api';
+import type { BusinessEntity, BusinessTransactionEntity } from '@/services/types';
 
 /**
- * Mock businesses for development
+ * Map a DB-backed BusinessEntity onto the app Business shape.
  */
-const mockBusinesses: Business[] = [
-  {
-    id: 'biz_1',
-    name: 'Freelance Design',
-    type: 'freelance',
-    description: 'UI/UX design services for startups',
-    monthlyIncome: 3500,
-    totalIncome: 42000,
-    transactionCount: 24,
-    lastActivity: '2024-01-15',
-    createdAt: '2023-01-01',
-    isActive: true,
-  },
-  {
-    id: 'biz_2',
-    name: 'Rental Property',
-    type: 'rental',
-    description: 'Downtown apartment rental',
-    monthlyIncome: 1800,
-    totalIncome: 21600,
-    transactionCount: 12,
-    lastActivity: '2024-01-01',
-    createdAt: '2023-01-01',
-    isActive: true,
-  },
-  {
-    id: 'biz_3',
-    name: 'Stock Portfolio',
-    type: 'investment',
-    description: 'Dividend stocks and index funds',
-    monthlyIncome: 450,
-    totalIncome: 5400,
-    transactionCount: 12,
-    lastActivity: '2024-01-10',
-    createdAt: '2023-01-01',
-    isActive: true,
-  },
-  {
-    id: 'biz_4',
-    name: 'Side Business',
-    type: 'business',
-    description: 'E-commerce store selling handmade crafts',
-    monthlyIncome: 800,
-    totalIncome: 9600,
-    transactionCount: 36,
-    lastActivity: '2024-01-12',
-    createdAt: '2023-06-01',
-    isActive: true,
-  },
-  {
-    id: 'biz_5',
-    name: 'Consulting (Inactive)',
-    type: 'business',
-    description: 'IT consulting - paused',
-    monthlyIncome: 0,
-    totalIncome: 15000,
-    transactionCount: 10,
-    lastActivity: '2023-06-15',
-    createdAt: '2022-01-01',
-    isActive: false,
-  },
-];
+function toBusinessFromEntity(business: BusinessEntity): Business {
+  return {
+    id: business.id,
+    name: business.name,
+    type: business.type,
+    description: business.description,
+    monthlyIncome: business.monthlyIncome,
+    totalIncome: business.totalIncome,
+    transactionCount: business.transactionCount,
+    lastActivity: business.lastActivity ?? '',
+    createdAt: business.createdAt,
+    isActive: business.isActive,
+  };
+}
 
 /**
- * Mock transactions for development
+ * Map a DB-backed BusinessTransactionEntity onto the app BusinessTransaction
+ * shape (categoryId is a reference into the shared categories tree; notes are
+ * preserved).
  */
-const mockBusinessTransactions: BusinessTransaction[] = [
-  // Freelance Design transactions
-  {
-    id: 'bt_1',
-    businessId: 'biz_1',
-    description: 'Website redesign project',
-    amount: 2500,
-    type: 'income',
-    date: '2024-01-15',
-    category: 'project',
-    createdAt: '2024-01-15T10:00:00Z',
-  },
-  {
-    id: 'bt_2',
-    businessId: 'biz_1',
-    description: 'Software subscription',
-    amount: 50,
-    type: 'expense',
-    date: '2024-01-10',
-    category: 'software',
-    createdAt: '2024-01-10T10:00:00Z',
-  },
-  {
-    id: 'bt_3',
-    businessId: 'biz_1',
-    description: 'Mobile app design',
-    amount: 1200,
-    type: 'income',
-    date: '2024-01-05',
-    category: 'project',
-    createdAt: '2024-01-05T10:00:00Z',
-  },
-  // Rental Property transactions
-  {
-    id: 'bt_4',
-    businessId: 'biz_2',
-    description: 'January rent',
-    amount: 1800,
-    type: 'income',
-    date: '2024-01-01',
-    category: 'rent',
-    createdAt: '2024-01-01T10:00:00Z',
-  },
-  {
-    id: 'bt_5',
-    businessId: 'biz_2',
-    description: 'Property maintenance',
-    amount: 150,
-    type: 'expense',
-    date: '2024-01-05',
-    category: 'maintenance',
-    createdAt: '2024-01-05T10:00:00Z',
-  },
-  // Stock Portfolio transactions
-  {
-    id: 'bt_6',
-    businessId: 'biz_3',
-    description: 'Q4 dividend - Apple',
-    amount: 120,
-    type: 'income',
-    date: '2024-01-10',
-    category: 'dividend',
-    createdAt: '2024-01-10T10:00:00Z',
-  },
-  {
-    id: 'bt_7',
-    businessId: 'biz_3',
-    description: 'Q4 dividend - Microsoft',
-    amount: 85,
-    type: 'income',
-    date: '2024-01-10',
-    category: 'dividend',
-    createdAt: '2024-01-10T10:00:00Z',
-  },
-  // Side Business transactions
-  {
-    id: 'bt_8',
-    businessId: 'biz_4',
-    description: 'Etsy sales - January',
-    amount: 650,
-    type: 'income',
-    date: '2024-01-12',
-    category: 'sales',
-    createdAt: '2024-01-12T10:00:00Z',
-  },
-  {
-    id: 'bt_9',
-    businessId: 'biz_4',
-    description: 'Materials purchase',
-    amount: 120,
-    type: 'expense',
-    date: '2024-01-08',
-    category: 'supplies',
-    createdAt: '2024-01-08T10:00:00Z',
-  },
-  {
-    id: 'bt_10',
-    businessId: 'biz_4',
-    description: 'Shipping costs',
-    amount: 45,
-    type: 'expense',
-    date: '2024-01-10',
-    category: 'shipping',
-    createdAt: '2024-01-10T10:00:00Z',
-  },
-];
-
-// ==========================================
-// Configuration
-// ==========================================
-
-/**
- * Feature flag to enable mock mode
- * Set to false when backend API is ready
- */
-const USE_MOCK_MODE = true;
-
-/**
- * Simulates network delay for realistic testing
- */
-const simulateDelay = (ms: number = 300): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+function toBusinessTransactionFromEntity(
+  transaction: BusinessTransactionEntity
+): BusinessTransaction {
+  return {
+    id: transaction.id,
+    businessId: transaction.businessId,
+    description: transaction.description,
+    amount: transaction.amount,
+    type: transaction.type,
+    date: transaction.date,
+    categoryId: transaction.categoryId ?? undefined,
+    notes: transaction.notes ?? undefined,
+    createdAt: transaction.createdAt,
+  };
+}
 
 // ==========================================
 // API Implementation
@@ -251,42 +96,13 @@ const businessApiEndpoints = {
    * ```
    */
   async list(filters?: BusinessFilters): Promise<Business[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-
-      let filtered = [...mockBusinesses];
-
-      // Apply type filter
-      if (filters?.type) {
-        filtered = filtered.filter((b) => b.type === filters.type);
-      }
-
-      // Apply active status filter
-      if (filters?.isActive !== undefined) {
-        filtered = filtered.filter((b) => b.isActive === filters.isActive);
-      }
-
-      // Apply search filter
-      if (filters?.search) {
-        const searchLower = filters.search.toLowerCase();
-        filtered = filtered.filter(
-          (b) =>
-            b.name.toLowerCase().includes(searchLower) ||
-            b.description?.toLowerCase().includes(searchLower)
-        );
-      }
-
-      // Sort by last activity (most recent first)
-      filtered.sort(
-        (a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime()
-      );
-
-      return filtered;
-    }
-
-    // TODO: Implement real API call
-    // return apiClient.get<Business[]>('/api/businesses', { params: filters });
-    throw new Error('Real API not implemented yet');
+    // filter server-side (type / active / ilike search).
+    const businesses = await apiBusinessService.listBusinesses(undefined, {
+      type: filters?.type,
+      isActive: filters?.isActive,
+      search: filters?.search,
+    });
+    return businesses.map(toBusinessFromEntity);
   },
 
   /**
@@ -296,17 +112,11 @@ const businessApiEndpoints = {
    * @returns Promise resolving to business
    */
   async getById(id: string): Promise<Business> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const business = mockBusinesses.find((b) => b.id === id);
-      if (!business) {
-        throw new Error(`Business ${id} not found`);
-      }
-      return business;
+    const business = await apiBusinessService.getBusinessById(undefined, id);
+    if (!business) {
+      throw new Error(`Business ${id} not found`);
     }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return toBusinessFromEntity(business);
   },
 
   /**
@@ -325,30 +135,13 @@ const businessApiEndpoints = {
    * ```
    */
   async create(data: CreateBusinessInput): Promise<Business> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const newBusiness: Business = {
-        id: `biz_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        name: data.name,
-        type: data.type,
-        description: data.description || '',
-        monthlyIncome: data.monthlyIncome || 0,
-        totalIncome: 0,
-        transactionCount: 0,
-        lastActivity: new Date().toISOString().split('T')[0],
-        createdAt: new Date().toISOString().split('T')[0],
-        isActive: true,
-      };
-
-      // In real implementation, this would be persisted
-      mockBusinesses.unshift(newBusiness);
-
-      return newBusiness;
-    }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const created = await apiBusinessService.createBusiness({
+      name: data.name,
+      type: data.type,
+      description: data.description ?? undefined,
+      monthlyIncome: data.monthlyIncome,
+    });
+    return toBusinessFromEntity(created);
   },
 
   /**
@@ -359,25 +152,14 @@ const businessApiEndpoints = {
    * @returns Promise resolving to updated business
    */
   async update(id: string, data: UpdateBusinessInput): Promise<Business> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const index = mockBusinesses.findIndex((b) => b.id === id);
-      if (index === -1) {
-        throw new Error(`Business ${id} not found`);
-      }
-
-      const updated: Business = {
-        ...mockBusinesses[index],
-        ...data,
-      };
-
-      mockBusinesses[index] = updated;
-      return updated;
-    }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const updated = await apiBusinessService.updateBusiness(undefined, id, {
+      name: data.name,
+      type: data.type,
+      description: data.description,
+      monthlyIncome: data.monthlyIncome,
+      isActive: data.isActive,
+    });
+    return toBusinessFromEntity(updated);
   },
 
   /**
@@ -387,30 +169,8 @@ const businessApiEndpoints = {
    * @returns Promise resolving to void
    */
   async delete(id: string): Promise<void> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const index = mockBusinesses.findIndex((b) => b.id === id);
-      if (index === -1) {
-        throw new Error(`Business ${id} not found`);
-      }
-
-      // Also delete associated transactions
-      const txIndicesToRemove = mockBusinessTransactions
-        .map((t, idx) => (t.businessId === id ? idx : -1))
-        .filter((idx) => idx !== -1)
-        .reverse(); // Remove from end to preserve indices
-
-      txIndicesToRemove.forEach((idx) => {
-        mockBusinessTransactions.splice(idx, 1);
-      });
-
-      mockBusinesses.splice(index, 1);
-      return;
-    }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // business_transactions are CASCADE-deleted by the DB.
+    await apiBusinessService.deleteBusiness(undefined, id);
   },
 };
 
@@ -425,40 +185,14 @@ const transactionApiEndpoints = {
    * @returns Promise resolving to array of transactions
    */
   async list(filters?: BusinessTransactionFilters): Promise<BusinessTransaction[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-
-      let filtered = [...mockBusinessTransactions];
-
-      // Apply business filter
-      if (filters?.businessId) {
-        filtered = filtered.filter((t) => t.businessId === filters.businessId);
-      }
-
-      // Apply type filter
-      if (filters?.type) {
-        filtered = filtered.filter((t) => t.type === filters.type);
-      }
-
-      // Apply date range filters
-      if (filters?.startDate) {
-        const start = new Date(filters.startDate);
-        filtered = filtered.filter((t) => new Date(t.date) >= start);
-      }
-
-      if (filters?.endDate) {
-        const end = new Date(filters.endDate);
-        filtered = filtered.filter((t) => new Date(t.date) <= end);
-      }
-
-      // Sort by date (newest first)
-      filtered.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-
-      return filtered;
-    }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // filter server-side (business / type / date range).
+    const transactions = await apiBusinessService.listTransactions(undefined, {
+      businessId: filters?.businessId,
+      type: filters?.type,
+      startDate: filters?.startDate,
+      endDate: filters?.endDate,
+    });
+    return transactions.map(toBusinessTransactionFromEntity);
   },
 
   /**
@@ -468,17 +202,11 @@ const transactionApiEndpoints = {
    * @returns Promise resolving to transaction
    */
   async getById(id: string): Promise<BusinessTransaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const transaction = mockBusinessTransactions.find((t) => t.id === id);
-      if (!transaction) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-      return transaction;
+    const transaction = await apiBusinessService.getTransactionById(undefined, id);
+    if (!transaction) {
+      throw new Error(`Transaction ${id} not found`);
     }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return toBusinessTransactionFromEntity(transaction);
   },
 
   /**
@@ -488,41 +216,19 @@ const transactionApiEndpoints = {
    * @returns Promise resolving to created transaction
    */
   async create(data: CreateBusinessTransactionInput): Promise<BusinessTransaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const newTransaction: BusinessTransaction = {
-        id: `bt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        businessId: data.businessId,
-        description: data.description,
-        amount: data.amount,
-        type: data.type,
-        date: data.date,
-        category: data.category,
-        notes: data.notes,
-        createdAt: new Date().toISOString(),
-      };
-
-      // Update business stats
-      const businessIndex = mockBusinesses.findIndex((b) => b.id === data.businessId);
-      if (businessIndex !== -1) {
-        const business = mockBusinesses[businessIndex];
-        mockBusinesses[businessIndex] = {
-          ...business,
-          totalIncome: data.type === 'income' 
-            ? business.totalIncome + data.amount 
-            : business.totalIncome,
-          transactionCount: business.transactionCount + 1,
-          lastActivity: data.date,
-        };
-      }
-
-      mockBusinessTransactions.unshift(newTransaction);
-      return newTransaction;
-    }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    // the DB trigger maintains totalIncome / transactionCount /
+    // lastActivity from the inserted row; categoryId references the shared
+    // categories tree.
+    const created = await apiBusinessService.createTransaction({
+      businessId: data.businessId,
+      description: data.description,
+      amount: data.amount,
+      type: data.type,
+      date: data.date,
+      categoryId: data.categoryId ?? null,
+      notes: data.notes ?? null,
+    });
+    return toBusinessTransactionFromEntity(created);
   },
 
   /**
@@ -533,25 +239,15 @@ const transactionApiEndpoints = {
    * @returns Promise resolving to updated transaction
    */
   async update(id: string, data: UpdateBusinessTransactionInput): Promise<BusinessTransaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const index = mockBusinessTransactions.findIndex((t) => t.id === id);
-      if (index === -1) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-
-      const updated: BusinessTransaction = {
-        ...mockBusinessTransactions[index],
-        ...data,
-      };
-
-      mockBusinessTransactions[index] = updated;
-      return updated;
-    }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    const updated = await apiBusinessService.updateTransaction(undefined, id, {
+      description: data.description,
+      amount: data.amount,
+      type: data.type,
+      date: data.date,
+      categoryId: data.categoryId,
+      notes: data.notes,
+    });
+    return toBusinessTransactionFromEntity(updated);
   },
 
   /**
@@ -561,20 +257,7 @@ const transactionApiEndpoints = {
    * @returns Promise resolving to void
    */
   async delete(id: string): Promise<void> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-
-      const index = mockBusinessTransactions.findIndex((t) => t.id === id);
-      if (index === -1) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-
-      mockBusinessTransactions.splice(index, 1);
-      return;
-    }
-
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    await apiBusinessService.deleteTransaction(undefined, id);
   },
 };
 

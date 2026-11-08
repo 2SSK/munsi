@@ -23,23 +23,46 @@ export interface Transaction {
   id: string;
   description: string;
   amount: number;
-  type: 'income' | 'expense';
+  /** 'transfer' rows are one leg of a move between the user's own accounts. */
+  type: 'income' | 'expense' | 'transfer';
+  /** Transfer legs only: money leaving ('out') or arriving ('in') here. */
+  transferDirection?: 'in' | 'out';
+  /** Transfer legs only: shared by both legs of one transfer. */
+  transferId?: string;
   category: string;
+  /** Owning account (FK `transactions.account_id`). Identity for balances/filters. */
+  accountId: string;
+  /** Account display name (denormalized from the join; never used for matching). */
   account: string;
-  date: string; // ISO date string (YYYY-MM-DD)
+  /** Local calendar day of `occurredAt` ('YYYY-MM-DD'); used for bucketing. */
+  date: string;
+  /** Full `occurred_at` instant (absent on rows built before a fetch). */
+  occurredAt?: string;
 }
 
 // ==================== Account Types ====================
 
-export type AccountType = 'cash' | 'bank' | 'credit' | 'wallet';
+/**
+ * Account types matching the DB CHECK constraint:
+ * ('cash','bank','credit','wallet','investment','other')
+ *
+ * @note `investment` and `other` are added for DB parity.
+ */
+export type AccountType = 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
 
 export interface Account {
   id: string;
   name: string;
   type: AccountType;
+  /** Opening balance (set at creation; used as base for live recompute). */
   balance: number;
-  pending?: number;
   color?: string;
+  /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
+  currency?: string;
+  /** Credit limit for credit-type cards. Backed by `accounts.credit_limit`. */
+  creditLimit?: number;
+  /** Account active/inactive toggle. Matches schema `accounts.is_active` (default true). */
+  isActive?: boolean;
 }
 
 // ==================== Category Types ====================
@@ -70,6 +93,8 @@ export interface Person {
   note?: string;
   balance: number; // positive = they owe you, negative = you owe them
   transactionCount: number;
+  interestRate?: number; // monthly % rate (ByajKhata pattern)
+  phone?: string;
 }
 
 export interface PersonTransaction {
@@ -78,7 +103,10 @@ export interface PersonTransaction {
   description: string;
   amount: number;
   type: 'credit' | 'debit'; // credit = they gave you, debit = you gave them
+  /** Local calendar day ('YYYY-MM-DD') of `occurredAt`. */
   date: string;
+  occurredAt?: string;
+  category?: 'principal' | 'interest';
 }
 
 // ==================== Income Source Types ====================

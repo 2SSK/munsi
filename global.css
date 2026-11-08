@@ -6,101 +6,100 @@
 
 @layer base {
   :root {
-    /* Tokyo Night Light - Calm, minimal, premium */
-    --background: 220 20% 97%;
-    --background-secondary: 220 15% 94%;
-    --foreground: 222 47% 11%;
-    
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    
+    /* Tokyo Night Light — mirrors sskbtw.xyz (app/globals.css) */
+    --background: 240 14% 97%;            /* #f7f7f9 paper */
+    --background-secondary: 228 17% 94%;  /* #eeeff3 */
+    --foreground: 235 19% 13%;            /* #1a1b26 */
+
+    --card: 0 0% 100%;                    /* #ffffff surface */
+    --card-foreground: 235 19% 13%;
+
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    
-    /* Muted cyan/indigo - Tokyo Night accent */
-    --primary: 217 72% 53%;
+    --popover-foreground: 235 19% 13%;
+
+    /* Single accent — reserved for focus/active and the one primary action */
+    --primary: 217 71% 51%;               /* #2a6fdb */
     --primary-foreground: 0 0% 100%;
-    
-    --secondary: 220 14% 90%;
-    --secondary-foreground: 222 47% 20%;
-    
-    --muted: 220 14% 92%;
-    --muted-foreground: 220 9% 46%;
-    
-    --accent: 217 72% 53%;
+
+    --secondary: 228 17% 94%;             /* #eeeff3 — fg @ ~5% tint */
+    --secondary-foreground: 230 12% 38%;  /* #565a6e */
+
+    --muted: 228 14% 93%;                 /* #ebecf0 */
+    --muted-foreground: 229 12% 57%;      /* #858aa0 meta / labels */
+
+    --accent: 217 71% 51%;
     --accent-foreground: 0 0% 100%;
-    
-    /* Success - Soft green for income */
-    --success: 158 64% 40%;
+
+    --success: 109 44% 33%;               /* #3d7a2f income */
     --success-foreground: 0 0% 100%;
-    
-    /* Expense - Muted red */
-    --expense: 0 65% 55%;
+
+    --expense: 346 67% 52%;               /* #d6335a */
     --expense-foreground: 0 0% 100%;
-    
-    --destructive: 0 65% 55%;
+
+    --warning: 31 100% 35%;               /* #b15c00 */
+
+    --destructive: 346 67% 52%;
     --destructive-foreground: 0 0% 100%;
-    
-    --border: 220 13% 88%;
-    --input: 220 13% 88%;
-    --ring: 217 72% 53%;
-    
+
+    --border: 231 16% 91%;                /* #e5e6ec hairline */
+    --input: 231 16% 91%;
+    --ring: 217 71% 51%;
+
     --radius: 1rem;
-    
+
     /* Tab bar */
     --tab-bar: 0 0% 100%;
-    --tab-inactive: 220 9% 56%;
-    --tab-active: 217 72% 53%;
-    
+    --tab-inactive: 229 12% 57%;
+    --tab-active: 217 71% 51%;
+
     /* Sheet overlay */
-    --overlay: 222 47% 11% / 0.4;
+    --overlay: 235 19% 13% / 0.4;
   }
 
   .dark {
-    /* Tokyo Night Dark - Deep navy, not pure black */
-    --background: 232 27% 12%;
-    --background-secondary: 232 27% 15%;
-    --foreground: 220 20% 95%;
-    
-    --card: 232 27% 16%;
-    --card-foreground: 220 20% 95%;
-    
-    --popover: 232 27% 14%;
-    --popover-foreground: 220 20% 95%;
-    
-    /* Muted cyan - Tokyo Night accent */
-    --primary: 199 89% 68%;
-    --primary-foreground: 232 27% 12%;
-    
-    --secondary: 232 20% 22%;
-    --secondary-foreground: 220 20% 88%;
-    
-    --muted: 232 20% 20%;
-    --muted-foreground: 220 14% 55%;
-    
-    --accent: 199 89% 68%;
-    --accent-foreground: 232 27% 12%;
-    
-    /* Success - Soft green for income */
-    --success: 158 64% 52%;
-    --success-foreground: 232 27% 12%;
-    
-    /* Expense - Muted red */
-    --expense: 0 72% 63%;
-    --expense-foreground: 0 0% 100%;
-    
-    --destructive: 0 72% 63%;
-    --destructive-foreground: 0 0% 100%;
-    
-    --border: 232 20% 22%;
-    --input: 232 20% 24%;
-    --ring: 199 89% 68%;
-    
+    /* Tokyo Night — same palette as the sway/quickshell desktop */
+    --background: 235 19% 13%;            /* #1a1b26 */
+    --background-secondary: 240 15% 10%;  /* #16161e */
+    --foreground: 229 73% 86%;            /* #c0caf5 */
+
+    --card: 229 26% 16%;                  /* #1f2335 */
+    --card-foreground: 229 73% 86%;
+
+    --popover: 229 26% 16%;
+    --popover-foreground: 229 73% 86%;
+
+    --primary: 221 89% 72%;               /* #7aa2f7 */
+    --primary-foreground: 235 19% 13%;
+
+    --secondary: 228 23% 21%;             /* #292e42 surface */
+    --secondary-foreground: 229 35% 75%;  /* #a9b1d6 */
+
+    --muted: 230 24% 19%;                 /* #24283b */
+    --muted-foreground: 231 20% 54%;      /* #737aa2 */
+
+    --accent: 221 89% 72%;
+    --accent-foreground: 235 19% 13%;
+
+    --success: 89 51% 61%;                /* #9ece6a */
+    --success-foreground: 235 19% 13%;
+
+    --expense: 349 89% 72%;               /* #f7768e */
+    --expense-foreground: 235 19% 13%;
+
+    --warning: 36 66% 64%;                /* #e0af68 */
+
+    --destructive: 349 89% 72%;
+    --destructive-foreground: 235 19% 13%;
+
+    --border: 231 23% 23%;                /* #2c3047 hairline */
+    --input: 231 23% 23%;
+    --ring: 221 89% 72%;
+
     /* Tab bar */
-    --tab-bar: 232 27% 14%;
-    --tab-inactive: 220 14% 50%;
-    --tab-active: 199 89% 68%;
-    
+    --tab-bar: 229 26% 16%;
+    --tab-inactive: 231 20% 54%;
+    --tab-active: 221 89% 72%;
+
     /* Sheet overlay */
     --overlay: 0 0% 0% / 0.6;
   }
@@ -169,7 +168,7 @@
   
   /* Animations */
   .animate-slide-up {
-    animation: slide-up 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: slide-up 0.4s cubic-bezier(0.33, 1, 0.68, 1);
   }
   
   .animate-fade-in {

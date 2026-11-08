@@ -40,8 +40,19 @@ module.exports = {
         overlay: "hsl(var(--overlay))",
       },
       fontFamily: {
-        mono: ['JetBrainsMono'],
-        heading: ['SpaceMono'],
+        // One family per face: Android cannot resolve `fontWeight` to another
+        // face of a custom font, so `font-sans-semibold` picks the SemiBold
+        // file instead of `font-semibold` asking for weight 600. Never use
+        // `font-medium`/`font-semibold`/`font-bold` on sans text. Keep in sync
+        // with src/shared/theme/fonts.ts (a test checks). Inter is loaded at
+        // runtime by useFonts in src/app/_layout.tsx.
+        sans: ['Inter_400Regular'],
+        'sans-medium': ['Inter_500Medium'],
+        'sans-semibold': ['Inter_600SemiBold'],
+        'sans-bold': ['Inter_700Bold'],
+        // Bundled via the expo-font config plugin (app.json); the registered
+        // family is the file's PostScript name on both platforms.
+        mono: ['JetBrainsMono-Medium'],
       },
     },
   },

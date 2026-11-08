@@ -1,0 +1,1006 @@
+{
+  "common": {
+    "back": "वापस",
+    "cancel": "रद्द करें",
+    "close": "बंद करें",
+    "confirm": "पक्का करें",
+    "delete": "हटाएँ",
+    "discard": "छोड़ें",
+    "edit": "बदलें",
+    "error": "गड़बड़ी",
+    "keepEditing": "बदलाव जारी रखें",
+    "ok": "ठीक है",
+    "save": "सहेजें",
+    "tryAgain": "फिर कोशिश करें",
+    "appVersion": "Munsi v{{version}}",
+    "madeWith": "बनाया गया",
+    "forFinanceTracking": "पैसों के हिसाब के लिए",
+    "today": "आज",
+    "yesterday": "कल",
+    "add": "जोड़ें",
+    "active": "चालू",
+    "amount": "रकम",
+    "category": "श्रेणी",
+    "create": "बनाएँ",
+    "date": "तारीख",
+    "dateA11y": "तारीख, {{date}}",
+    "done": "हो गया",
+    "editItemA11y": "{{name}} बदलें",
+    "expense": "खर्च",
+    "goBack": "वापस जाएँ",
+    "income": "आय",
+    "name": "नाम",
+    "net": "शुद्ध",
+    "nextMonth": "अगला महीना",
+    "noResults": "कोई नतीजा नहीं",
+    "pleaseTryAgain": "फिर कोशिश करें।",
+    "previousMonth": "पिछला महीना",
+    "retry": "फिर कोशिश करें",
+    "saveChanges": "बदलाव सहेजें",
+    "saving": "सहेजा जा रहा है…",
+    "adding": "जोड़ा जा रहा है…",
+    "spent": "खर्च",
+    "type": "प्रकार",
+    "uncategorized": "बिना श्रेणी",
+    "couldntSave": "सहेजा नहीं जा सका",
+    "couldntDelete": "हटाया नहीं जा सका",
+    "discardChangesTitle": "बदलाव छोड़ दें?",
+    "unsavedEditsBody": "आपके बदलाव अभी सहेजे नहीं गए हैं।",
+    "cannotUndo": "यह वापस नहीं होगा।",
+    "longDateFormat": "EEE, d MMM yyyy"
+  },
+  "tabs": {
+    "personal": "व्यक्तिगत",
+    "people": "लोग",
+    "hisaab": "हिसाब",
+    "hisaabSubtitle": "आय के स्रोत, कारोबार और बहुत कुछ",
+    "settings": "सेटिंग्स"
+  },
+  "accountTypes": {
+    "cash": "नकद",
+    "bank": "बैंक",
+    "credit": "क्रेडिट",
+    "wallet": "वॉलेट",
+    "investment": "निवेश",
+    "other": "अन्य"
+  },
+  "transactionTypes": {
+    "expense": "खर्च",
+    "income": "आय",
+    "transfer": "ट्रांसफ़र"
+  },
+  "settings": {
+    "menu": {
+      "configuration": "कॉन्फ़िगरेशन",
+      "configurationDescription": "थीम, भाषा, सूचनाएँ",
+      "accounts": "खाते",
+      "accountsDescription": "अपने खाते संभालें",
+      "passcode": "पासकोड",
+      "passcodeDescription": "सुरक्षा और प्रमाणीकरण",
+      "backup": "बैकअप",
+      "backupDescription": "डेटा का बैकअप और रीस्टोर",
+      "feedback": "फ़ीडबैक",
+      "feedbackDescription": "रेटिंग और समीक्षा",
+      "help": "मदद",
+      "helpDescription": "सहायता और सवाल-जवाब"
+    },
+    "signOut": "साइन आउट",
+    "signedInAs": "{{email}} से साइन इन",
+    "endSession": "अपना सत्र खत्म करें",
+    "configuration": {
+      "title": "कॉन्फ़िगरेशन",
+      "appearance": "रूप-रंग",
+      "themeLight": "लाइट",
+      "themeDark": "डार्क",
+      "themeSystem": "सिस्टम",
+      "language": "भाषा",
+      "notifications": "सूचनाएँ",
+      "pushNotifications": "पुश सूचनाएँ",
+      "reminders": "रिमाइंडर",
+      "data": "डेटा",
+      "categories": "श्रेणियाँ",
+      "categoriesDescription": "श्रेणियाँ बनाएँ और बदलें",
+      "currency": "मुद्रा",
+      "currencyDescription": "दिखाने की मुख्य मुद्रा"
+    },
+    "language": {
+      "title": "भाषा",
+      "section": "ऐप की भाषा",
+      "footer": "Munsi के मेन्यू और लेबल इसी भाषा में दिखेंगे। यह इस डिवाइस पर सहेजी जाती है और तुरंत लागू होती है।"
+    },
+    "currency": {
+      "title": "मुद्रा",
+      "section": "दिखाने की मुद्रा",
+      "footer": "Munsi में सारी रकम इसी मुद्रा में दिखेगी। यह इस डिवाइस पर सहेजी जाती है और तुरंत लागू होती है।"
+    },
+    "backup": {
+      "title": "बैकअप और रीस्टोर",
+      "status": "स्थिति",
+      "lastBackup": "पिछला बैकअप",
+      "lastBackupValue": "आज, 10:30",
+      "cloudBackup": "क्लाउड बैकअप",
+      "autoBackup": "ऑटो बैकअप",
+      "autoBackupDescription": "रोज़ क्लाउड पर बैकअप लें",
+      "backUpNow": "अभी बैकअप लें",
+      "export": "एक्सपोर्ट",
+      "exportCsv": "CSV में एक्सपोर्ट करें",
+      "exportJson": "JSON में एक्सपोर्ट करें",
+      "restore": "रीस्टोर",
+      "restoreFromBackup": "बैकअप से रीस्टोर करें"
+    },
+    "passcode": {
+      "title": "पासकोड और सुरक्षा",
+      "passcodeLock": "पासकोड लॉक",
+      "enablePasscode": "पासकोड चालू करें",
+      "enablePasscodeDescription": "ऐप खोलने के लिए पासकोड ज़रूरी",
+      "changePasscode": "पासकोड बदलें",
+      "biometrics": "बायोमेट्रिक",
+      "biometricUnlock": "फ़िंगरप्रिंट / फ़ेस आईडी",
+      "biometricUnlockDescription": "बायोमेट्रिक से अनलॉक करें",
+      "autoLock": "ऑटो-लॉक",
+      "lockAfter": "इतनी देर बाद लॉक करें",
+      "lockAfterValue": "1 मिनट"
+    },
+    "feedback": {
+      "title": "फ़ीडबैक",
+      "rating": "रेटिंग",
+      "ratingPrompt": "आप Munsi को कैसी रेटिंग देंगे?",
+      "stars_one": "{{count}} स्टार",
+      "stars_other": "{{count}} स्टार",
+      "type": "प्रकार",
+      "message": "संदेश",
+      "messagePlaceholder": "हमें बताइए आप क्या सोचते हैं…",
+      "submit": "फ़ीडबैक भेजें"
+    },
+    "help": {
+      "title": "मदद और सहायता",
+      "getHelp": "मदद लें",
+      "userGuide": "यूज़र गाइड",
+      "liveChat": "लाइव चैट",
+      "emailSupport": "ईमेल सहायता",
+      "faq": "अक्सर पूछे जाने वाले सवाल"
+    },
+    "components": {
+      "title": "कंपोनेंट",
+      "comingSoon": "जल्द आ रहा है",
+      "previewTitle": "कंपोनेंट लाइब्रेरी की झलक",
+      "previewBody": "हम दोबारा इस्तेमाल होने वाले UI कंपोनेंट की सूची तैयार कर रहे हैं। झलक, इस्तेमाल के तरीके और मोबाइल के लिए बदलाव के विकल्प देखने के लिए जल्द वापस आएँ।"
+    },
+    "categories": {
+      "title": "श्रेणियाँ",
+      "addCategory": "श्रेणी जोड़ें",
+      "addSubcategory": "उप-श्रेणी जोड़ें",
+      "createCategory": "श्रेणी बनाएँ",
+      "emptyTitle": "अभी कोई श्रेणी नहीं",
+      "emptyBody": "लेन-देन को व्यवस्थित रखने के लिए श्रेणियाँ बनाएँ",
+      "longPressHint": "और विकल्पों के लिए श्रेणी को दबाकर रखें",
+      "subcategoryNoun_one": "उप-श्रेणी",
+      "subcategoryNoun_other": "उप-श्रेणियाँ",
+      "categoryA11y": "{{name}} श्रेणी",
+      "categoryWithChildrenA11y_one": "{{name}} श्रेणी, {{count}} उप-श्रेणी",
+      "categoryWithChildrenA11y_other": "{{name}} श्रेणी, {{count}} उप-श्रेणियाँ",
+      "editA11y": "{{name}} बदलें",
+      "deleteA11y": "{{name}} हटाएँ",
+      "deleteTitle": "\"{{name}}\" हटाएँ?",
+      "deleteKeepsChildren": "उप-श्रेणियाँ बनी रहेंगी और ऊपर के स्तर पर आ जाएँगी।",
+      "chooseAction": "क्या करना है चुनें",
+      "editor": {
+        "newTitle": "नई श्रेणी",
+        "editTitle": "श्रेणी बदलें",
+        "name": "नाम",
+        "namePlaceholder": "जैसे किराना",
+        "type": "प्रकार",
+        "icon": "आइकन",
+        "iconA11y": "{{name}} आइकन",
+        "color": "रंग",
+        "colorA11y": "रंग {{color}}",
+        "parent": "मुख्य श्रेणी",
+        "none": "कोई नहीं",
+        "create": "बनाएँ"
+      }
+    }
+  },
+  "login": {
+    "tagline": "पैसे, कारोबार और लोगों के लिए आपके मुंशी जी।",
+    "continueWithGoogle": "Google से जारी रखें",
+    "signingIn": "साइन इन हो रहा है…",
+    "privacyNote": "सिर्फ़ आपके Google खाते तक सीमित। क्लाउड पर सुरक्षित सिंक।"
+  },
+  "personal": {
+    "income": "आय",
+    "spent": "खर्च",
+    "balance": "बैलेंस",
+    "previousMonth": "पिछला महीना",
+    "nextMonth": "अगला महीना",
+    "openStats": "आँकड़े",
+    "searchPlaceholder": "लेन-देन खोजें...",
+    "clearSearch": "खोज साफ़ करें",
+    "loadFailed": "लेन-देन लोड नहीं हो सके",
+    "noResults": "कोई नतीजा नहीं",
+    "nothingMatches": "\"{{query}}\" से कुछ नहीं मिला",
+    "noTransactions": "कोई लेन-देन नहीं",
+    "emptyHint": "पहला लेन-देन जोड़ने के लिए + बटन दबाएँ",
+    "addTransaction": "लेन-देन जोड़ें",
+    "monthPillFormat": "MMM yy",
+    "sectionDateFormat": "d MMM"
+  },
+  "transaction": {
+    "transfer": "ट्रांसफ़र",
+    "untitled": "लेन-देन"
+  },
+  "transactionForm": {
+    "titleAddExpense": "खर्च जोड़ें",
+    "titleAddIncome": "आय जोड़ें",
+    "titleTransfer": "पैसे ट्रांसफ़र करें",
+    "titleNew": "नया लेन-देन",
+    "titleEditExpense": "खर्च बदलें",
+    "titleEditIncome": "आय बदलें",
+    "titleEditTransfer": "ट्रांसफ़र बदलें",
+    "saveChanges": "बदलाव सहेजें",
+    "saveTransaction": "लेन-देन सहेजें",
+    "editingExpense": "खर्च बदल रहे हैं · प्रकार तय है",
+    "editingIncome": "आय बदल रहे हैं · प्रकार तय है",
+    "amountA11y": "लेन-देन की रकम",
+    "tapToEdit": "बदलने के लिए दबाएँ",
+    "tapToEnter": "रकम डालने के लिए दबाएँ",
+    "dateA11y": "तारीख, {{date}}",
+    "timeA11y": "समय, {{time}}",
+    "category": "श्रेणी",
+    "chooseCategory": "श्रेणी चुनें",
+    "account": "खाता",
+    "chooseAccount": "खाता चुनें",
+    "from": "से",
+    "to": "को",
+    "fromAccount": "किस खाते से",
+    "toAccount": "किस खाते में",
+    "note": "नोट",
+    "notePlaceholderIncome": "कहाँ से आया?",
+    "notePlaceholderExpense": "किस पर खर्च हुआ?",
+    "swap": "अदला-बदली",
+    "swapA11y": "खाते अदला-बदली करें",
+    "use": "इस्तेमाल करें",
+    "deleteA11y": "लेन-देन हटाएँ",
+    "saveA11y": "लेन-देन सहेजें",
+    "notFoundTitle": "लेन-देन नहीं मिला",
+    "notFoundBody": "शायद इसे हटा दिया गया है।",
+    "transferTitle": "ट्रांसफ़र",
+    "transferNotEditable": "ट्रांसफ़र बदले नहीं जा सकते। इसे हटाकर नया जोड़ें।",
+    "deleteTransfer": "ट्रांसफ़र हटाएँ",
+    "notDeleted": "हटाया नहीं गया",
+    "goesNegativeTitle": "{{account}} माइनस में चला जाएगा",
+    "goesNegativeBody": "इससे {{account}} में {{amount}} रह जाएँगे। फिर भी सहेजें?",
+    "saveChangesPrompt": "बदलाव सहेजें?",
+    "discardEntryPrompt": "यह एंट्री छोड़ दें?",
+    "editedBody": "आपने इस लेन-देन में बदलाव किए हैं।",
+    "unsavedBody": "यह अभी सहेजा नहीं गया है।",
+    "deleteTitle": "लेन-देन हटाएँ?",
+    "deleteBody": "इसे वापस नहीं लाया जा सकता।",
+    "deleteFailed": "लेन-देन हटाया नहीं जा सका",
+    "errors": {
+      "amountRequired": "रकम डालना ज़रूरी है",
+      "amountPositive": "रकम 0 से ज़्यादा होनी चाहिए",
+      "categoryRequired": "श्रेणी चुनना ज़रूरी है",
+      "fromRequired": "किस खाते से, यह चुनना ज़रूरी है",
+      "toRequired": "किस खाते में, यह चुनना ज़रूरी है",
+      "sameAccount": "दोनों खाते अलग-अलग होने चाहिए",
+      "accountRequired": "खाता चुनना ज़रूरी है"
+    },
+    "categorySheet": {
+      "manage": "संभालें",
+      "empty": "अभी कोई श्रेणी नहीं। 'संभालें' से जोड़ें।",
+      "all": "सभी",
+      "allA11y": "सभी {{name}}"
+    },
+    "attachment": {
+      "receipt": "रसीद",
+      "attachPhoto": "फ़ोटो लगाएँ",
+      "attachTitle": "रसीद लगाएँ",
+      "choosePhoto": "फ़ोटो चुनें",
+      "takePhoto": "फ़ोटो खींचें",
+      "removeHint": "हटाने के लिए दबाकर रखें",
+      "addA11y": "अटैचमेंट जोड़ें",
+      "permissionTitle": "अनुमति चाहिए",
+      "photoPermission": "फ़ोटो लगाने के लिए अपनी फ़ोटो लाइब्रेरी की अनुमति दें।",
+      "cameraPermission": "फ़ोटो खींचने के लिए कैमरे की अनुमति दें।",
+      "pickFailed": "फ़ोटो नहीं चुनी जा सकी। फिर कोशिश करें।",
+      "cameraFailed": "फ़ोटो नहीं खींची जा सकी। फिर कोशिश करें।",
+      "notAvailableTitle": "उपलब्ध नहीं",
+      "cameraWebUnavailable": "वेब पर कैमरा उपलब्ध नहीं है।"
+    },
+    "validationErrorTitle": "जानकारी अधूरी है",
+    "notSaved": "सहेजा नहीं गया",
+    "saveFailed": "लेन-देन सहेजा नहीं जा सका"
+  },
+  "errors": {
+    "notFound": "नहीं मिला। शायद हटा दिया गया है।",
+    "network": "नेटवर्क की समस्या। अपना कनेक्शन जाँचें।",
+    "unexpected": "कुछ गड़बड़ हो गई। फिर से कोशिश करें।",
+    "somethingWentWrong": "कुछ गड़बड़ हो गई",
+    "unexpectedShort": "एक अनपेक्षित गड़बड़ी हुई"
+  },
+  "incomeTypes": {
+    "salary": "वेतन",
+    "business": "व्यापार",
+    "freelance": "फ्रीलांस",
+    "investment": "निवेश",
+    "rental": "किराया",
+    "other": "अन्य"
+  },
+  "relativeTime": {
+    "daysAgo_one": "{{count}} दिन पहले",
+    "daysAgo_other": "{{count}} दिन पहले",
+    "weeksAgo_one": "{{count}} हफ़्ता पहले",
+    "weeksAgo_other": "{{count}} हफ़्ते पहले",
+    "monthsAgo_one": "{{count}} महीना पहले",
+    "monthsAgo_other": "{{count}} महीने पहले",
+    "yearsAgo_one": "{{count}} साल पहले",
+    "yearsAgo_other": "{{count}} साल पहले"
+  },
+  "people": {
+    "title": "लोग",
+    "searchPlaceholder": "लोग खोजें...",
+    "loadFailed": "लोगों की सूची लोड नहीं हो सकी",
+    "nothingMatches": "\"{{query}}\" से कोई व्यक्ति नहीं मिला",
+    "emptyTitle": "अभी कोई व्यक्ति नहीं",
+    "emptyBody": "साझा खर्च और बकाया का हिसाब रखने के लिए लोग जोड़ें",
+    "addPerson": "व्यक्ति जोड़ें",
+    "transactionCount_one": "{{count}} लेन-देन",
+    "transactionCount_other": "{{count}} लेन-देन",
+    "ratePerMonth": "{{rate}}%/माह",
+    "owesYou": "आपको मिलेंगे",
+    "youOwe": "आपको देने हैं",
+    "settled": "हिसाब बराबर",
+    "nameRequiredTitle": "नाम ज़रूरी है",
+    "nameRequiredBody": "व्यक्ति जोड़ने के लिए नाम लिखें।",
+    "nameRequiredEditBody": "इस व्यक्ति का नाम लिखें।",
+    "invalidRateTitle": "ब्याज दर सही नहीं है",
+    "invalidRateBody": "0 से 100 के बीच दर लिखें।",
+    "addFailed": "व्यक्ति नहीं जोड़ा जा सका",
+    "saveFailed": "व्यक्ति सहेजा नहीं जा सका",
+    "form": {
+      "namePlaceholder": "नाम लिखें",
+      "phone": "फ़ोन (वैकल्पिक)",
+      "phonePlaceholder": "जैसे +91 98765 43210",
+      "note": "नोट (वैकल्पिक)",
+      "notePlaceholder": "जैसे रूममेट, दोस्त",
+      "rate": "मासिक ब्याज दर % (वैकल्पिक)",
+      "ratePlaceholder": "जैसे 2, यानी 2% प्रति माह"
+    },
+    "detail": {
+      "callFailedTitle": "कॉल नहीं हो सकती",
+      "notAPhone": "\"{{phone}}\" फ़ोन नंबर नहीं है।",
+      "cannotDial": "यह डिवाइस {{phone}} पर कॉल नहीं कर सकता।",
+      "openFailedTitle": "{{channel}} नहीं खुल सका",
+      "whatsappFailed": "इस डिवाइस पर WhatsApp नहीं खुल सका।",
+      "smsFailed": "इस डिवाइस पर कोई मैसेजिंग ऐप नहीं खुल सका।",
+      "remindTitle": "{{name}} को याद दिलाएँ",
+      "call": "कॉल",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "callA11y": "{{name}} को कॉल करें",
+      "remindA11y": "{{name}} को याद दिलाएँ",
+      "loadFailed": "इस व्यक्ति की जानकारी लोड नहीं हो सकी",
+      "notFound": "व्यक्ति नहीं मिला",
+      "monthlyInterest": "मासिक ब्याज",
+      "accrued": "जुड़ा ब्याज",
+      "accruing": "ब्याज जोड़ा जा रहा है…",
+      "accrue": "इस महीने का ब्याज जोड़ें",
+      "settledNoInterest": "हिसाब बराबर है — ब्याज जोड़ने को कुछ नहीं।",
+      "accrueFailed": "ब्याज नहीं जोड़ा जा सका",
+      "history": "लेन-देन का इतिहास",
+      "interestTag": "ब्याज",
+      "emptyTitle": "अभी कोई लेन-देन नहीं",
+      "emptyBody": "इस व्यक्ति के साथ पहला लेन-देन जोड़ें",
+      "theyOweYou": "आपको मिलेंगे",
+      "youOweThem": "आपको देने हैं",
+      "allSettled": "हिसाब बराबर",
+      "receive": "लिए",
+      "send": "दिए",
+      "editEntry": "एंट्री बदलें",
+      "receiveFrom": "{{name}} से लिए",
+      "sendTo": "{{name}} को दिए",
+      "received": "लिए",
+      "sent": "दिए",
+      "addNote": "नोट जोड़ें...",
+      "notePlaceholder": "कुछ जानकारी जोड़ें...",
+      "confirmReceived": "लिए — दर्ज करें",
+      "confirmSent": "दिए — दर्ज करें",
+      "deleteEntry": "एंट्री हटाएँ",
+      "deleteEntryTitle": "एंट्री हटाएँ?",
+      "editPerson": "व्यक्ति बदलें",
+      "paymentReceived": "भुगतान मिला",
+      "paymentSent": "भुगतान किया",
+      "remind": "याद दिलाएँ",
+      "addPhone": "फ़ोन जोड़ें"
+    },
+    "quickNotes": {
+      "payment": "भुगतान",
+      "loan": "उधार",
+      "refund": "वापसी",
+      "gift": "तोहफ़ा",
+      "sharedExpense": "साझा खर्च",
+      "services": "सेवाएँ"
+    },
+    "errors": {
+      "interestRateMissing": "पहले इस व्यक्ति की ब्याज दर तय करें",
+      "nothingToAccrue": "ब्याज जोड़ने को कुछ नहीं (बकाया 0 है)",
+      "interestAlreadyAccrued": "इस व्यक्ति के लिए {{month}} का ब्याज पहले ही जोड़ा जा चुका है"
+    },
+    "reminder": {
+      "owed": "नमस्ते {{name}}, बस याद दिलाना था कि {{amount}} बकाया है। — Munsi से भेजा गया",
+      "owing": "नमस्ते {{name}}, आपके {{amount}} मुझे याद हैं — जल्द ही चुका दूँ। — Munsi से भेजा गया",
+      "settled": "नमस्ते {{name}}, आशा है आप ठीक हैं! — Munsi से भेजा गया"
+    }
+  },
+  "hisaab": {
+    "thisMonthSources_one": "इस महीने · {{count}} स्रोत",
+    "thisMonthSources_other": "इस महीने · {{count}} स्रोत",
+    "sources": "स्रोत",
+    "loading": "स्रोत लोड हो रहे हैं…",
+    "loadFailed": "आय के स्रोत लोड नहीं हो सके",
+    "emptyTitle": "अभी कोई आय स्रोत नहीं",
+    "emptyBody": "अपना वेतन, व्यापार या फ्रीलांस आय जोड़ें",
+    "inOut": "आय {{income}} · खर्च {{expense}}",
+    "addSource": "आय स्रोत जोड़ें",
+    "addSourceButton": "स्रोत जोड़ें",
+    "namePlaceholder": "जैसे मुख्य वेतन",
+    "detail": {
+      "loading": "स्रोत लोड हो रहा है…",
+      "loadFailed": "यह स्रोत लोड नहीं हो सका",
+      "notFound": "स्रोत नहीं मिला",
+      "thisMonth": "इस महीने",
+      "monthFormat": "MMMM yyyy",
+      "transactions": "लेन-देन",
+      "emptyMonth": "{{month}} में कोई लेन-देन नहीं",
+      "emptySwitch": "महीना बदलें या नीचे से जोड़ें",
+      "emptyFirst": "इस स्रोत का पहला लेन-देन जोड़ें",
+      "byCategory": "श्रेणी के अनुसार",
+      "editTransaction": "लेन-देन बदलें",
+      "addIncome": "आय जोड़ें",
+      "addExpense": "खर्च जोड़ें",
+      "descriptionOptional": "विवरण (वैकल्पिक)",
+      "descriptionPlaceholder": "यह किस लिए है?",
+      "confirmIncome": "आय पक्की करें",
+      "confirmExpense": "खर्च पक्का करें",
+      "deleteTransaction": "लेन-देन हटाएँ",
+      "deleteTitle": "लेन-देन हटाएँ?",
+      "selectedMonth": "चुना गया महीना ({{month}})"
+    },
+    "period": {
+      "sheetTitle": "स्टेटमेंट डाउनलोड करें",
+      "thisMonth": "इस महीने",
+      "lastMonth": "पिछले महीने",
+      "thisWeek": "इस हफ़्ते",
+      "customRange": "अपनी अवधि चुनें",
+      "customHint": "शुरू और आख़िरी तारीख चुनें",
+      "from": "से",
+      "to": "तक",
+      "rangeInvalid": "शुरू की तारीख आख़िरी तारीख से पहले या उसी दिन होनी चाहिए।",
+      "download": "डाउनलोड",
+      "downloadFor": "{{period}} का स्टेटमेंट डाउनलोड करें",
+      "optionA11y": "{{title}}, {{period}}",
+      "dateRowA11y": "{{label}}, {{date}}"
+    },
+    "export": {
+      "sharingUnavailableTitle": "शेयर नहीं हो सकता",
+      "sharingUnavailableBody": "यह डिवाइस फ़ाइलें शेयर नहीं कर सकता।",
+      "shareDialogTitle": "{{file}} शेयर करें",
+      "failedTitle": "स्टेटमेंट नहीं बन सका"
+    },
+    "statement": {
+      "title": "हिसाब स्टेटमेंट · {{period}}",
+      "allSources": "सभी स्रोत",
+      "unknownSource": "अज्ञात स्रोत",
+      "generated": "{{date}} को बनाया गया",
+      "income": "आय",
+      "spent": "खर्च",
+      "net": "शुद्ध",
+      "entries_one": "{{count}} एंट्री",
+      "entries_other": "{{count}} एंट्री",
+      "entriesIn": "{{period}} में {{entries}}",
+      "noEntriesMonth": "इस महीने कोई एंट्री नहीं",
+      "noEntriesPeriod": "इस अवधि में कोई एंट्री नहीं",
+      "nothingRecorded": "{{period}} में कुछ दर्ज नहीं हुआ।",
+      "date": "तारीख",
+      "description": "विवरण",
+      "category": "श्रेणी",
+      "in": "आय",
+      "out": "खर्च",
+      "balance": "बाकी",
+      "subtotal": "उप-योग",
+      "spendingByCategory": "श्रेणी के अनुसार खर्च",
+      "amount": "रकम",
+      "share": "हिस्सा",
+      "uncategorized": "बिना श्रेणी",
+      "footer": "मुंशी जी ने रखा · Munsi",
+      "timestampFormat": "d MMM yyyy, HH:mm",
+      "rowDateFormat": "dd MMM"
+    }
+  },
+  "accounts": {
+    "title": "खाते",
+    "addAccount": "खाता जोड़ें",
+    "available": "{{amount}} उपलब्ध",
+    "emptyTitle": "अभी कोई खाता नहीं",
+    "emptyBody": "बैलेंस देखने के लिए अपने बैंक खाते, नकद, क्रेडिट कार्ड और वॉलेट जोड़ें।",
+    "yourAccounts": "आपके खाते",
+    "footer": "बैलेंस लेन-देन से तुरंत दोबारा गिना जाता है (शुरुआती बैलेंस + आय − खर्च)।",
+    "toggleFailedTitle": "खाता अपडेट नहीं हो सका",
+    "activateFailed": "{{name}} चालू नहीं हो सका। फिर से कोशिश करें।",
+    "deactivateFailed": "{{name}} बंद नहीं हो सका। फिर से कोशिश करें।",
+    "deleteTitle": "\"{{name}}\" हटाएँ?",
+    "deleteBody": "इससे इस खाते के सभी लेन-देन, उसके ट्रांसफ़र की दोनों एंट्री और रसीद की फ़ोटो भी हट जाएँगी। इसे वापस नहीं लाया जा सकता।",
+    "deleteFailedTitle": "खाता हटाया नहीं जा सका",
+    "deleteFailedBody": "{{name}} वापस आ गया है। फिर से कोशिश करें।",
+    "editor": {
+      "newTitle": "नया खाता",
+      "editTitle": "खाता बदलें",
+      "namePlaceholder": "जैसे HDFC बचत",
+      "currency": "मुद्रा",
+      "openingBalance": "शुरुआती बैलेंस",
+      "openingBalanceOptional": "शुरुआती बैलेंस (वैकल्पिक)",
+      "creditLimit": "क्रेडिट लिमिट (वैकल्पिक)",
+      "creditLimitPlaceholder": "जैसे 50000",
+      "saveFailedTitle": "खाता सहेजा नहीं जा सका",
+      "saveFailedBody": "आपके बदलाव सहेजे नहीं गए। फिर से कोशिश करें।",
+      "createFailedTitle": "खाता नहीं बन सका",
+      "createFailedBody": "खाता नहीं बनाया गया। फिर से कोशिश करें।"
+    }
+  },
+  "stats": {
+    "title": "आँकड़े",
+    "loadFailed": "आपका डेटा लोड नहीं हो सका",
+    "netWorth": "कुल संपत्ति",
+    "accounts": "खाते",
+    "lendBorrow": "उधार लेना / देना",
+    "spendingByCategory": "श्रेणी के अनुसार खर्च",
+    "total": "कुल",
+    "vsLastMonth": "पिछले महीने से तुलना",
+    "spending": "खर्च",
+    "topPayees": "सबसे ज़्यादा भुगतान · {{month}}",
+    "noExpenses": "इस महीने कोई खर्च दर्ज नहीं हुआ।",
+    "accountBalances": "खातों का बैलेंस",
+    "cashFlow": "पैसों का आना-जाना",
+    "in": "आय",
+    "out": "खर्च",
+    "moreComing": "और आँकड़े जल्द आ रहे हैं",
+    "moreComingBody": "जितने ज़्यादा लेन-देन दर्ज करेंगे, समय के साथ रुझान उतने साफ़ दिखेंगे।"
+  },
+  "khata": {
+    "exportA11y": "{{name}} का खाता डाउनलोड करें",
+    "period": {
+      "sheetTitle": "खाता डाउनलोड करें",
+      "allTime": "शुरू से अब तक"
+    },
+    "statement": {
+      "title": "खाता · {{name}}",
+      "phone": "फ़ोन {{phone}}",
+      "generated": "{{date}} को बनाया गया",
+      "period": "अवधि",
+      "openingBalance": "शुरुआती बाकी",
+      "openingBefore": "{{date}} से पहले",
+      "totalGave": "आपने दिए",
+      "totalGot": "आपको मिले",
+      "closingBalance": "अंतिम बाकी",
+      "date": "तारीख़",
+      "note": "नोट",
+      "interest": "ब्याज",
+      "gave": "दिए",
+      "got": "मिले",
+      "balance": "बाकी",
+      "interestTag": "ब्याज",
+      "total": "कुल",
+      "balanceAsOf": "{{date}} तक बाकी",
+      "theyOweYou": "उनसे लेने हैं {{amount}}",
+      "youOweThem": "उन्हें देने हैं {{amount}}",
+      "allSettled": "हिसाब बराबर",
+      "interestRate": "ब्याज {{rate}}% प्रति माह",
+      "interestInPeriod": "इस अवधि का ब्याज: {{amount}}",
+      "balanceLegend": "बाकी: धन = उनसे लेने हैं, ऋण (-) = उन्हें देने हैं।",
+      "paymentSent": "भुगतान भेजा",
+      "paymentReceived": "भुगतान मिला",
+      "noEntries": "इस अवधि में कोई एंट्री नहीं",
+      "entries_one": "{{count}} एंट्री",
+      "entries_other": "{{count}} एंट्रियाँ",
+      "footer": "मुंशी जी द्वारा रखा गया · Munsi",
+      "timestampFormat": "d MMM yyyy, HH:mm",
+      "rowDateFormat": "dd MMM yyyy",
+      "longDateFormat": "d MMM yyyy"
+    }
+  },
+  "passcode": {
+    "setTitle": "पासकोड सेट करें",
+    "setBody": "4 से 6 अंक चुनें।",
+    "confirmTitle": "पासकोड की पुष्टि करें",
+    "confirmBody": "वही पासकोड फिर से डालें।",
+    "currentTitle": "मौजूदा पासकोड डालें",
+    "currentBody": "आगे बढ़ने के लिए अपना पासकोड डालें।",
+    "newTitle": "नया पासकोड डालें",
+    "unlockTitle": "पासकोड डालें",
+    "unlockBody": "मुंशी जी ने आपके खाते बंद कर रखे हैं।",
+    "mismatch": "पासकोड मेल नहीं खाते। फिर से कोशिश करें।",
+    "wrong_one": "गलत पासकोड। {{count}} कोशिश बाकी।",
+    "wrong_other": "गलत पासकोड। {{count}} कोशिशें बाकी।",
+    "cooldown": "बहुत ज़्यादा कोशिशें। {{seconds}} सेकंड बाद फिर कोशिश करें।",
+    "tooShort": "4 से 6 अंक डालें।",
+    "continue": "आगे बढ़ें",
+    "cancel": "रद्द करें",
+    "disable": "पासकोड बंद करें",
+    "enabled": "पासकोड चालू है",
+    "changed": "पासकोड बदल गया",
+    "disabled": "पासकोड बंद है",
+    "saveFailed": "पासकोड सेव नहीं हो सका",
+    "storageNote": "इस डिवाइस पर सॉल्टेड हैश के रूप में रखा जाता है, अंक नहीं। भूल जाएँ तो साइन आउट करके फिर साइन इन करें।",
+    "deleteA11y": "अंक मिटाएँ",
+    "dotsA11y": "{{total}} में से {{filled}} अंक डाले गए",
+    "forgot": "पासकोड भूल गए?",
+    "forgotTitle": "पासकोड भूल गए?",
+    "forgotBody": "पासकोड हटाने के लिए साइन आउट करें। आपका डेटा आपके खाते में सुरक्षित रहता है; ऐप इस्तेमाल करने के लिए फिर साइन इन करें।",
+    "signOut": "साइन आउट"
+  },
+  "attachments": {
+    "syncFailedTitle": "रसीद की फ़ोटो सेव नहीं हुईं",
+    "uploadFailedBody_one": "{{count}} फ़ोटो अपलोड नहीं हो सकी। लेन-देन सेव हो गया है; दोबारा कोशिश करने के लिए उसे एडिट करें।",
+    "uploadFailedBody_other": "{{count}} फ़ोटो अपलोड नहीं हो सकीं। लेन-देन सेव हो गया है; दोबारा कोशिश करने के लिए उसे एडिट करें।",
+    "tooLargeBody_one": "{{count}} फ़ोटो {{max}} MB से बड़ी है।",
+    "tooLargeBody_other": "{{count}} फ़ोटो {{max}} MB से बड़ी हैं।",
+    "removeFailedBody_one": "हटाई गई {{count}} फ़ोटो डिलीट नहीं हो सकी।",
+    "removeFailedBody_other": "हटाई गई {{count}} फ़ोटो डिलीट नहीं हो सकीं।",
+    "loadFailed": "इस लेन-देन की रसीद की फ़ोटो लोड नहीं हो सकीं।",
+    "loadingA11y": "रसीद की फ़ोटो लोड हो रही हैं"
+  },
+  "backup": {
+    "title": "बैकअप और रीस्टोर",
+    "sections": {
+      "status": "स्थिति",
+      "backup": "बैकअप",
+      "spreadsheet": "स्प्रेडशीट"
+    },
+    "lastBackup": "पिछला बैकअप",
+    "never": "कभी नहीं",
+    "backUpNow": "अभी बैकअप लें",
+    "backUpNowDescription": "सारा डेटा एक JSON फ़ाइल में सहेजें",
+    "restore": "फ़ाइल से रीस्टोर करें",
+    "restoreDescription": "Munsi बैकअप को अपने डेटा में मिलाएँ",
+    "exportExcel": "Excel में निर्यात करें",
+    "exportExcelDescription": "लेन-देन, खाते, लोग और Hisaab",
+    "importExcel": "Excel से आयात करें",
+    "importExcelDescription": "Munsi शीट से लेन-देन जोड़ें",
+    "footnote": "बैकअप में आपका सारा वित्तीय डेटा होता है। फ़ाइल सुरक्षित जगह रखें और सिर्फ़ अपने साथ शेयर करें।",
+    "shareBackupTitle": "{{file}} सहेजें",
+    "shareExcelTitle": "{{file}} शेयर करें",
+    "backupFailedTitle": "बैकअप नहीं हुआ",
+    "exportFailedTitle": "निर्यात नहीं हुआ",
+    "sharingUnavailableTitle": "शेयर उपलब्ध नहीं",
+    "sharingUnavailableBody": "यह डिवाइस फ़ाइलें शेयर नहीं कर सकता।",
+    "readFailedTitle": "फ़ाइल पढ़ी नहीं जा सकी",
+    "invalid": {
+      "title": "मान्य बैकअप नहीं",
+      "notJson": "यह Munsi बैकअप नहीं है (यह JSON नहीं है)।",
+      "notMunsiBackup": "यह Munsi बैकअप फ़ाइल नहीं है।",
+      "unsupportedVersion": "यह बैकअप फ़ॉर्मेट {{version}} में है, जिसे Munsi का यह संस्करण नहीं पढ़ सकता। ऐप अपडेट करके फिर कोशिश करें।",
+      "invalidShape": "बैकअप ख़राब है ({{detail}})। कुछ नहीं बदला गया।",
+      "duplicateId": "बैकअप में एक रिकॉर्ड दो बार है ({{detail}})। कुछ नहीं बदला गया।",
+      "brokenReference": "बैकअप में ऐसे रिकॉर्ड का ज़िक्र है जो उसमें नहीं है ({{detail}})। कुछ नहीं बदला गया।"
+    },
+    "tables": {
+      "accounts": "खाते",
+      "categories": "श्रेणियाँ",
+      "transactions": "लेन-देन",
+      "people": "लोग",
+      "peopleTransactions": "लोगों की एंट्री",
+      "businesses": "Hisaab स्रोत",
+      "businessTransactions": "Hisaab एंट्री"
+    },
+    "restorePreview": {
+      "title": "बैकअप रीस्टोर करें",
+      "file": "फ़ाइल",
+      "exportedAt": "बैकअप लिया",
+      "what": "क्या होगा",
+      "tableCreate_one": "{{count}} नया",
+      "tableCreate_other": "{{count}} नए",
+      "tableUpdate_one": "{{count}} बदला जाएगा",
+      "tableUpdate_other": "{{count}} बदले जाएँगे",
+      "explainer": "रिकॉर्ड id से मिलाए जाते हैं: नए जोड़े जाते हैं, मिलते-जुलते रिकॉर्ड बैकअप वाले से बदल दिए जाते हैं, और जो बैकअप में नहीं है वह वैसा ही रहता है। सब कुछ आपके खाते में रीस्टोर होता है। कुछ भी गड़बड़ हुई तो कुछ नहीं बदलेगा।",
+      "settingsLine": "बैकअप की मुद्रा, थीम और भाषा भी लागू होगी।",
+      "empty": "इस बैकअप में कोई रिकॉर्ड नहीं है।",
+      "confirm": "रीस्टोर करें"
+    },
+    "restoreDoneTitle": "रीस्टोर पूरा हुआ",
+    "restoreDoneBody_one": "{{count}} रिकॉर्ड रीस्टोर हुआ।",
+    "restoreDoneBody_other": "{{count}} रिकॉर्ड रीस्टोर हुए।",
+    "restoreFailedTitle": "रीस्टोर नहीं हुआ",
+    "restoreRpcMissing": "सर्वर अभी रीस्टोर के लिए तैयार नहीं है। Supabase में डेटाबेस माइग्रेशन 015_restore_backup.sql लागू करें, फिर कोशिश करें। कुछ नहीं बदला गया।",
+    "restoreForeignRows": "यह बैकअप किसी दूसरे Munsi खाते का है जो अभी मौजूद है, इसलिए यहाँ रीस्टोर नहीं हो सकता। कुछ नहीं बदला गया।",
+    "restoreBrokenReference": "बैकअप में ऐसे रिकॉर्ड का ज़िक्र है जो उसमें नहीं हैं। कुछ नहीं बदला गया।",
+    "restoreGeneric": "कुछ नहीं बदला गया। {{message}}",
+    "importInvalid": {
+      "title": "यह फ़ाइल आयात नहीं हो सकती",
+      "unreadable": "यह Excel फ़ाइल नहीं लगती।",
+      "noTransactionsSheet": "फ़ाइल में \"Transactions\" शीट नहीं है। सही ढाँचे के लिए Munsi से निर्यात करें।",
+      "missingHeaders": "Transactions शीट में ये कॉलम नहीं हैं: {{columns}}। सही ढाँचे के लिए Munsi से निर्यात करें।"
+    },
+    "importPreview": {
+      "title": "लेन-देन आयात करें",
+      "file": "फ़ाइल",
+      "valid": "आयात के लिए तैयार",
+      "invalid": "गड़बड़ वाली पंक्तियाँ",
+      "errorsTitle": "ये पंक्तियाँ छोड़ दी जाएँगी",
+      "rowError": "पंक्ति {{row}}",
+      "moreErrors_one": "+{{count}} और",
+      "moreErrors_other": "+{{count}} और",
+      "onlyTransactions": "सिर्फ़ Transactions शीट आयात होती है। पंक्तियाँ नए लेन-देन के रूप में जुड़ती हैं, इसलिए एक ही फ़ाइल दो बार आयात करने पर वे दो बार जुड़ेंगी।",
+      "nothing": "कोई पंक्ति आयात नहीं हो सकती।",
+      "confirm_one": "{{count}} पंक्ति आयात करें",
+      "confirm_other": "{{count}} पंक्तियाँ आयात करें",
+      "importing": "{{total}} में से {{done}} आयात हो रहे हैं…"
+    },
+    "rowErrors": {
+      "date": "तारीख़ समझ नहीं आई: \"{{value}}\"",
+      "type": "Type में Income, Expense या Transfer होना चाहिए: \"{{value}}\"",
+      "amount": "रक़म 0 से ज़्यादा होनी चाहिए: \"{{value}}\"",
+      "account": "\"{{value}}\" नाम का कोई खाता नहीं",
+      "toAccount": "To Account के लिए \"{{value}}\" नाम का कोई खाता नहीं",
+      "sameAccount": "उसी खाते में ट्रांसफ़र: \"{{value}}\"",
+      "category": "\"{{value}}\" नाम की कोई श्रेणी नहीं"
+    },
+    "importDoneTitle": "आयात पूरा हुआ",
+    "importDoneBody_one": "{{count}} पंक्ति आयात हुई।",
+    "importDoneBody_other": "{{count}} पंक्तियाँ आयात हुईं।",
+    "importPartialBody": "{{done}} एंट्री जुड़ीं, {{failed}} नहीं जुड़ीं। दोबारा आयात से पहले अपने लेन-देन देख लें।",
+    "verifyRestoreTitle": "बहाल करने के लिए पासकोड डालें",
+    "verifyRestoreBody": "बहाल करने से आपके खाते का डेटा बदल जाएगा।"
+  },
+  "support": {
+    "userGuideDescription": "Munsi चलाना, क़दम-दर-क़दम",
+    "liveChatDescription": "WhatsApp पर हमसे बात करें",
+    "emailDescription": "हमें ईमेल लिखें",
+    "notConfigured": "इस वर्ज़न में अभी चालू नहीं है",
+    "openFailedTitle": "{{channel}} नहीं खुल सका",
+    "whatsappFailed": "इस डिवाइस पर WhatsApp नहीं खुल सका।",
+    "emailFailed": "इस डिवाइस पर कोई ईमेल ऐप नहीं खुल सका। हमें {{email}} पर लिखें।",
+    "emailChannel": "ईमेल",
+    "whatsappMessage": "नमस्ते Munsi सहायता, मुझे इसमें मदद चाहिए … (Munsi {{version}}, {{platform}})",
+    "emailSubject": "Munsi सहायता",
+    "emailFooter": "\n\n\n—\nMunsi {{version}} · {{platform}}\nयूज़र ID: {{userId}}",
+    "unknownUser": "साइन इन नहीं",
+    "faq": {
+      "addTransaction": {
+        "q": "खर्च या आय कैसे जोड़ें?",
+        "a": "व्यक्तिगत टैब पर + दबाएँ, खर्च या आय चुनें, रक़म लिखें, श्रेणी और खाता चुनें, फिर लेन-देन सहेजें दबाएँ।"
+      },
+      "transfer": {
+        "q": "अपने खातों के बीच पैसे कैसे भेजें?",
+        "a": "+ दबाएँ, ट्रांसफ़र चुनें, किस खाते से और किस खाते को, और रक़म चुनें। ट्रांसफ़र खर्च या आय में नहीं गिना जाता। बदलना हो तो उसे हटाकर फिर से जोड़ें।"
+      },
+      "peopleBalance": {
+        "q": "लोगों का बैलेंस कैसे काम करता है?",
+        "a": "व्यक्ति को खोलें। पैसे देने पर दिए और पैसे मिलने पर लिए दबाएँ। ऊपर दिखता है कि आपको मिलेंगे, आपको देने हैं, या हिसाब बराबर है।"
+      },
+      "reminders": {
+        "q": "किसी को पैसे लौटाने की याद कैसे दिलाएँ?",
+        "a": "उनका फ़ोन नंबर सहेजें, व्यक्ति को खोलें और याद दिलाने वाला बटन दबाएँ। WhatsApp या SMS चुनें; Munsi रक़म के साथ संदेश लिख देता है, आप भेज दें।"
+      },
+      "interest": {
+        "q": "क्या Munsi उधार पर ब्याज जोड़ सकता है?",
+        "a": "हाँ। व्यक्ति पर मासिक ब्याज दर रखें, फिर उनकी स्क्रीन पर \"इस महीने का ब्याज जोड़ें\" दबाएँ। ब्याज वाली एंट्री इतिहास में अलग से दिखती हैं।"
+      },
+      "khata": {
+        "q": "क्या मैं किसी का खाता शेयर कर सकता हूँ?",
+        "a": "व्यक्ति की स्क्रीन पर डाउनलोड बटन दबाएँ, अवधि या शुरू से अब तक चुनें, और हर एंट्री व चलते बैलेंस वाली PDF शेयर करें।"
+      },
+      "hisaab": {
+        "q": "हिसाब किस काम का है?",
+        "a": "हिसाब में आय के स्रोत रखे जाते हैं, जैसे तनख़्वाह, कारोबार या फ़्रीलांस काम। स्रोत जोड़ें, हर महीने उसकी आय और खर्च लिखें, और किसी भी अवधि का PDF स्टेटमेंट डाउनलोड करें।"
+      },
+      "backup": {
+        "q": "डेटा का बैकअप कैसे लें या दूसरे फ़ोन पर कैसे ले जाएँ?",
+        "a": "सेटिंग्स → बैकअप → अभी बैकअप लें से JSON फ़ाइल बनती है। दूसरे फ़ोन पर साइन इन करके फ़ाइल से रीस्टोर करें। पहले झलक दिखती है, और गड़बड़ी हो तो कुछ नहीं बदलता।"
+      },
+      "excel": {
+        "q": "क्या Excel इस्तेमाल कर सकते हैं?",
+        "a": "Excel में निर्यात करें से लेन-देन, खाते, लोग और हिसाब की वर्कबुक बनती है। Excel से आयात करें, Munsi की Transactions शीट से लेन-देन जोड़ता है; एक ही फ़ाइल दो बार आयात करने पर एंट्री दोहरी हो जाती हैं।"
+      },
+      "passcode": {
+        "q": "ऐप पर ताला कैसे लगाएँ?",
+        "a": "सेटिंग्स → पासकोड → पासकोड चालू करें, और 4 से 6 अंक चुनें। ऐप खोलने पर और एक मिनट बैकग्राउंड में रहने के बाद Munsi पासकोड माँगता है। भूल जाएँ तो लॉक स्क्रीन से साइन आउट करके फिर साइन इन करें।"
+      },
+      "language": {
+        "q": "क्या Munsi हिन्दी में चल सकता है?",
+        "a": "हाँ। सेटिंग्स → कॉन्फ़िगरेशन → भाषा में हिन्दी चुनें। बदलाव तुरंत लागू होता है।"
+      },
+      "theme": {
+        "q": "थीम या मुद्रा कैसे बदलें?",
+        "a": "सेटिंग्स → कॉन्फ़िगरेशन। रूप-रंग में लाइट, डार्क या सिस्टम चुनें; मुद्रा से तय होता है कि रक़म कैसे दिखे।"
+      }
+    }
+  },
+  "feedback": {
+    "types": {
+      "bug": "कुछ गड़बड़ है",
+      "idea": "सुझाव या आइडिया",
+      "praise": "कुछ अच्छा लगा",
+      "other": "अन्य"
+    },
+    "ratingOptional": "ज़रूरी नहीं · हटाने के लिए स्टार फिर दबाएँ",
+    "charCount": "{{count}} / {{max}}",
+    "invalidTitle": "फ़ीडबैक जाँचें",
+    "errors": {
+      "rating": "1 से 5 स्टार में से रेटिंग चुनें।",
+      "type": "चुनें कि फ़ीडबैक किस बारे में है।",
+      "messageRequired": "भेजने से पहले संदेश लिखें।",
+      "messageTooLong": "संदेश {{max}} अक्षरों से छोटा रखें।"
+    },
+    "thanksTitle": "धन्यवाद!",
+    "thanksBody": "आपका फ़ीडबैक Munsi जी तक पहुँच गया। इससे ऐप बेहतर बनता है।",
+    "sendAnother": "और फ़ीडबैक भेजें",
+    "failedTitle": "फ़ीडबैक नहीं भेजा जा सका",
+    "failedBody": "आपका संदेश सुरक्षित है। इंटरनेट जाँचकर फिर कोशिश करें।"
+  },
+  "guide": {
+    "title": "यूज़र गाइड",
+    "menuTitle": "यूज़र गाइड",
+    "menuDescription": "Munsi कैसे चलाएँ",
+    "intro": "Munsi आपका हिसाब तीन जगह रखता है: व्यक्तिगत में आपका अपना खर्च और आय, लोग में उधार दिया और लिया पैसा, और हिसाब में आय के स्रोत। सब कुछ आपके अकाउंट में सिंक होता है।",
+    "topicsLabel": "विषय",
+    "expandA11y": "{{topic}} दिखाएँ",
+    "collapseA11y": "{{topic}} छिपाएँ",
+    "footer": "अब भी अटके हैं? सेटिंग्स → मदद → लाइव चैट या ईमेल सहायता।",
+    "topics": {
+      "gettingStarted": {
+        "title": "शुरुआत",
+        "summary": "साइन इन, खाते, मुद्रा, भाषा"
+      },
+      "recording": {
+        "title": "पैसे दर्ज करना",
+        "summary": "खर्च, आय, ट्रांसफ़र, रसीदें"
+      },
+      "people": {
+        "title": "लोग",
+        "summary": "उधार देना-लेना, ब्याज, रिमाइंडर, खाता"
+      },
+      "hisaab": {
+        "title": "हिसाब",
+        "summary": "आय के स्रोत और स्टेटमेंट"
+      },
+      "backup": {
+        "title": "बैकअप और निर्यात",
+        "summary": "बैकअप, रीस्टोर, Excel"
+      },
+      "security": {
+        "title": "सुरक्षा",
+        "summary": "पासकोड लॉक"
+      },
+      "troubleshooting": {
+        "title": "समस्या और समाधान",
+        "summary": "जब कुछ काम न करे"
+      }
+    },
+    "gettingStarted": {
+      "signIn": {
+        "title": "साइन इन",
+        "body": "Google से जारी रखें दबाएँ। आपका डेटा आपके Google अकाउंट तक निजी है और सुरक्षित रूप से सिंक होता है, इसलिए नए फ़ोन पर साइन इन करते ही सब वापस आ जाता है।"
+      },
+      "accounts": {
+        "title": "अपने खाते जोड़ें",
+        "body": "सेटिंग्स → खाते → खाता जोड़ें। प्रकार (नक़द, बैंक, क्रेडिट, वॉलेट, निवेश, अन्य), नाम और चाहें तो शुरुआती बैलेंस चुनें। बैलेंस अपने-आप बनता है: शुरुआती बैलेंस + आय − खर्च।"
+      },
+      "currency": {
+        "title": "मुद्रा चुनें",
+        "body": "सेटिंग्स → कॉन्फ़िगरेशन → मुद्रा। पूरे ऐप में रक़म इसी में दिखती है, तुरंत।"
+      },
+      "language": {
+        "title": "भाषा और थीम",
+        "body": "सेटिंग्स → कॉन्फ़िगरेशन → भाषा में English और हिन्दी के बीच बदलें। रूप-रंग में लाइट, डार्क या सिस्टम चुनें।"
+      }
+    },
+    "recording": {
+      "add": {
+        "title": "खर्च या आय जोड़ें",
+        "body": "व्यक्तिगत टैब पर + दबाएँ। खर्च या आय चुनें, रक़म लिखें, श्रेणी और खाता चुनें। चाहें तो तारीख़-समय बदलें और नोट लिखें, फिर लेन-देन सहेजें दबाएँ।"
+      },
+      "transfer": {
+        "title": "खातों के बीच पैसे भेजें",
+        "body": "+ दबाएँ और ट्रांसफ़र चुनें। किस खाते से और किस खाते को (अदला-बदली से दोनों बदल जाते हैं) और रक़म चुनें। ट्रांसफ़र खर्च या आय में नहीं गिना जाता।"
+      },
+      "categories": {
+        "title": "श्रेणियाँ",
+        "body": "श्रेणी शीट से एक चुनें, या वहीं संभालें दबाएँ (या सेटिंग्स → कॉन्फ़िगरेशन → श्रेणियाँ) और अपनी श्रेणियाँ व उप-श्रेणियाँ जोड़ें, नाम बदलें, क्रम बदलें या हटाएँ।"
+      },
+      "receipts": {
+        "title": "रसीद लगाएँ",
+        "body": "फ़ॉर्म में फ़ोटो लगाएँ दबाएँ, फिर फ़ोटो खींचें या फ़ोटो चुनें। हटाने के लिए फ़ोटो को दबाकर रखें। फ़ोटो आपके अकाउंट में निजी रूप से रखी जाती हैं।"
+      },
+      "editing": {
+        "title": "बदलें या हटाएँ",
+        "body": "सूची में लेन-देन दबाएँ। बदलाव करके बदलाव सहेजें दबाएँ, या उसे हटाएँ। ट्रांसफ़र बदला नहीं जा सकता: उसे हटाकर नया जोड़ें।"
+      },
+      "finding": {
+        "title": "ढूँढें",
+        "body": "व्यक्तिगत टैब पर खोज, महीने बदलने का बटन, और श्रेणी के हिसाब से खर्च, कैश फ़्लो व कुल संपत्ति के लिए चार्ट बटन इस्तेमाल करें।"
+      }
+    },
+    "people": {
+      "add": {
+        "title": "व्यक्ति जोड़ें",
+        "body": "लोग टैब → व्यक्ति जोड़ें। फ़ोन नंबर ज़रूरी नहीं, पर इससे कॉल और रिमाइंडर चालू होते हैं। चाहें तो मासिक ब्याज दर भी रखें।"
+      },
+      "lendBorrow": {
+        "title": "उधार देना या लेना",
+        "body": "व्यक्ति को खोलें। पैसे देने पर दिए और मिलने पर लिए दबाएँ। नोट लिखें या उधार, वापसी जैसा कोई तैयार नोट चुनें। ऊपर दिखता है: आपको मिलेंगे, आपको देने हैं या हिसाब बराबर।"
+      },
+      "interest": {
+        "title": "ब्याज",
+        "body": "मासिक दर रखी हो तो व्यक्ति की स्क्रीन पर \"इस महीने का ब्याज जोड़ें\" दबाएँ; मौजूदा बैलेंस पर उस महीने का ब्याज जुड़ जाता है।"
+      },
+      "reminders": {
+        "title": "रिमाइंडर भेजें",
+        "body": "व्यक्ति की स्क्रीन पर याद दिलाने वाला बटन दबाएँ, फिर WhatsApp या SMS चुनें। Munsi रक़म के साथ विनम्र संदेश लिखता है; भेजने से पहले आप उसे देख लें।"
+      },
+      "khata": {
+        "title": "खाता डाउनलोड करें",
+        "body": "व्यक्ति की स्क्रीन पर डाउनलोड बटन दबाएँ, अवधि या शुरू से अब तक चुनें, और PDF शेयर करें। इसमें हर एंट्री, चलता बैलेंस, जोड़ और ब्याज होता है।"
+      }
+    },
+    "hisaab": {
+      "sources": {
+        "title": "आय का स्रोत जोड़ें",
+        "body": "हिसाब टैब → स्रोत जोड़ें। नाम दें, जैसे मुख्य तनख़्वाह, और प्रकार चुनें: तनख़्वाह, कारोबार, फ़्रीलांस, निवेश, किराया या अन्य।"
+      },
+      "entries": {
+        "title": "एंट्री दर्ज करें",
+        "body": "स्रोत खोलें और आय जोड़ें या खर्च जोड़ें दबाएँ। ऊपर से महीना बदलें; श्रेणी के अनुसार में महीने का बँटवारा दिखता है।"
+      },
+      "statements": {
+        "title": "स्टेटमेंट डाउनलोड करें",
+        "body": "डाउनलोड बटन दबाएँ और इस महीने, पिछले महीने, इस हफ़्ते या अपनी अवधि चुनें। Munsi आय, खर्च, शुद्ध और हर एंट्री वाली PDF बनाता है, शेयर के लिए तैयार।"
+      }
+    },
+    "backup": {
+      "backup": {
+        "title": "बैकअप लें",
+        "body": "सेटिंग्स → बैकअप → अभी बैकअप लें से सारा डेटा एक JSON फ़ाइल में सहेजा जाता है। इसे सुरक्षित जगह रखें और सिर्फ़ ख़ुद के साथ शेयर करें।"
+      },
+      "restore": {
+        "title": "रीस्टोर करें",
+        "body": "फ़ाइल से रीस्टोर करें दबाकर Munsi बैकअप चुनें। पहले झलक दिखती है। नए रिकॉर्ड जुड़ते हैं, मेल खाने वाले बदले जाते हैं, बाक़ी कुछ नहीं छुआ जाता, और गड़बड़ी हो तो कुछ नहीं बदलता।"
+      },
+      "excel": {
+        "title": "Excel",
+        "body": "Excel में निर्यात करें से लेन-देन, खाते, लोग और हिसाब की वर्कबुक बनती है। Excel से आयात करें, Munsi निर्यात की Transactions शीट से लेन-देन जोड़ता है। एक ही फ़ाइल दो बार आयात करने पर एंट्री दोहरी हो जाती हैं।"
+      }
+    },
+    "security": {
+      "passcode": {
+        "title": "पासकोड",
+        "body": "सेटिंग्स → पासकोड → पासकोड चालू करें और 4 से 6 अंक चुनें। ऐप खोलने पर और एक मिनट बैकग्राउंड में रहने के बाद Munsi इसे माँगता है। यह डिवाइस पर सॉल्टेड हैश के रूप में रखा जाता है, अंक नहीं।"
+      },
+      "forgot": {
+        "title": "पासकोड भूल गए?",
+        "body": "लॉक स्क्रीन पर पासकोड भूल गए? दबाएँ और साइन आउट करें। आपका डेटा आपके अकाउंट में सुरक्षित है; जारी रखने के लिए फिर साइन इन करें।"
+      }
+    },
+    "troubleshooting": {
+      "loading": {
+        "title": "कुछ लोड नहीं हुआ",
+        "body": "इंटरनेट जाँचें और फिर कोशिश करें दबाएँ। बार-बार हो तो ऐप बंद करके फिर खोलें।"
+      },
+      "receipts": {
+        "title": "रसीद की फ़ोटो सहेजी नहीं गई",
+        "body": "लेन-देन सहेजा जा चुका है। उसे खोलकर फ़ोटो फिर से लगाएँ। 10 MB से बड़ी फ़ोटो नहीं ली जाती।"
+      },
+      "whatsapp": {
+        "title": "WhatsApp या SMS नहीं खुल रहा",
+        "body": "देखें कि व्यक्ति का पूरा फ़ोन नंबर हो (भारत से बाहर हो तो देश कोड के साथ) और WhatsApp इंस्टॉल हो।"
+      },
+      "import": {
+        "title": "Excel आयात में कुछ पंक्तियाँ छूट गईं",
+        "body": "Munsi छूटी पंक्तियों को उनके नंबर के साथ दिखाता है। उन पंक्तियों में तारीख़, प्रकार, रक़म या खाता ठीक करें और सिर्फ़ उन्हें फिर से आयात करें।"
+      },
+      "contact": {
+        "title": "अब भी अटके हैं?",
+        "body": "सेटिंग्स → मदद → लाइव चैट या ईमेल सहायता। आप सेटिंग्स → फ़ीडबैक से फ़ीडबैक भी भेज सकते हैं।"
+      }
+    }
+  }
+}

@@ -1,140 +1,128 @@
 import { useState } from "react";
-import { ScrollView, Text, TouchableOpacity, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView, Text, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import {
   Bell,
+  BellRing,
   Boxes,
+  Check,
+  ChevronRight,
   CircleDollarSign,
   Globe,
   Monitor,
   Moon,
-  Palette,
   Sun,
 } from "lucide-react-native";
 import {
   SettingsHeader,
   SettingsSection,
-  SettingsToggle,
   SettingsRow,
-} from "@/components/settings";
-import { Icon } from "@/components/ui/icon";
-import { useCurrencyPreferences } from "@/features/settings";
+  SettingsToggle,
+} from "@/shared/components/settings";
+import { Icon } from "@/shared/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
+import { useTranslation } from "react-i18next";
+import { useCurrency } from "@/features/settings";
+import { getLanguageInfo } from "@/i18n";
 import { useTheme } from "@/providers";
-import { cn } from "@/lib/utils";
 
 const themeOptions = [
-  { id: "light" as const, icon: Sun, label: "Light" },
-  { id: "dark" as const, icon: Moon, label: "Dark" },
-  { id: "system" as const, icon: Monitor, label: "System" },
+  { id: "light" as const, icon: Sun, labelKey: "settings.configuration.themeLight" as const },
+  { id: "dark" as const, icon: Moon, labelKey: "settings.configuration.themeDark" as const },
+  { id: "system" as const, icon: Monitor, labelKey: "settings.configuration.themeSystem" as const },
 ];
 
 export default function ConfigurationScreen() {
+  const insets = useSafeAreaInsets();
   const { theme, setTheme } = useTheme();
   const [pushNotifications, setPushNotifications] = useState(true);
   const [reminders, setReminders] = useState(true);
-  const { baseCurrency } = useCurrencyPreferences();
+  const { currency } = useCurrency();
+  const { t } = useTranslation();
+  const language = getLanguageInfo();
 
   return (
-    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
-      <View className="flex-1 bg-background">
-        <SettingsHeader title="Configuration" />
+    <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+      <SettingsHeader title={t("settings.configuration.title")} className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
-          {/* Theme Section */}
-          <SettingsSection title="Theme" icon={Palette}>
-            <View className="p-4">
-              <View className="flex-row gap-2">
-                {themeOptions.map(({ id, icon: IconComponent, label }) => {
-                  const isActive = theme === id;
-                  return (
-                    <TouchableOpacity
-                      key={id}
-                      onPress={() => setTheme(id)}
-                      activeOpacity={0.7}
-                      className={cn(
-                        "flex-1 items-center gap-2 p-3 rounded-xl",
-                        isActive ? "bg-primary" : "bg-secondary",
-                      )}
-                    >
-                      <Icon
-                        as={IconComponent}
-                        size={20}
-                        className={
-                          isActive
-                            ? "text-primary-foreground"
-                            : "text-foreground"
-                        }
-                      />
-                      <Text
-                        className={cn(
-                          "text-xs font-medium",
-                          isActive
-                            ? "text-primary-foreground"
-                            : "text-foreground",
-                        )}
-                      >
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          </SettingsSection>
-
-          {/* Language Section */}
-          <SettingsSection title="Language" icon={Globe}>
-            <View className="px-4 py-3 flex-row items-center justify-between">
-              <Text className="text-sm text-muted-foreground">
-                Current Language
-              </Text>
-              <Text className="font-medium text-card-foreground">English</Text>
-            </View>
-          </SettingsSection>
-
-          {/* Notifications Section */}
-          <SettingsSection title="Notifications" icon={Bell}>
-            <SettingsToggle
-              title="Push Notifications"
-              value={pushNotifications}
-              onValueChange={setPushNotifications}
-            />
-            <SettingsToggle
-              title="Reminders"
-              value={reminders}
-              onValueChange={setReminders}
-            />
-          </SettingsSection>
-
-          {/* Categories Section */}
-          <SettingsSection title="Categories" icon={Boxes}>
+      <ScrollView
+        className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+        contentContainerClassName="px-5 pt-2 gap-6"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        <SettingsSection title={t("settings.configuration.appearance")}>
+          {themeOptions.map(({ id, icon, labelKey }, index) => (
             <SettingsRow
-              title="Manage Categories"
-              description="Create and edit expense categories"
-              onPress={() => router.push("/setting/categories")}
-              isLast
-            />
-          </SettingsSection>
-
-          {/* Currency Section */}
-          <SettingsSection title="Currency" icon={CircleDollarSign}>
-            <SettingsRow
-              title="Manage Currency"
-              description="Choose default display currency"
-              onPress={() => router.push("/setting/currency")}
+              key={id}
+              icon={icon}
+              title={t(labelKey)}
+              isLast={index === themeOptions.length - 1}
+              onPress={() => setTheme(id)}
+              showChevron={false}
               rightElement={
-                <View className="px-2 py-1 rounded-full bg-secondary">
-                  <Text className="text-xs font-semibold text-secondary-foreground">
-                    {baseCurrency.code}
-                  </Text>
-                </View>
+                theme === id ? (
+                  <Icon as={Check} size={18} className="text-primary" />
+                ) : null
               }
-              isLast
             />
-          </SettingsSection>
-        </ScrollView>
-      </View>
+          ))}
+        </SettingsSection>
+
+        <SettingsSection title={t("settings.configuration.language")}>
+          <SettingsRow
+            icon={Globe}
+            title={t("settings.configuration.language")}
+            onPress={() => router.push("/setting/language")}
+            isLast
+            rightElement={
+              <View className="flex-row items-center gap-1">
+                <Text className="font-sans text-[13px] text-muted-foreground">{language.native}</Text>
+                <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
+              </View>
+            }
+          />
+        </SettingsSection>
+
+        <SettingsSection title={t("settings.configuration.notifications")}>
+          <SettingsToggle
+            icon={Bell}
+            title={t("settings.configuration.pushNotifications")}
+            value={pushNotifications}
+            onValueChange={setPushNotifications}
+          />
+          <SettingsToggle
+            icon={BellRing}
+            title={t("settings.configuration.reminders")}
+            value={reminders}
+            onValueChange={setReminders}
+            isLast
+          />
+        </SettingsSection>
+
+        <SettingsSection title={t("settings.configuration.data")}>
+          <SettingsRow
+            icon={Boxes}
+            title={t("settings.configuration.categories")}
+            description={t("settings.configuration.categoriesDescription")}
+            onPress={() => router.push("/setting/categories")}
+          />
+          <SettingsRow
+            icon={CircleDollarSign}
+            title={t("settings.configuration.currency")}
+            description={t("settings.configuration.currencyDescription")}
+            onPress={() => router.push("/setting/currency")}
+            isLast
+            rightElement={
+              <View className="flex-row items-center gap-1">
+                <Text className="font-mono text-[13px] text-muted-foreground">{currency}</Text>
+                <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
+              </View>
+            }
+          />
+        </SettingsSection>
+      </ScrollView>
     </SafeAreaView>
   );
 }

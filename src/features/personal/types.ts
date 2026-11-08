@@ -102,23 +102,26 @@ export interface TransactionGroup {
  *   category: 'groceries',
  *   description: 'Weekly shopping',
  *   date: '2024-01-15',
- *   account: 'cash',
+ *   accountId: 'acc-003',
  * };
  * ```
  */
 export interface CreateTransactionInput {
-  /** Transaction type */
-  type: 'income' | 'expense';
+  /** Transaction type ('transfer' = one leg of a move between own accounts) */
+  type: 'income' | 'expense' | 'transfer';
   /** Transaction amount */
   amount: number;
-  /** Category ID or name */
+  /** Category ID; empty for transfer legs */
   category: string;
+  /** Transfer legs only */
+  transferDirection?: 'in' | 'out';
+  transferId?: string;
   /** Optional description */
   description?: string;
   /** Transaction date (ISO format) */
   date: string;
-  /** Account ID or name */
-  account?: string;
+  /** Owning account id */
+  accountId: string;
 }
 
 /**
@@ -136,22 +139,30 @@ export interface UpdateTransactionInput {
   description?: string;
   /** Transaction date (ISO format) */
   date?: string;
-  /** Account ID or name */
-  account?: string;
+  /** Owning account id */
+  accountId?: string;
 }
 
 /**
  * Input for creating a new account
+ *
+ * `balance` acts as the opening balance. The displayed balance is then
+ * recomputed live as `balance + Σ(income) − Σ(expense)` for matching
+ * transactions (see `computeAccountBalance`).
  */
 export interface CreateAccountInput {
   /** Account name */
   name: string;
-  /** Account type */
-  type: 'cash' | 'bank' | 'credit' | 'wallet';
-  /** Initial balance */
+  /** Account type (cash/bank/credit/wallet/investment/other) */
+  type: 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
+  /** Opening balance */
   balance?: number;
   /** Account color */
   color?: string;
+  /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
+  currency?: string;
+  /** Credit limit (credit type only). Backed by `accounts.credit_limit`. */
+  creditLimit?: number;
 }
 
 /**
@@ -161,8 +172,52 @@ export interface UpdateAccountInput {
   /** Account name */
   name?: string;
   /** Account type */
-  type?: 'cash' | 'bank' | 'credit' | 'wallet';
+  type?: 'cash' | 'bank' | 'credit' | 'wallet' | 'investment' | 'other';
   /** Account color */
+  color?: string;
+  /** Opening balance */
+  balance?: number;
+  /** Currency ISO-4217 code. Matches schema `accounts.currency` (default 'USD'). */
+  currency?: string;
+  /** Credit limit (credit type only). Backed by `accounts.credit_limit`. */
+  creditLimit?: number;
+  /** Active/inactive toggle */
+  isActive?: boolean;
+}
+
+// ==========================================
+// Category DTOs
+// ==========================================
+
+/**
+ * Input for creating a new category
+ */
+export interface CreateCategoryInput {
+  /** Category name */
+  name: string;
+  /** Category type (expense/income/transfer) */
+  type: 'expense' | 'income' | 'transfer';
+  /** Parent category ID (null for top-level) */
+  parentId?: string | null;
+  /** Icon name (lucide icon name string) */
+  iconName?: string;
+  /** Color hex string */
+  color?: string;
+}
+
+/**
+ * Input for updating an existing category
+ */
+export interface UpdateCategoryInput {
+  /** Category name */
+  name?: string;
+  /** Category type */
+  type?: 'expense' | 'income' | 'transfer';
+  /** Parent category ID */
+  parentId?: string | null;
+  /** Icon name */
+  iconName?: string;
+  /** Color hex string */
   color?: string;
 }
 

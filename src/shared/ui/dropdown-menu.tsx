@@ -1,7 +1,7 @@
-import { Icon } from '@/components/ui/icon';
-import { NativeOnlyAnimatedView } from '@/components/ui/native-only-animated-view';
-import { TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
+import { Icon } from '@/shared/ui/icon';
+import { NativeOnlyAnimatedView } from '@/shared/ui/native-only-animated-view';
+import { TextClassContext } from '@/shared/ui/text';
+import { cn } from '@/shared/utils';
 import * as DropdownMenuPrimitive from '@rn-primitives/dropdown-menu';
 import { Check, ChevronDown, ChevronRight, ChevronUp } from 'lucide-react-native';
 import * as React from 'react';
@@ -256,7 +256,7 @@ function DropdownMenuLabel({
   return (
     <DropdownMenuPrimitive.Label
       className={cn(
-        'text-foreground px-2 py-2 text-sm font-medium sm:py-1.5',
+        'text-foreground px-2 py-2 text-sm font-sans-medium sm:py-1.5',
         inset && 'pl-8',
         className
       )}
@@ -280,7 +280,7 @@ function DropdownMenuSeparator({
 function DropdownMenuShortcut({ className, ...props }: TextProps & React.RefAttributes<Text>) {
   return (
     <Text
-      className={cn('text-muted-foreground ml-auto text-xs tracking-widest', className)}
+      className={cn('font-sans text-muted-foreground ml-auto text-xs tracking-widest', className)}
       {...props}
     />
   );

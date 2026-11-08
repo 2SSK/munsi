@@ -35,7 +35,12 @@ export interface CreatePersonInput {
   name: string;
   /** Optional note about the person */
   note?: string;
+  /** Optional monthly interest rate (%) — ByajKhata pattern */
+  interestRate?: number;
+  /** Optional phone number */
+  phone?: string;
 }
+
 
 /**
  * Input for updating an existing person
@@ -44,8 +49,12 @@ export interface CreatePersonInput {
 export interface UpdatePersonInput {
   /** Person's name */
   name?: string;
-  /** Note about the person */
-  note?: string;
+  /** Note about the person (null clears it) */
+  note?: string | null;
+  /** Monthly interest rate (%) — ByajKhata pattern (null clears it) */
+  interestRate?: number | null;
+  /** Phone number (null clears it) */
+  phone?: string | null;
 }
 
 /**
@@ -73,6 +82,10 @@ export interface CreatePersonTransactionInput {
   type: 'credit' | 'debit';
   /** Transaction date (ISO format) */
   date: string;
+  /** Ledger kind (people_transactions.category); interest entries are highlighted */
+  category?: 'principal' | 'interest';
+  /** Interest rows: local month accrued ('YYYY-MM'); one per person per month. */
+  interestMonth?: string;
 }
 
 /**
@@ -87,6 +100,8 @@ export interface UpdatePersonTransactionInput {
   type?: 'credit' | 'debit';
   /** Transaction date (ISO format) */
   date?: string;
+  /** Ledger kind (people_transactions.category) */
+  category?: 'principal' | 'interest';
 }
 
 // ==========================================
@@ -134,6 +149,18 @@ export interface PersonStats {
   transactionCount: number;
   /** Date of last transaction */
   lastActivity: string | null;
+}
+
+/**
+ * Interest breakdown for a person (ByajKhata pattern)
+ */
+export interface InterestSummary {
+  /** Monthly interest rate (%), or null if not configured */
+  rate: number | null;
+  /** Net interest accrued via interest-category entries */
+  accrued: number;
+  /** Normalized credit/debit sum of interest-category entries */
+  net: number;
 }
 
 /**
@@ -186,6 +213,23 @@ export interface PeopleState {
   createPerson: (data: CreatePersonInput) => Promise<Person>;
   updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
   deletePerson: (id: string) => Promise<void>;
+
+  // Actions - Interest (ByajKhata pattern)
+  recomputeInterest: (personId: string) => Promise<PersonTransaction>;
+
+  // Actions - Person Transactions
+  createPersonTransaction: (
+    data: CreatePersonTransactionInput
+  ) => Promise<PersonTransaction>;
+  updatePersonTransaction: (
+    personId: string,
+    transactionId: string,
+    data: UpdatePersonTransactionInput
+  ) => Promise<PersonTransaction>;
+  deletePersonTransaction: (
+    personId: string,
+    transactionId: string
+  ) => Promise<void>;
   
   // Actions - Selection
   setSelectedPerson: (id: string | null) => void;
@@ -193,41 +237,4 @@ export interface PeopleState {
   // Actions - State Management
   reset: () => void;
   setError: (error: string | null) => void;
-}
-
-// ==========================================
-// Hook Return Types
-// ==========================================
-
-/**
- * Return type for usePeople hook
- */
-export interface UsePeopleReturn {
-  people: Person[];
-  isLoading: boolean;
-  error: string | null;
-  refetch: () => Promise<void>;
-}
-
-/**
- * Return type for usePerson hook
- */
-export interface UsePersonReturn {
-  person: Person | null;
-  stats: PersonStats;
-  transactions: PersonTransaction[];
-  isLoading: boolean;
-  error: string | null;
-  refetch: () => Promise<void>;
-}
-
-/**
- * Return type for usePeopleActions hook
- */
-export interface UsePeopleActionsReturn {
-  createPerson: (data: CreatePersonInput) => Promise<Person>;
-  updatePerson: (id: string, data: UpdatePersonInput) => Promise<Person>;
-  deletePerson: (id: string) => Promise<void>;
-  isLoading: boolean;
-  error: string | null;
 }

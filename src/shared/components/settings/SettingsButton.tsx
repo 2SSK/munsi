@@ -1,15 +1,14 @@
-import type { ElementRef, Ref } from "react";
-import { View, Text, Pressable } from "react-native";
+import { Text, TouchableOpacity } from "react-native";
 import { LucideIcon } from "lucide-react-native";
 import { Icon } from "@/shared/ui/icon";
 import { cn } from "@/shared/utils";
 
 /**
  * SettingsButton Component
- * 
- * A stylized button designed for settings screens with icon support and multiple variants.
- * Provides haptic feedback through native Pressable component.
- * 
+ *
+ * A pill button per docs/design-system.md. Primary is the one accent action;
+ * destructive is red text on a secondary pill, not a red slab.
+ *
  * @example
  * ```tsx
  * <SettingsButton
@@ -34,8 +33,6 @@ interface SettingsButtonProps {
   className?: string;
   /** Disabled state */
   disabled?: boolean;
-  /** Optional ref for focus management */
-  buttonRef?: Ref<ElementRef<typeof Pressable>>;
 }
 
 export function SettingsButton({
@@ -45,38 +42,40 @@ export function SettingsButton({
   onPress,
   className,
   disabled = false,
-  buttonRef,
 }: SettingsButtonProps) {
   const variantStyles = {
-    default: "bg-primary active:bg-primary/90",
-    secondary: "bg-secondary active:bg-secondary/80",
-    outline: "border border-border bg-background active:bg-muted",
-    destructive: "bg-destructive active:bg-destructive/90",
-    dashed: "border-2 border-dashed border-border active:border-primary active:bg-muted",
+    default: "bg-primary",
+    secondary: "bg-secondary",
+    outline: "border border-border bg-background",
+    destructive: "bg-secondary",
+    dashed: "border border-dashed border-border",
   };
 
   const textStyles = {
     default: "text-primary-foreground",
-    secondary: "text-secondary-foreground",
+    secondary: "text-foreground",
     outline: "text-foreground",
-    destructive: "text-destructive-foreground",
-    dashed: "text-muted-foreground active:text-primary",
+    destructive: "text-expense",
+    dashed: "text-muted-foreground",
   };
 
   return (
-    <Pressable
-      ref={buttonRef}
+    <TouchableOpacity
       onPress={onPress}
       disabled={disabled}
+      activeOpacity={0.8}
+      accessibilityRole="button"
       className={cn(
-        "w-full py-3.5 px-4 rounded-xl flex-row items-center justify-center gap-2",
+        // `h-12` is 48pt everywhere; `md:min-h-11` states the 44pt tablet
+        // floor outright so a caller's className can't shrink it below that.
+        "w-full h-12 px-5 rounded-full flex-row items-center justify-center gap-2 md:min-h-11",
         variantStyles[variant],
         disabled && "opacity-50",
         className
       )}
     >
       {IconComponent && <Icon as={IconComponent} size={18} className={textStyles[variant]} />}
-      <Text className={cn("font-medium", textStyles[variant])}>{title}</Text>
-    </Pressable>
+      <Text className={cn("text-[15px] font-sans-semibold", textStyles[variant])}>{title}</Text>
+    </TouchableOpacity>
   );
 }

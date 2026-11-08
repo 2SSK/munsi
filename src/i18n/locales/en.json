@@ -1,0 +1,1006 @@
+{
+  "common": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "close": "Close",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "discard": "Discard",
+    "edit": "Edit",
+    "error": "Error",
+    "keepEditing": "Keep editing",
+    "ok": "OK",
+    "save": "Save",
+    "tryAgain": "Try again",
+    "appVersion": "Munsi v{{version}}",
+    "madeWith": "Made with",
+    "forFinanceTracking": "for finance tracking",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "add": "Add",
+    "active": "Active",
+    "amount": "Amount",
+    "category": "Category",
+    "create": "Create",
+    "date": "Date",
+    "dateA11y": "Date, {{date}}",
+    "done": "Done",
+    "editItemA11y": "Edit {{name}}",
+    "expense": "Expense",
+    "goBack": "Go back",
+    "income": "Income",
+    "name": "Name",
+    "net": "Net",
+    "nextMonth": "Next month",
+    "noResults": "No results",
+    "pleaseTryAgain": "Please try again.",
+    "previousMonth": "Previous month",
+    "retry": "Retry",
+    "saveChanges": "Save changes",
+    "saving": "Saving…",
+    "adding": "Adding…",
+    "spent": "Spent",
+    "type": "Type",
+    "uncategorized": "Uncategorized",
+    "couldntSave": "Couldn't save",
+    "couldntDelete": "Couldn't delete",
+    "discardChangesTitle": "Discard changes?",
+    "unsavedEditsBody": "You have unsaved edits.",
+    "cannotUndo": "This action cannot be undone.",
+    "longDateFormat": "EEE, d MMM yyyy"
+  },
+  "tabs": {
+    "personal": "Personal",
+    "people": "People",
+    "hisaab": "Hisaab",
+    "hisaabSubtitle": "Income sources, business & more",
+    "settings": "Settings"
+  },
+  "accountTypes": {
+    "cash": "Cash",
+    "bank": "Bank",
+    "credit": "Credit",
+    "wallet": "Wallet",
+    "investment": "Investment",
+    "other": "Other"
+  },
+  "transactionTypes": {
+    "expense": "Expense",
+    "income": "Income",
+    "transfer": "Transfer"
+  },
+  "settings": {
+    "menu": {
+      "configuration": "Configuration",
+      "configurationDescription": "Theme, language, notifications",
+      "accounts": "Accounts",
+      "accountsDescription": "Manage your accounts",
+      "passcode": "Passcode",
+      "passcodeDescription": "Security & authentication",
+      "backup": "Backup",
+      "backupDescription": "Backup & restore data",
+      "feedback": "Feedback",
+      "feedbackDescription": "Rate and review",
+      "help": "Help",
+      "helpDescription": "Support & FAQs"
+    },
+    "signOut": "Sign out",
+    "signedInAs": "Signed in as {{email}}",
+    "endSession": "End your session",
+    "configuration": {
+      "title": "Configuration",
+      "appearance": "Appearance",
+      "themeLight": "Light",
+      "themeDark": "Dark",
+      "themeSystem": "System",
+      "language": "Language",
+      "notifications": "Notifications",
+      "pushNotifications": "Push notifications",
+      "reminders": "Reminders",
+      "data": "Data",
+      "categories": "Categories",
+      "categoriesDescription": "Create and edit categories",
+      "currency": "Currency",
+      "currencyDescription": "Default display currency"
+    },
+    "language": {
+      "title": "Language",
+      "section": "App language",
+      "footer": "Munsi's menus and labels are shown in this language. Saved on this device and applied immediately."
+    },
+    "currency": {
+      "title": "Currency",
+      "section": "Display currency",
+      "footer": "Amounts across Munsi are shown in this currency. Saved on this device and applied immediately."
+    },
+    "backup": {
+      "title": "Backup & Restore",
+      "status": "Status",
+      "lastBackup": "Last backup",
+      "lastBackupValue": "Today, 10:30",
+      "cloudBackup": "Cloud backup",
+      "autoBackup": "Auto backup",
+      "autoBackupDescription": "Back up daily to cloud",
+      "backUpNow": "Back up now",
+      "export": "Export",
+      "exportCsv": "Export as CSV",
+      "exportJson": "Export as JSON",
+      "restore": "Restore",
+      "restoreFromBackup": "Restore from backup"
+    },
+    "passcode": {
+      "title": "Passcode & Security",
+      "passcodeLock": "Passcode lock",
+      "enablePasscode": "Enable passcode",
+      "enablePasscodeDescription": "Require passcode to open app",
+      "changePasscode": "Change passcode",
+      "biometrics": "Biometrics",
+      "biometricUnlock": "Fingerprint / Face ID",
+      "biometricUnlockDescription": "Unlock with biometrics",
+      "autoLock": "Auto-lock",
+      "lockAfter": "Lock app after",
+      "lockAfterValue": "1 min"
+    },
+    "feedback": {
+      "title": "Feedback",
+      "rating": "Rating",
+      "ratingPrompt": "How would you rate Munsi?",
+      "stars_one": "{{count}} star",
+      "stars_other": "{{count}} stars",
+      "type": "Type",
+      "message": "Message",
+      "messagePlaceholder": "Tell us what you think…",
+      "submit": "Submit feedback"
+    },
+    "help": {
+      "title": "Help & Support",
+      "getHelp": "Get help",
+      "userGuide": "User guide",
+      "liveChat": "Live chat",
+      "emailSupport": "Email support",
+      "faq": "Frequently asked"
+    },
+    "components": {
+      "title": "Components",
+      "comingSoon": "Coming soon",
+      "previewTitle": "Component library preview",
+      "previewBody": "We're preparing a catalog of reusable UI components. Check back soon to explore previews, usage guidelines, and customization options tailored for mobile platforms."
+    },
+    "categories": {
+      "title": "Categories",
+      "addCategory": "Add category",
+      "addSubcategory": "Add subcategory",
+      "createCategory": "Create category",
+      "emptyTitle": "No categories yet",
+      "emptyBody": "Create categories to organize your transactions",
+      "longPressHint": "Long-press a category for more options",
+      "subcategoryNoun_one": "subcategory",
+      "subcategoryNoun_other": "subcategories",
+      "categoryA11y": "{{name}} category",
+      "categoryWithChildrenA11y_one": "{{name}} category, {{count}} subcategory",
+      "categoryWithChildrenA11y_other": "{{name}} category, {{count}} subcategories",
+      "editA11y": "Edit {{name}}",
+      "deleteA11y": "Delete {{name}}",
+      "deleteTitle": "Delete \"{{name}}\"?",
+      "deleteKeepsChildren": "Subcategories will be kept and moved to the top level.",
+      "chooseAction": "Choose an action",
+      "editor": {
+        "newTitle": "New category",
+        "editTitle": "Edit category",
+        "name": "Name",
+        "namePlaceholder": "e.g. Groceries",
+        "type": "Type",
+        "icon": "Icon",
+        "iconA11y": "{{name}} icon",
+        "color": "Color",
+        "colorA11y": "Color {{color}}",
+        "parent": "Parent",
+        "none": "None",
+        "create": "Create"
+      }
+    }
+  },
+  "login": {
+    "tagline": "Your munshi ji for money, business and people.",
+    "continueWithGoogle": "Continue with Google",
+    "signingIn": "Signing in…",
+    "privacyNote": "Private to your Google account. Synced securely to the cloud."
+  },
+  "personal": {
+    "income": "Income",
+    "spent": "Spent",
+    "balance": "Balance",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "openStats": "Statistics",
+    "searchPlaceholder": "Search transactions...",
+    "clearSearch": "Clear search",
+    "loadFailed": "Couldn't load transactions",
+    "noResults": "No results",
+    "nothingMatches": "Nothing matches \"{{query}}\"",
+    "noTransactions": "No transactions",
+    "emptyHint": "Tap the + button to add your first transaction",
+    "addTransaction": "Add transaction",
+    "monthPillFormat": "MMM yy",
+    "sectionDateFormat": "MMM d"
+  },
+  "transaction": {
+    "transfer": "Transfer",
+    "untitled": "Transaction"
+  },
+  "transactionForm": {
+    "titleAddExpense": "Add Expense",
+    "titleAddIncome": "Add Income",
+    "titleTransfer": "Transfer Funds",
+    "titleNew": "New Transaction",
+    "titleEditExpense": "Edit Expense",
+    "titleEditIncome": "Edit Income",
+    "titleEditTransfer": "Edit Transfer",
+    "saveChanges": "Save Changes",
+    "saveTransaction": "Save Transaction",
+    "editingExpense": "Editing expense · type is fixed",
+    "editingIncome": "Editing income · type is fixed",
+    "amountA11y": "Transaction amount",
+    "tapToEdit": "Tap to edit",
+    "tapToEnter": "Tap to enter amount",
+    "dateA11y": "Date, {{date}}",
+    "timeA11y": "Time, {{time}}",
+    "category": "Category",
+    "chooseCategory": "Choose category",
+    "account": "Account",
+    "chooseAccount": "Choose account",
+    "from": "From",
+    "to": "To",
+    "fromAccount": "From account",
+    "toAccount": "To account",
+    "note": "Note",
+    "notePlaceholderIncome": "Where's it from?",
+    "notePlaceholderExpense": "What was it for?",
+    "swap": "Swap",
+    "swapA11y": "Swap accounts",
+    "use": "Use",
+    "deleteA11y": "Delete transaction",
+    "saveA11y": "Save transaction",
+    "notFoundTitle": "Transaction not found",
+    "notFoundBody": "It may have been deleted.",
+    "transferTitle": "Transfer",
+    "transferNotEditable": "Transfers can't be edited. Delete it and add a new one instead.",
+    "deleteTransfer": "Delete transfer",
+    "notDeleted": "Not deleted",
+    "goesNegativeTitle": "{{account}} will go negative",
+    "goesNegativeBody": "This leaves {{account}} at {{amount}}. Save anyway?",
+    "saveChangesPrompt": "Save changes?",
+    "discardEntryPrompt": "Discard this entry?",
+    "editedBody": "You edited this transaction.",
+    "unsavedBody": "It hasn't been saved.",
+    "deleteTitle": "Delete transaction?",
+    "deleteBody": "This action cannot be undone.",
+    "deleteFailed": "Failed to delete transaction",
+    "errors": {
+      "amountRequired": "Amount is required",
+      "amountPositive": "Amount must be greater than 0",
+      "categoryRequired": "Category is required",
+      "fromRequired": "Source account is required",
+      "toRequired": "Destination account is required",
+      "sameAccount": "Source and destination accounts must be different",
+      "accountRequired": "Account is required"
+    },
+    "categorySheet": {
+      "manage": "Manage",
+      "empty": "No categories yet. Add some with Manage.",
+      "all": "All",
+      "allA11y": "All {{name}}"
+    },
+    "attachment": {
+      "receipt": "Receipt",
+      "attachPhoto": "Attach a photo",
+      "attachTitle": "Attach a receipt",
+      "choosePhoto": "Choose photo",
+      "takePhoto": "Take photo",
+      "removeHint": "Long-press to remove",
+      "addA11y": "Add attachment",
+      "permissionTitle": "Permission required",
+      "photoPermission": "Please grant access to your photo library to attach images.",
+      "cameraPermission": "Please grant access to your camera to take photos.",
+      "pickFailed": "Failed to pick image. Please try again.",
+      "cameraFailed": "Failed to take photo. Please try again.",
+      "notAvailableTitle": "Not available",
+      "cameraWebUnavailable": "Camera is not available on web."
+    },
+    "validationErrorTitle": "Validation error",
+    "notSaved": "Not saved",
+    "saveFailed": "Failed to save transaction"
+  },
+  "errors": {
+    "notFound": "Item not found. It may have been deleted.",
+    "network": "Network error. Please check your connection.",
+    "unexpected": "An unexpected error occurred. Please try again.",
+    "somethingWentWrong": "Something went wrong",
+    "unexpectedShort": "An unexpected error occurred"
+  },
+  "incomeTypes": {
+    "salary": "Salary",
+    "business": "Business",
+    "freelance": "Freelance",
+    "investment": "Investment",
+    "rental": "Rental",
+    "other": "Other"
+  },
+  "relativeTime": {
+    "daysAgo_one": "{{count}} day ago",
+    "daysAgo_other": "{{count}} days ago",
+    "weeksAgo_one": "{{count}} week ago",
+    "weeksAgo_other": "{{count}} weeks ago",
+    "monthsAgo_one": "{{count}} month ago",
+    "monthsAgo_other": "{{count}} months ago",
+    "yearsAgo_one": "{{count}} year ago",
+    "yearsAgo_other": "{{count}} years ago"
+  },
+  "people": {
+    "title": "People",
+    "searchPlaceholder": "Search people...",
+    "loadFailed": "Couldn't load people",
+    "nothingMatches": "No people found matching \"{{query}}\"",
+    "emptyTitle": "No people yet",
+    "emptyBody": "Add people to track shared expenses and balances",
+    "addPerson": "Add person",
+    "transactionCount_one": "{{count}} transaction",
+    "transactionCount_other": "{{count}} transactions",
+    "ratePerMonth": "{{rate}}%/mo",
+    "owesYou": "owes you",
+    "youOwe": "you owe",
+    "settled": "settled",
+    "nameRequiredTitle": "Name required",
+    "nameRequiredBody": "Enter a name to add a person.",
+    "nameRequiredEditBody": "Enter a name for this person.",
+    "invalidRateTitle": "Invalid interest rate",
+    "invalidRateBody": "Enter a rate between 0 and 100.",
+    "addFailed": "Failed to add person",
+    "saveFailed": "Failed to save person",
+    "form": {
+      "namePlaceholder": "Enter name",
+      "phone": "Phone (optional)",
+      "phonePlaceholder": "e.g., +91 98765 43210",
+      "note": "Note (optional)",
+      "notePlaceholder": "e.g., Roommate, Friend",
+      "rate": "Monthly interest rate % (optional)",
+      "ratePlaceholder": "e.g., 2 for 2% per month"
+    },
+    "detail": {
+      "callFailedTitle": "Can't place a call",
+      "notAPhone": "\"{{phone}}\" isn't a phone number.",
+      "cannotDial": "This device can't dial {{phone}}.",
+      "openFailedTitle": "Can't open {{channel}}",
+      "whatsappFailed": "WhatsApp could not be opened on this device.",
+      "smsFailed": "No messaging app could be opened on this device.",
+      "remindTitle": "Remind {{name}}",
+      "call": "Call",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS",
+      "callA11y": "Call {{name}}",
+      "remindA11y": "Send {{name}} a reminder",
+      "loadFailed": "Couldn't load this person",
+      "notFound": "Person not found",
+      "monthlyInterest": "Monthly interest",
+      "accrued": "Accrued",
+      "accruing": "Accruing…",
+      "accrue": "Accrue interest for this month",
+      "settledNoInterest": "Balance is settled — nothing to accrue interest on.",
+      "accrueFailed": "Failed to accrue interest",
+      "history": "Transaction history",
+      "interestTag": "interest",
+      "emptyTitle": "No transactions yet",
+      "emptyBody": "Add your first transaction with this person",
+      "theyOweYou": "They owe you",
+      "youOweThem": "You owe them",
+      "allSettled": "All settled",
+      "receive": "Receive",
+      "send": "Send",
+      "editEntry": "Edit entry",
+      "receiveFrom": "Receive from {{name}}",
+      "sendTo": "Send to {{name}}",
+      "received": "Received",
+      "sent": "Sent",
+      "addNote": "Add a note...",
+      "notePlaceholder": "Add context or details...",
+      "confirmReceived": "Confirm received",
+      "confirmSent": "Confirm sent",
+      "deleteEntry": "Delete entry",
+      "deleteEntryTitle": "Delete entry?",
+      "editPerson": "Edit person",
+      "paymentReceived": "Payment received",
+      "paymentSent": "Payment sent",
+      "remind": "Remind",
+      "addPhone": "Add phone"
+    },
+    "quickNotes": {
+      "payment": "Payment",
+      "loan": "Loan",
+      "refund": "Refund",
+      "gift": "Gift",
+      "sharedExpense": "Shared expense",
+      "services": "Services"
+    },
+    "errors": {
+      "interestRateMissing": "Set an interest rate on this person first",
+      "nothingToAccrue": "Nothing to accrue interest on (balance is 0)",
+      "interestAlreadyAccrued": "Interest for {{month}} has already been added for this person"
+    },
+    "reminder": {
+      "owed": "Hi {{name}}, a friendly reminder that {{amount}} is pending. — sent from Munsi",
+      "owing": "Hi {{name}}, just a note that I haven't forgotten — I'll settle {{amount}} soon. — sent from Munsi",
+      "settled": "Hi {{name}}, hope you're doing well! — sent from Munsi"
+    }
+  },
+  "hisaab": {
+    "thisMonthSources_one": "This month · {{count}} source",
+    "thisMonthSources_other": "This month · {{count}} sources",
+    "sources": "Sources",
+    "loading": "Loading sources…",
+    "loadFailed": "Couldn't load income sources",
+    "emptyTitle": "No income sources yet",
+    "emptyBody": "Add your salary, business, or freelance income",
+    "inOut": "in {{income}} · out {{expense}}",
+    "addSource": "Add income source",
+    "addSourceButton": "Add source",
+    "namePlaceholder": "e.g., Primary Salary",
+    "detail": {
+      "loading": "Loading source…",
+      "loadFailed": "Couldn't load this source",
+      "notFound": "Source not found",
+      "thisMonth": "This month",
+      "monthFormat": "MMMM yyyy",
+      "transactions": "Transactions",
+      "emptyMonth": "No transactions in {{month}}",
+      "emptySwitch": "Switch months or add one below",
+      "emptyFirst": "Add your first transaction for this source",
+      "byCategory": "By category",
+      "editTransaction": "Edit transaction",
+      "addIncome": "Add income",
+      "addExpense": "Add expense",
+      "descriptionOptional": "Description (optional)",
+      "descriptionPlaceholder": "What's this for?",
+      "confirmIncome": "Confirm income",
+      "confirmExpense": "Confirm expense",
+      "deleteTransaction": "Delete transaction",
+      "deleteTitle": "Delete transaction?",
+      "selectedMonth": "Selected month ({{month}})"
+    },
+    "period": {
+      "sheetTitle": "Download statement",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "thisWeek": "This week",
+      "customRange": "Custom range",
+      "customHint": "Pick a start and end date",
+      "from": "From",
+      "to": "To",
+      "rangeInvalid": "Start date must be on or before the end date.",
+      "download": "Download",
+      "downloadFor": "Download statement for {{period}}",
+      "optionA11y": "{{title}}, {{period}}",
+      "dateRowA11y": "{{label}}, {{date}}"
+    },
+    "export": {
+      "sharingUnavailableTitle": "Sharing unavailable",
+      "sharingUnavailableBody": "This device can't share files.",
+      "shareDialogTitle": "Share {{file}}",
+      "failedTitle": "Couldn't export statement"
+    },
+    "statement": {
+      "title": "Hisaab statement · {{period}}",
+      "allSources": "All sources",
+      "unknownSource": "Unknown source",
+      "generated": "Generated {{date}}",
+      "income": "Income",
+      "spent": "Spent",
+      "net": "Net",
+      "entries_one": "{{count}} entry",
+      "entries_other": "{{count}} entries",
+      "entriesIn": "{{entries}} in {{period}}",
+      "noEntriesMonth": "No entries this month",
+      "noEntriesPeriod": "No entries in this period",
+      "nothingRecorded": "Nothing was recorded in {{period}}.",
+      "date": "Date",
+      "description": "Description",
+      "category": "Category",
+      "in": "In",
+      "out": "Out",
+      "balance": "Balance",
+      "subtotal": "Subtotal",
+      "spendingByCategory": "Spending by category",
+      "amount": "Amount",
+      "share": "Share",
+      "uncategorized": "Uncategorized",
+      "footer": "Kept by Munsi ji · Munsi",
+      "timestampFormat": "d MMM yyyy, HH:mm",
+      "rowDateFormat": "dd MMM"
+    }
+  },
+  "accounts": {
+    "title": "Accounts",
+    "addAccount": "Add account",
+    "available": "{{amount}} available",
+    "emptyTitle": "No accounts yet",
+    "emptyBody": "Add your bank accounts, cash, credit cards, and wallets to track balances.",
+    "yourAccounts": "Your accounts",
+    "footer": "Balances are recomputed live from transactions (opening balance + income − expenses).",
+    "toggleFailedTitle": "Couldn't update account",
+    "activateFailed": "{{name}} could not be activated. Please try again.",
+    "deactivateFailed": "{{name}} could not be deactivated. Please try again.",
+    "deleteTitle": "Delete \"{{name}}\"?",
+    "deleteBody": "This also deletes the account's transactions, both sides of its transfers, and their receipt photos. This can't be undone.",
+    "deleteFailedTitle": "Couldn't delete account",
+    "deleteFailedBody": "{{name}} was restored. Please try again.",
+    "editor": {
+      "newTitle": "New account",
+      "editTitle": "Edit account",
+      "namePlaceholder": "e.g. HDFC Savings",
+      "currency": "Currency",
+      "openingBalance": "Opening balance",
+      "openingBalanceOptional": "Opening balance (optional)",
+      "creditLimit": "Credit limit (optional)",
+      "creditLimitPlaceholder": "e.g. 50000",
+      "saveFailedTitle": "Couldn't save account",
+      "saveFailedBody": "Your changes were not saved. Please try again.",
+      "createFailedTitle": "Couldn't create account",
+      "createFailedBody": "The account was not created. Please try again."
+    }
+  },
+  "stats": {
+    "title": "Insights",
+    "loadFailed": "Couldn't load your data",
+    "netWorth": "Net worth",
+    "accounts": "Accounts",
+    "lendBorrow": "Lend / borrow",
+    "spendingByCategory": "Spending by category",
+    "total": "Total",
+    "vsLastMonth": "vs last month",
+    "spending": "Spending",
+    "topPayees": "Top payees · {{month}}",
+    "noExpenses": "No expenses recorded this month.",
+    "accountBalances": "Account balances",
+    "cashFlow": "Cash flow",
+    "in": "In",
+    "out": "Out",
+    "moreComing": "More analytics coming",
+    "moreComingBody": "Track trends over time as you log more transactions."
+  },
+  "khata": {
+    "exportA11y": "Download {{name}}'s khata",
+    "period": {
+      "sheetTitle": "Download khata",
+      "allTime": "All time"
+    },
+    "statement": {
+      "title": "Khata · {{name}}",
+      "phone": "Phone {{phone}}",
+      "generated": "Generated {{date}}",
+      "period": "Period",
+      "openingBalance": "Opening balance",
+      "openingBefore": "Before {{date}}",
+      "totalGave": "You gave",
+      "totalGot": "You got",
+      "closingBalance": "Closing balance",
+      "date": "Date",
+      "note": "Note",
+      "interest": "Interest",
+      "gave": "Gave",
+      "got": "Got",
+      "balance": "Balance",
+      "interestTag": "Interest",
+      "total": "Total",
+      "balanceAsOf": "Balance as of {{date}}",
+      "theyOweYou": "They owe you {{amount}}",
+      "youOweThem": "You owe them {{amount}}",
+      "allSettled": "All settled",
+      "interestRate": "Interest {{rate}}% per month",
+      "interestInPeriod": "Interest in this period: {{amount}}",
+      "balanceLegend": "Balance: positive = they owe you, negative (-) = you owe them.",
+      "paymentSent": "Payment sent",
+      "paymentReceived": "Payment received",
+      "noEntries": "No entries in this period",
+      "entries_one": "{{count}} entry",
+      "entries_other": "{{count}} entries",
+      "footer": "Kept by Munsi ji · Munsi",
+      "timestampFormat": "d MMM yyyy, HH:mm",
+      "rowDateFormat": "dd MMM yyyy",
+      "longDateFormat": "d MMM yyyy"
+    }
+  },
+  "passcode": {
+    "setTitle": "Set a passcode",
+    "setBody": "Choose 4 to 6 digits.",
+    "confirmTitle": "Confirm passcode",
+    "confirmBody": "Enter the same passcode again.",
+    "currentTitle": "Enter current passcode",
+    "currentBody": "To continue, enter your passcode.",
+    "newTitle": "Enter new passcode",
+    "unlockTitle": "Enter passcode",
+    "unlockBody": "Munsi ji has locked your books.",
+    "mismatch": "Passcodes don't match. Try again.",
+    "wrong_one": "Wrong passcode. {{count}} attempt left.",
+    "wrong_other": "Wrong passcode. {{count}} attempts left.",
+    "cooldown": "Too many attempts. Try again in {{seconds}} s.",
+    "tooShort": "Use 4 to 6 digits.",
+    "continue": "Continue",
+    "cancel": "Cancel",
+    "disable": "Turn off passcode",
+    "enabled": "Passcode is on",
+    "changed": "Passcode changed",
+    "disabled": "Passcode is off",
+    "saveFailed": "Couldn't save the passcode",
+    "storageNote": "Stored on this device as a salted hash, never the digits themselves. If you forget it, sign out and sign back in.",
+    "deleteA11y": "Delete digit",
+    "dotsA11y": "{{filled}} of {{total}} digits entered",
+    "forgot": "Forgot passcode?",
+    "forgotTitle": "Forgot your passcode?",
+    "forgotBody": "Sign out to remove the passcode. Your data stays safe in your account; sign back in to use the app.",
+    "signOut": "Sign out"
+  },
+  "attachments": {
+    "syncFailedTitle": "Receipt photos not saved",
+    "uploadFailedBody_one": "{{count}} photo couldn't be uploaded. The transaction was saved; edit it to try again.",
+    "uploadFailedBody_other": "{{count}} photos couldn't be uploaded. The transaction was saved; edit it to try again.",
+    "tooLargeBody_one": "{{count}} photo is larger than {{max}} MB.",
+    "tooLargeBody_other": "{{count}} photos are larger than {{max}} MB.",
+    "removeFailedBody_one": "{{count}} removed photo couldn't be deleted.",
+    "removeFailedBody_other": "{{count}} removed photos couldn't be deleted.",
+    "loadFailed": "Couldn't load the receipt photos for this transaction.",
+    "loadingA11y": "Loading receipt photos"
+  },
+  "backup": {
+    "title": "Backup & Restore",
+    "sections": {
+      "status": "Status",
+      "backup": "Backup",
+      "spreadsheet": "Spreadsheet"
+    },
+    "lastBackup": "Last backup",
+    "never": "Never",
+    "backUpNow": "Back up now",
+    "backUpNowDescription": "Save everything to a JSON file",
+    "restore": "Restore from file",
+    "restoreDescription": "Merge a Munsi backup into your data",
+    "exportExcel": "Export to Excel",
+    "exportExcelDescription": "Transactions, accounts, people and Hisaab",
+    "importExcel": "Import from Excel",
+    "importExcelDescription": "Add transactions from a Munsi sheet",
+    "footnote": "A backup holds all your financial data. Keep the file somewhere safe and only share it with yourself.",
+    "shareBackupTitle": "Save {{file}}",
+    "shareExcelTitle": "Share {{file}}",
+    "backupFailedTitle": "Backup failed",
+    "exportFailedTitle": "Export failed",
+    "sharingUnavailableTitle": "Sharing unavailable",
+    "sharingUnavailableBody": "This device cannot share files.",
+    "readFailedTitle": "Couldn't read the file",
+    "invalid": {
+      "title": "Not a valid backup",
+      "notJson": "This file is not a Munsi backup (it is not JSON).",
+      "notMunsiBackup": "This file is not a Munsi backup.",
+      "unsupportedVersion": "This backup uses format {{version}}, which this version of Munsi cannot read. Update the app and try again.",
+      "invalidShape": "The backup is damaged ({{detail}}). Nothing was changed.",
+      "duplicateId": "The backup has a duplicate record ({{detail}}). Nothing was changed.",
+      "brokenReference": "The backup refers to a record that is not in it ({{detail}}). Nothing was changed."
+    },
+    "tables": {
+      "accounts": "Accounts",
+      "categories": "Categories",
+      "transactions": "Transactions",
+      "people": "People",
+      "peopleTransactions": "People entries",
+      "businesses": "Hisaab sources",
+      "businessTransactions": "Hisaab entries"
+    },
+    "restorePreview": {
+      "title": "Restore backup",
+      "file": "File",
+      "exportedAt": "Backed up",
+      "what": "What will happen",
+      "tableCreate_one": "{{count}} new",
+      "tableCreate_other": "{{count}} new",
+      "tableUpdate_one": "{{count}} replaced",
+      "tableUpdate_other": "{{count}} replaced",
+      "explainer": "Records are matched by id: new ones are added, matching ones are replaced with the backup copy, and anything not in the backup stays as it is. Everything is restored to your account. If anything fails, nothing is changed.",
+      "settingsLine": "Currency, theme and language from the backup will also be applied.",
+      "empty": "This backup has no records.",
+      "confirm": "Restore"
+    },
+    "restoreDoneTitle": "Restore complete",
+    "restoreDoneBody_one": "{{count}} record restored.",
+    "restoreDoneBody_other": "{{count}} records restored.",
+    "restoreFailedTitle": "Restore failed",
+    "restoreRpcMissing": "The server isn't set up for restore yet. Apply the database migration 015_restore_backup.sql in Supabase, then try again. Nothing was changed.",
+    "restoreForeignRows": "This backup belongs to another Munsi account that still exists, so it cannot be restored here. Nothing was changed.",
+    "restoreBrokenReference": "The backup refers to records that are not in it. Nothing was changed.",
+    "restoreGeneric": "Nothing was changed. {{message}}",
+    "importInvalid": {
+      "title": "Can't import this file",
+      "unreadable": "This does not look like an Excel file.",
+      "noTransactionsSheet": "The file has no \"Transactions\" sheet. Export from Munsi to get the right layout.",
+      "missingHeaders": "The Transactions sheet is missing these columns: {{columns}}. Export from Munsi to get the right layout."
+    },
+    "importPreview": {
+      "title": "Import transactions",
+      "file": "File",
+      "valid": "Ready to import",
+      "invalid": "Rows with problems",
+      "errorsTitle": "Rows that will be skipped",
+      "rowError": "Row {{row}}",
+      "moreErrors_one": "+{{count}} more",
+      "moreErrors_other": "+{{count}} more",
+      "onlyTransactions": "Only the Transactions sheet is imported. Rows are added as new transactions, so importing the same file twice adds them twice.",
+      "nothing": "No rows can be imported.",
+      "confirm_one": "Import {{count}} row",
+      "confirm_other": "Import {{count}} rows",
+      "importing": "Importing {{done}} of {{total}}…"
+    },
+    "rowErrors": {
+      "date": "Date not recognised: \"{{value}}\"",
+      "type": "Type must be Income, Expense or Transfer: \"{{value}}\"",
+      "amount": "Amount must be more than 0: \"{{value}}\"",
+      "account": "No account named \"{{value}}\"",
+      "toAccount": "No account named \"{{value}}\" for To Account",
+      "sameAccount": "Transfer to the same account: \"{{value}}\"",
+      "category": "No category named \"{{value}}\""
+    },
+    "importDoneTitle": "Import complete",
+    "importDoneBody_one": "{{count}} row imported.",
+    "importDoneBody_other": "{{count}} rows imported.",
+    "importPartialBody": "{{done}} entries added, {{failed}} failed. Check your transactions before importing again.",
+    "verifyRestoreTitle": "Enter passcode to restore",
+    "verifyRestoreBody": "Restoring replaces data in your account."
+  },
+  "support": {
+    "userGuideDescription": "How to use Munsi, step by step",
+    "liveChatDescription": "Chat with us on WhatsApp",
+    "emailDescription": "Write to us by email",
+    "notConfigured": "Not set up in this version yet",
+    "openFailedTitle": "Couldn't open {{channel}}",
+    "whatsappFailed": "WhatsApp could not be opened on this device.",
+    "emailFailed": "No email app could be opened on this device. Write to us at {{email}}.",
+    "emailChannel": "email",
+    "whatsappMessage": "Hi Munsi support, I need help with … (Munsi {{version}}, {{platform}})",
+    "emailSubject": "Munsi support",
+    "emailFooter": "\n\n\n—\nMunsi {{version}} · {{platform}}\nUser ID: {{userId}}",
+    "unknownUser": "not signed in",
+    "faq": {
+      "addTransaction": {
+        "q": "How do I add an expense or income?",
+        "a": "On the Personal tab tap +, choose Expense or Income, enter the amount, pick a category and account, then tap Save Transaction."
+      },
+      "transfer": {
+        "q": "How do I move money between my accounts?",
+        "a": "Tap +, choose Transfer, pick the From and To accounts and the amount. Transfers are not counted as spending or income. To change one, delete it and add it again."
+      },
+      "peopleBalance": {
+        "q": "How do people balances work?",
+        "a": "Open a person and tap Send when you give money, Receive when you get money. The bar shows whether they owe you, you owe them, or you're settled."
+      },
+      "reminders": {
+        "q": "How do I remind someone to pay?",
+        "a": "Save their phone number, open the person and tap the reminder button. Choose WhatsApp or SMS; Munsi writes the message with the amount for you to send."
+      },
+      "interest": {
+        "q": "Can Munsi add interest on money I lent?",
+        "a": "Yes. Set a monthly interest rate on the person, then tap \"Accrue interest for this month\" on their screen. Interest entries are tagged in the history."
+      },
+      "khata": {
+        "q": "Can I share a person's khata?",
+        "a": "Tap the download button on the person's screen, pick a period or All time, and share the PDF with every entry and the running balance."
+      },
+      "hisaab": {
+        "q": "What is Hisaab for?",
+        "a": "Hisaab tracks income sources such as a salary, business or freelance work. Add a source, record its income and expenses month by month, and download a PDF statement for any period."
+      },
+      "backup": {
+        "q": "How do I back up or move my data?",
+        "a": "Settings → Backup → Back up now saves a JSON file. On another phone, sign in and use Restore from file. You see a preview first, and nothing changes if it fails."
+      },
+      "excel": {
+        "q": "Can I use Excel?",
+        "a": "Export to Excel creates a workbook of transactions, accounts, people and Hisaab. Import from Excel adds transactions from a Munsi Transactions sheet; importing the same file twice makes copies."
+      },
+      "passcode": {
+        "q": "How do I lock the app?",
+        "a": "Settings → Passcode → Enable passcode, and choose 4 to 6 digits. Munsi asks for it on launch and after a minute in the background. If you forget it, sign out from the lock screen and sign back in."
+      },
+      "language": {
+        "q": "Can I use Munsi in Hindi?",
+        "a": "Yes. Settings → Configuration → Language, then choose हिन्दी. The change applies immediately."
+      },
+      "theme": {
+        "q": "How do I change the theme or currency?",
+        "a": "Settings → Configuration. Appearance sets Light, Dark or System; Currency sets how amounts are shown."
+      }
+    }
+  },
+  "feedback": {
+    "types": {
+      "bug": "Something's broken",
+      "idea": "Idea or suggestion",
+      "praise": "Something I like",
+      "other": "Other"
+    },
+    "ratingOptional": "Optional · tap a star again to clear",
+    "charCount": "{{count}} / {{max}}",
+    "invalidTitle": "Check your feedback",
+    "errors": {
+      "rating": "Pick a rating from 1 to 5 stars.",
+      "type": "Choose what the feedback is about.",
+      "messageRequired": "Write a message before sending.",
+      "messageTooLong": "Keep the message under {{max}} characters."
+    },
+    "thanksTitle": "Thank you!",
+    "thanksBody": "Munsi ji has your feedback. It helps make the app better.",
+    "sendAnother": "Send more feedback",
+    "failedTitle": "Feedback not sent",
+    "failedBody": "Your message is still here. Check your connection and try again."
+  },
+  "guide": {
+    "title": "User guide",
+    "menuTitle": "User guide",
+    "menuDescription": "How to use Munsi",
+    "intro": "Munsi keeps your books in three places: Personal for your own spending and income, People for money you lend and borrow, and Hisaab for income sources. Everything syncs to your account.",
+    "topicsLabel": "Topics",
+    "expandA11y": "Show {{topic}}",
+    "collapseA11y": "Hide {{topic}}",
+    "footer": "Still stuck? Settings → Help → Live chat or Email support.",
+    "topics": {
+      "gettingStarted": {
+        "title": "Getting started",
+        "summary": "Sign in, accounts, currency, language"
+      },
+      "recording": {
+        "title": "Recording money",
+        "summary": "Expenses, income, transfers, receipts"
+      },
+      "people": {
+        "title": "People",
+        "summary": "Lend, borrow, interest, reminders, khata"
+      },
+      "hisaab": {
+        "title": "Hisaab",
+        "summary": "Income sources and statements"
+      },
+      "backup": {
+        "title": "Backup & export",
+        "summary": "Backup, restore, Excel"
+      },
+      "security": {
+        "title": "Security",
+        "summary": "Passcode lock"
+      },
+      "troubleshooting": {
+        "title": "Troubleshooting",
+        "summary": "When something doesn't work"
+      }
+    },
+    "gettingStarted": {
+      "signIn": {
+        "title": "Sign in",
+        "body": "Tap Continue with Google. Your data is private to your Google account and synced securely, so signing in on a new phone brings it back."
+      },
+      "accounts": {
+        "title": "Add your accounts",
+        "body": "Settings → Accounts → Add account. Pick a type (cash, bank, credit, wallet, investment, other), a name and an optional opening balance. Balances are worked out live: opening balance + income − expenses."
+      },
+      "currency": {
+        "title": "Choose your currency",
+        "body": "Settings → Configuration → Currency. Amounts across the app are shown in it, starting immediately."
+      },
+      "language": {
+        "title": "Language and theme",
+        "body": "Settings → Configuration → Language switches between English and हिन्दी. Appearance sets Light, Dark or System."
+      }
+    },
+    "recording": {
+      "add": {
+        "title": "Add an expense or income",
+        "body": "On the Personal tab tap +. Choose Expense or Income, enter the amount, pick a category and an account. Change the date or time and add a note if you like, then tap Save Transaction."
+      },
+      "transfer": {
+        "title": "Move money between accounts",
+        "body": "Tap + and choose Transfer. Pick the From and To accounts (Swap flips them) and the amount. A transfer is not counted as spending or income."
+      },
+      "categories": {
+        "title": "Categories",
+        "body": "Pick one from the category sheet, or tap Manage there (or Settings → Configuration → Categories) to add, rename, reorder or remove your own categories and subcategories."
+      },
+      "receipts": {
+        "title": "Attach a receipt",
+        "body": "In the form tap Attach a photo, then Take photo or Choose photo. Long-press a photo to remove it. Photos are stored privately with your account."
+      },
+      "editing": {
+        "title": "Edit or delete",
+        "body": "Tap a transaction in the list. Change it and tap Save Changes, or delete it. A transfer can't be edited: delete it and add a new one."
+      },
+      "finding": {
+        "title": "Find things",
+        "body": "Use the search bar on the Personal tab, the month switcher to move between months, and the chart button for spending by category, cash flow and net worth."
+      }
+    },
+    "people": {
+      "add": {
+        "title": "Add a person",
+        "body": "People tab → Add person. A phone number is optional but enables calls and reminders. You can also set a monthly interest rate."
+      },
+      "lendBorrow": {
+        "title": "Lend or borrow",
+        "body": "Open the person. Tap Send when you give money and Receive when you get money. Add a note or tap a quick note like Loan or Refund. The bar shows They owe you, You owe them or All settled."
+      },
+      "interest": {
+        "title": "Interest",
+        "body": "With a monthly rate set, tap \"Accrue interest for this month\" on the person's screen to add that month's interest on the current balance."
+      },
+      "reminders": {
+        "title": "Send a reminder",
+        "body": "Tap the reminder button on the person's screen, then WhatsApp or SMS. Munsi writes a polite message with the amount; you check it before sending."
+      },
+      "khata": {
+        "title": "Download a khata",
+        "body": "Tap the download button on the person's screen, pick a period or All time, and share the PDF. It lists every entry with a running balance, totals and interest."
+      }
+    },
+    "hisaab": {
+      "sources": {
+        "title": "Add an income source",
+        "body": "Hisaab tab → Add source. Give it a name, such as Primary Salary, and a type: salary, business, freelance, investment, rental or other."
+      },
+      "entries": {
+        "title": "Record entries",
+        "body": "Open a source and use Add income or Add expense. Switch months at the top; By category breaks the month down."
+      },
+      "statements": {
+        "title": "Download a statement",
+        "body": "Tap the download button and choose This month, Last month, This week or a custom range. Munsi makes a PDF with income, spending, net and every entry, ready to share."
+      }
+    },
+    "backup": {
+      "backup": {
+        "title": "Back up",
+        "body": "Settings → Backup → Back up now saves everything to a JSON file. Keep it somewhere safe and share it only with yourself."
+      },
+      "restore": {
+        "title": "Restore",
+        "body": "Restore from file and pick a Munsi backup. You see a preview first. New records are added, matching ones are replaced, nothing else is touched, and if anything fails nothing changes."
+      },
+      "excel": {
+        "title": "Excel",
+        "body": "Export to Excel creates a workbook with transactions, accounts, people and Hisaab. Import from Excel adds transactions from the Transactions sheet of a Munsi export. Importing the same file twice makes copies."
+      }
+    },
+    "security": {
+      "passcode": {
+        "title": "Passcode",
+        "body": "Settings → Passcode → Enable passcode and choose 4 to 6 digits. Munsi asks for it when you open the app and after a minute in the background. It is stored on the device as a salted hash, never the digits."
+      },
+      "forgot": {
+        "title": "Forgot the passcode?",
+        "body": "Tap Forgot passcode? on the lock screen and sign out. Your data is safe in your account; sign back in to continue."
+      }
+    },
+    "troubleshooting": {
+      "loading": {
+        "title": "Something didn't load",
+        "body": "Check your connection and tap Try again. If it keeps failing, close and reopen the app."
+      },
+      "receipts": {
+        "title": "Receipt photos didn't save",
+        "body": "The transaction is saved. Open it and attach the photos again. Photos over 10 MB are rejected."
+      },
+      "whatsapp": {
+        "title": "WhatsApp or SMS won't open",
+        "body": "Make sure the person has a full phone number (with country code outside India) and that WhatsApp is installed."
+      },
+      "import": {
+        "title": "Excel import skipped rows",
+        "body": "Munsi lists the rows it skipped with their row numbers. Fix the date, type, amount or account in those rows and import just them again."
+      },
+      "contact": {
+        "title": "Still stuck?",
+        "body": "Settings → Help → Live chat or Email support. You can also send feedback from Settings → Feedback."
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
-import { TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
+import { TextClassContext } from '@/shared/ui/text';
+import { cn } from '@/shared/utils';
 import * as TabsPrimitive from '@rn-primitives/tabs';
 import { Platform } from 'react-native';
 
@@ -34,7 +34,7 @@ function TabsTrigger({
   return (
     <TextClassContext.Provider
       value={cn(
-        'text-foreground dark:text-muted-foreground text-sm font-medium',
+        'text-foreground dark:text-muted-foreground text-sm font-sans-medium',
         value === props.value && 'dark:text-foreground'
       )}>
       <TabsPrimitive.Trigger

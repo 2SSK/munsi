@@ -1,5 +1,5 @@
-import { TextClassContext } from '@/components/ui/text';
-import { cn } from '@/lib/utils';
+import { TextClassContext } from '@/shared/ui/text';
+import { cn } from '@/shared/utils';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Platform, Pressable } from 'react-native';
 
@@ -39,11 +39,17 @@ const buttonVariants = cva(
         ),
         link: '',
       },
+      // shadcn sizes these for desktop web, where a wide viewport means a mouse
+      // and shrinking is correct. Here the wide viewport is a tablet held in
+      // both hands, so the `sm:` shrink is exactly backwards: it took the touch
+      // target *down* to 32-40pt on the largest screens. `md:` restores >=44pt
+      // there and leaves the phone sizes untouched, since `md` (768pt) cannot
+      // bind on a portrait-locked phone.
       size: {
-        default: cn('h-10 px-4 py-2 sm:h-9', Platform.select({ web: 'has-[>svg]:px-3' })),
-        sm: cn('h-9 gap-1.5 rounded-md px-3 sm:h-8', Platform.select({ web: 'has-[>svg]:px-2.5' })),
-        lg: cn('h-11 rounded-md px-6 sm:h-10', Platform.select({ web: 'has-[>svg]:px-4' })),
-        icon: 'h-10 w-10 sm:h-9 sm:w-9',
+        default: cn('h-10 px-4 py-2 sm:h-9 md:h-11', Platform.select({ web: 'has-[>svg]:px-3' })),
+        sm: cn('h-9 gap-1.5 rounded-md px-3 sm:h-8 md:h-11', Platform.select({ web: 'has-[>svg]:px-2.5' })),
+        lg: cn('h-11 rounded-md px-6 sm:h-10 md:h-12', Platform.select({ web: 'has-[>svg]:px-4' })),
+        icon: 'h-10 w-10 sm:h-9 sm:w-9 md:h-11 md:w-11',
       },
     },
     defaultVariants: {
@@ -55,7 +61,7 @@ const buttonVariants = cva(
 
 const buttonTextVariants = cva(
   cn(
-    'text-foreground text-sm font-medium',
+    'text-foreground text-sm font-sans-medium',
     Platform.select({ web: 'pointer-events-none transition-colors' })
   ),
   {

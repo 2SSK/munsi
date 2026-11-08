@@ -1,187 +1,70 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from "react";
-import { Animated, Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { Check } from "lucide-react-native";
 
-import {
-  SettingsButton,
-  SettingsHeader,
-  SettingsRow,
-  SettingsSection,
-  SettingsToggle,
-} from "@/components/settings";
-import { useCurrencyPreferences } from "@/features/settings";
-import { CurrencyPickerSheet, type CurrencyOption } from "./components/CurrencyPickerSheet";
-
-const SUCCESS_MESSAGE_DURATION = 2500;
-
-const appliedTargets = [
-  "Everyday Wallet",
-  "Peoples Transactions",
-  "Business",
-];
+import { SettingsHeader, SettingsSection } from "@/shared/components/settings";
+import { Icon } from "@/shared/ui/icon";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
+import { useTranslation } from "react-i18next";
+import { CURRENCIES } from "@/features/settings/constants";
+import { useSettingsStore } from "@/features/settings/stores/settingsStore";
 
 export default function CurrencyScreen() {
-  const {
-    baseCurrency,
-    autoUpdateFx,
-    showSecondaryTotals,
-    setBaseCurrency,
-    setAutoUpdateFx,
-    setShowSecondaryTotals,
-  } = useCurrencyPreferences();
-
-  const [isPickerVisible, setPickerVisible] = useState(false);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const successOpacity = useRef(new Animated.Value(0)).current;
-  const changeCurrencyButtonRef = useRef<ElementRef<typeof Pressable>>(null);
-  const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleChangeCurrency = useCallback(() => {
-    setPickerVisible(true);
-  }, []);
-
-  const handleClosePicker = useCallback(() => {
-    setPickerVisible(false);
-    changeCurrencyButtonRef.current?.focus?.();
-  }, []);
-
-  const handleSelectCurrency = useCallback(
-    (currency: CurrencyOption) => {
-      setBaseCurrency({
-        code: currency.code,
-        symbol: currency.symbol,
-        locale: `${currency.name} (${currency.region})`,
-      });
-      setPickerVisible(false);
-      changeCurrencyButtonRef.current?.focus?.();
-      setSuccessMessage(`Base currency updated to ${currency.code}`);
-      if (successTimeoutRef.current) {
-        clearTimeout(successTimeoutRef.current);
-      }
-      Animated.timing(successOpacity, {
-        toValue: 1,
-        duration: 200,
-        useNativeDriver: true,
-      }).start(() => {
-        successTimeoutRef.current = setTimeout(() => {
-          Animated.timing(successOpacity, {
-            toValue: 0,
-            duration: 200,
-            useNativeDriver: true,
-          }).start(() => setSuccessMessage(null));
-        }, SUCCESS_MESSAGE_DURATION);
-      });
-    },
-    [setBaseCurrency, successOpacity],
-  );
-
-  useEffect(() => {
-    return () => {
-      if (successTimeoutRef.current) {
-        clearTimeout(successTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  const appliedTargetsData = useMemo(
-    () =>
-      appliedTargets.map((label) => ({
-        label,
-        code: baseCurrency.code,
-      })),
-    [baseCurrency.code],
-  );
+  const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
+  const currency = useSettingsStore((state) => state.currency);
+  const setCurrency = useSettingsStore((state) => state.setCurrency);
 
   return (
-    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
-      <View className="flex-1 bg-background">
-        <SettingsHeader title="Currency" />
+    <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+      <SettingsHeader title={t("settings.currency.title")} className={CONTENT_COLUMN_CLASS} />
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
-          <View className="gap-4 rounded-3xl border border-border/50 bg-secondary/30 p-5">
-            <View className="gap-1">
-              <Text className="text-xs uppercase tracking-wide text-muted-foreground">
-                Base Currency
-              </Text>
-              <View className="flex-row items-baseline gap-2">
-                <Text className="text-3xl font-semibold text-card-foreground">
-                  {baseCurrency.symbol}
-                </Text>
-                <Text className="text-lg font-semibold text-card-foreground">
-                  {baseCurrency.code}
-                </Text>
-              </View>
-              <Text className="text-sm text-muted-foreground">
-                {baseCurrency.locale}
-              </Text>
-            </View>
+      <ScrollView
+        className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+        contentContainerClassName="px-5 pt-2 gap-2"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        <SettingsSection title={t("settings.currency.section")}>
+          {CURRENCIES.map((option, index) => {
+            const isSelected = option.code === currency;
+            return (
+              <TouchableOpacity
+                key={option.code}
+                onPress={() => setCurrency(option.code)}
+                activeOpacity={0.6}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                className={cn(
+                  "w-full px-4 py-3.5 flex-row items-center gap-3",
+                  index > 0 && "border-t border-border",
+                )}
+              >
+                <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center">
+                  <Text className="font-mono text-[15px] text-secondary-foreground">
+                    {option.symbol}
+                  </Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
+                    {option.label}
+                  </Text>
+                  <Text className="font-mono text-[13px] text-muted-foreground mt-0.5">
+                    {option.code}
+                  </Text>
+                </View>
+                {isSelected ? (
+                  <Icon as={Check} size={18} className="text-primary" />
+                ) : null}
+              </TouchableOpacity>
+            );
+          })}
+        </SettingsSection>
 
-            <SettingsButton
-              title="Change Currency"
-              variant="secondary"
-              onPress={handleChangeCurrency}
-              buttonRef={changeCurrencyButtonRef}
-            />
-          </View>
-
-          {successMessage && (
-            <Animated.View style={{ opacity: successOpacity }}>
-              <View className="rounded-2xl bg-primary/10 px-4 py-3">
-                <Text className="text-sm font-medium text-primary">
-                  {successMessage}
-                </Text>
-              </View>
-            </Animated.View>
-          )}
-
-          <SettingsSection title="Conversion">
-            <SettingsToggle
-              title="Auto-update FX rates"
-              description="Refresh exchange data in the background"
-              value={autoUpdateFx}
-              onValueChange={setAutoUpdateFx}
-              className="border-b border-border/50"
-            />
-            <SettingsToggle
-              title="Show secondary totals"
-              description="Display conversions alongside base totals"
-              value={showSecondaryTotals}
-              onValueChange={setShowSecondaryTotals}
-            />
-            <View className="px-4 py-3 border-t border-border/50">
-              <Text className="text-xs text-muted-foreground">
-                Last refresh 2h ago via ECB
-              </Text>
-            </View>
-          </SettingsSection>
-
-          <SettingsSection title="Applied To">
-            {appliedTargetsData.map(({ label, code }, index) => (
-              <SettingsRow
-                key={label}
-                title={label}
-                description="Inherits base currency"
-                value={code}
-                showChevron={false}
-                isLast={index === appliedTargetsData.length - 1}
-              />
-            ))}
-          </SettingsSection>
-
-          <Text className="text-xs leading-5 text-muted-foreground">
-            FX rates are indicative only. Totals sync whenever you refresh your
-            data or the app reconnects, ensuring offline entries reconcile once
-            back online.
-          </Text>
-        </ScrollView>
-
-        <CurrencyPickerSheet
-          visible={isPickerVisible}
-          selectedCode={baseCurrency.code}
-          onClose={handleClosePicker}
-          onSelect={handleSelectCurrency}
-        />
-      </View>
+        <Text className="font-sans px-1 pt-1 text-[13px] text-muted-foreground">
+          {t("settings.currency.footer")}
+        </Text>
+      </ScrollView>
     </SafeAreaView>
   );
 }

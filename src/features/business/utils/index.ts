@@ -27,8 +27,14 @@
  * ```
  */
 
+import i18n from '@/i18n';
+import {
+  formatCurrency as formatCurrencyShared,
+  formatCurrencyCompact as formatCurrencyCompactShared,
+} from '@/shared/utils/formatters';
 import type {
   Business,
+  BusinessWithStats,
   BusinessTransaction,
   BusinessStats,
   SingleBusinessStats,
@@ -37,23 +43,22 @@ import type {
   SortDirection,
   BusinessTypeGroup,
   IncomeSourceType,
+  MonthlyPnL,
 } from '../types';
 
 // ==========================================
 // Type Label Utilities
 // ==========================================
 
-/**
- * Map of income source types to display labels
- */
-export const INCOME_TYPE_LABELS: Record<IncomeSourceType, string> = {
-  salary: 'Salary',
-  business: 'Business',
-  freelance: 'Freelance',
-  investment: 'Investment',
-  rental: 'Rental',
-  other: 'Other',
-};
+/** Income source types, in display order. Labels live in `incomeTypes.*`. */
+export const INCOME_SOURCE_TYPES: readonly IncomeSourceType[] = [
+  'salary',
+  'business',
+  'freelance',
+  'investment',
+  'rental',
+  'other',
+];
 
 /**
  * Map of income source types to colors
@@ -67,6 +72,20 @@ export const INCOME_TYPE_COLORS: Record<IncomeSourceType, string> = {
   other: 'gray',
 };
 
+// ==========================================
+// Category Utilities (shared categories tree)
+// ==========================================
+
+/**
+ * Parent rows in the shared categories tree whose children the business form
+ * offers (seeded as system rows by migration 012).
+ */
+export const BUSINESS_EXPENSE_PARENT_ID = '00000000-0000-4000-8000-00000000010a';
+export const BUSINESS_INCOME_PARENT_ID = '00000000-0000-4000-8000-000000000301';
+
+/** P&L bucket for expenses that carry no categoryId. */
+export const UNCATEGORIZED_KEY = 'uncategorized';
+
 /**
  * Get display label for income source type
  * 
@@ -74,7 +93,7 @@ export const INCOME_TYPE_COLORS: Record<IncomeSourceType, string> = {
  * @returns Human-readable label
  */
 export function getTypeLabel(type: IncomeSourceType): string {
-  return INCOME_TYPE_LABELS[type] || type;
+  return INCOME_SOURCE_TYPES.includes(type) ? i18n.t(`incomeTypes.${type}`) : type;
 }
 
 /**
@@ -139,50 +158,38 @@ export function formatLastActivity(dateString: string): string {
   const diffMs = now.getTime() - date.getTime();
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return `${diffDays} days ago`;
+  if (diffDays === 0) return i18n.t('common.today');
+  if (diffDays === 1) return i18n.t('common.yesterday');
+  if (diffDays < 7) return i18n.t('relativeTime.daysAgo', { count: diffDays });
   if (diffDays < 30) {
-    const weeks = Math.floor(diffDays / 7);
-    return `${weeks} week${weeks > 1 ? 's' : ''} ago`;
+    return i18n.t('relativeTime.weeksAgo', { count: Math.floor(diffDays / 7) });
   }
   if (diffDays < 365) {
-    const months = Math.floor(diffDays / 30);
-    return `${months} month${months > 1 ? 's' : ''} ago`;
+    return i18n.t('relativeTime.monthsAgo', { count: Math.floor(diffDays / 30) });
   }
-  const years = Math.floor(diffDays / 365);
-  return `${years} year${years > 1 ? 's' : ''} ago`;
+  return i18n.t('relativeTime.yearsAgo', { count: Math.floor(diffDays / 365) });
 }
 
 /**
  * Format currency amount
  * 
  * @param amount - Amount to format
- * @param currency - Currency code (default: 'USD')
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Formatted currency string
  */
-export function formatCurrency(amount: number, currency: string = 'USD'): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(amount);
+export function formatCurrency(amount: number, currency?: string): string {
+  return formatCurrencyShared(amount, currency);
 }
 
 /**
  * Format currency as compact notation
  * 
  * @param amount - Amount to format
- * @returns Compact formatted string (e.g., "$1.2K", "$3.5M")
+ * @param currency - Currency code (defaults to the shared formatter's currency)
+ * @returns Compact formatted string (e.g., "₹1.2K", "₹3.5M")
  */
-export function formatCurrencyCompact(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(amount);
+export function formatCurrencyCompact(amount: number, currency?: string): string {
+  return formatCurrencyCompactShared(amount, currency);
 }
 
 // ==========================================
@@ -323,6 +330,115 @@ export function calculateSingleBusinessStats(
     averageMonthly,
     trend,
     momChange,
+  };
+}
+
+/**
+ * Businesses with their derived stats recomputed from the transaction list.
+ *
+ * The `businesses` columns are denormalized (the `sync_business_stats` trigger
+ * keeps total/count/last-activity current server-side), but the store's copy
+ * goes stale after transaction writes, and "this month" income cannot be a
+ * stored column at all — it must roll over without a write. Semantics mirror
+ * the trigger.
+ *
+ * @param month - 'YYYY-MM' for monthlyIncome / monthlyExpense / monthlyNet
+ */
+export function withLiveStats(
+  businesses: Business[],
+  transactions: BusinessTransaction[],
+  month: string
+): BusinessWithStats[] {
+  type Acc = { monthly: number; monthlyOut: number; total: number; count: number; last: string | null };
+  const stats = new Map<string, Acc>();
+
+  for (const txn of transactions) {
+    const s = stats.get(txn.businessId) ?? { monthly: 0, monthlyOut: 0, total: 0, count: 0, last: null };
+    const inMonth = txn.date.startsWith(month);
+    s.count += 1;
+    if (txn.type === 'income') {
+      s.total += txn.amount;
+      if (inMonth) s.monthly += txn.amount;
+    } else if (inMonth) {
+      s.monthlyOut += txn.amount;
+    }
+    if (!s.last || txn.date > s.last) s.last = txn.date;
+    stats.set(txn.businessId, s);
+  }
+
+  const round = (n: number) => Math.round(n * 100) / 100;
+
+  return businesses.map((b) => {
+    const s = stats.get(b.id);
+    const monthlyIncome = round(s?.monthly ?? 0);
+    const monthlyExpense = round(s?.monthlyOut ?? 0);
+    return {
+      ...b,
+      monthlyIncome,
+      monthlyExpense,
+      monthlyNet: round(monthlyIncome - monthlyExpense),
+      totalIncome: round(s?.total ?? 0),
+      transactionCount: s?.count ?? 0,
+      lastActivity: s?.last?.slice(0, 10) ?? b.lastActivity,
+    };
+  });
+}
+
+// ==========================================
+// Profit & Loss
+// ==========================================
+
+/**
+ * Monthly profit & loss for a business.
+ * Income − expenses grouped by expense category (uncategorized → 'other').
+ *
+ * @param businessId - Business to compute P&L for
+ * @param transactions - All business transactions (will be filtered)
+ * @param month - Target month key 'YYYY-MM' (defaults to current month)
+ */
+export function calculateMonthlyPnL(
+  businessId: string,
+  transactions: BusinessTransaction[],
+  month?: string
+): MonthlyPnL {
+  const target = month || (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  const [yearStr, monthStr] = target.split('-');
+  const year = Number(yearStr);
+  const monthIdx = Number(monthStr) - 1; // 0-indexed
+
+  const monthStart = new Date(year, monthIdx, 1);
+  const monthEnd = new Date(year, monthIdx + 1, 0, 23, 59, 59, 999);
+
+  let income = 0;
+  let expenses = 0;
+  const byCategory: Record<string, number> = {};
+
+  for (const txn of transactions) {
+    if (txn.businessId !== businessId) continue;
+
+    const d = new Date(txn.date);
+    if (d < monthStart || d > monthEnd) continue;
+
+    if (txn.type === 'income') {
+      income += txn.amount;
+    } else {
+      expenses += txn.amount;
+      const cat = txn.categoryId ?? UNCATEGORIZED_KEY;
+      byCategory[cat] = (byCategory[cat] || 0) + txn.amount;
+    }
+  }
+
+  return {
+    businessId,
+    month: target,
+    income: Math.round(income * 100) / 100,
+    expenses: Math.round(expenses * 100) / 100,
+    net: Math.round((income - expenses) * 100) / 100,
+    byCategory,
   };
 }
 

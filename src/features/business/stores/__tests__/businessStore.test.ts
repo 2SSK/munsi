@@ -100,6 +100,10 @@ describe('businessStore', () => {
     // Reset store to initial state
     useBusinessStore.getState().reset();
     jest.clearAllMocks();
+    // Every write re-fetches; model a server that echoes what was written
+    // (refetch semantics are covered by businessStore.apiRouting).
+    (businessApi.businesses.list as jest.Mock).mockImplementation(async () => useBusinessStore.getState().businesses);
+    (businessApi.transactions.list as jest.Mock).mockImplementation(async () => useBusinessStore.getState().transactions);
   });
 
   // ==========================================

@@ -5,10 +5,12 @@ import { cn } from "@/shared/utils";
 
 /**
  * SettingsRow Component
- * 
- * A flexible row component for settings lists with icon, title, description,
- * value display, and optional chevron or custom right element.
- * 
+ *
+ * A grouped-list row per docs/design-system.md: optional 40pt icon tile,
+ * 15px title, 13px meta, optional value, then a chevron or custom element.
+ * Rows sit inside a `SettingsSection` card; every row but the last draws the
+ * hairline below itself.
+ *
  * @example
  * ```tsx
  * <SettingsRow
@@ -16,7 +18,6 @@ import { cn } from "@/shared/utils";
  *   title="Profile"
  *   description="Manage your account"
  *   onPress={() => navigate('/profile')}
- *   showChevron
  * />
  * ```
  */
@@ -44,11 +45,13 @@ interface SettingsRowProps {
   className?: string;
   /** Whether this is the last row (no border) */
   isLast?: boolean;
+  /** Dim the row and ignore presses */
+  disabled?: boolean;
 }
 
 export function SettingsRow({
   icon: IconComponent,
-  iconColor = "text-muted-foreground",
+  iconColor = "text-secondary-foreground",
   iconBgColor = "bg-secondary",
   title,
   description,
@@ -58,70 +61,14 @@ export function SettingsRow({
   rightElement,
   className,
   isLast = false,
+  disabled = false,
 }: SettingsRowProps) {
-  if (onPress) {
-    return (
-      <TouchableOpacity 
-        onPress={onPress} 
-        activeOpacity={0.7}
-        className={cn("w-full", className)}
-      >
-        <View
-          className={cn(
-            "w-full px-4 py-3.5 flex-row items-center gap-3",
-            !isLast && "border-b border-border/50"
-          )}
-        >
-          {IconComponent && (
-            <View
-              className={cn(
-                "w-10 h-10 rounded-xl flex items-center justify-center",
-                iconBgColor
-              )}
-            >
-              <Icon as={IconComponent} size={18} className={iconColor} />
-            </View>
-          )}
-
-          <View className="flex-1">
-            <Text className="font-medium text-card-foreground">{title}</Text>
-            {description && (
-              <Text className="text-xs text-muted-foreground mt-0.5">
-                {description}
-              </Text>
-            )}
-          </View>
-
-          {value && (
-            <Text className="text-sm text-muted-foreground">{value}</Text>
-          )}
-
-          {rightElement}
-
-          {showChevron && !rightElement && (
-            <Icon
-              as={ChevronRight}
-              size={18}
-              className="text-muted-foreground"
-            />
-          )}
-        </View>
-      </TouchableOpacity>
-    );
-  }
-
-  return (
-    <View
-      className={cn(
-        "w-full px-4 py-3.5 flex-row items-center gap-3",
-        !isLast && "border-b border-border/50",
-        className
-      )}
-    >
+  const content = (
+    <>
       {IconComponent && (
         <View
           className={cn(
-            "w-10 h-10 rounded-xl flex items-center justify-center",
+            "w-10 h-10 rounded-xl items-center justify-center",
             iconBgColor
           )}
         >
@@ -130,21 +77,48 @@ export function SettingsRow({
       )}
 
       <View className="flex-1">
-        <Text className="font-medium text-card-foreground">{title}</Text>
-        {description && (
-          <Text className="text-xs text-muted-foreground mt-0.5">
+        <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
+          {title}
+        </Text>
+        {description ? (
+          <Text className="font-sans text-[13px] text-muted-foreground mt-0.5" numberOfLines={2}>
             {description}
           </Text>
-        )}
+        ) : null}
       </View>
 
-      {value && <Text className="text-sm text-muted-foreground">{value}</Text>}
+      {value ? (
+        <Text className="font-sans text-[13px] text-muted-foreground">{value}</Text>
+      ) : null}
 
       {rightElement}
 
-      {showChevron && !rightElement && (
+      {onPress && showChevron && !rightElement ? (
         <Icon as={ChevronRight} size={18} className="text-muted-foreground" />
-      )}
-    </View>
+      ) : null}
+    </>
   );
+
+  const rowClass = cn(
+    "w-full px-4 py-3.5 flex-row items-center gap-3",
+    !isLast && "border-b border-border",
+    disabled && "opacity-50",
+    className
+  );
+
+  if (onPress) {
+    return (
+      <TouchableOpacity
+        onPress={onPress}
+        disabled={disabled}
+        activeOpacity={0.6}
+        accessibilityRole="button"
+        className={rowClass}
+      >
+        {content}
+      </TouchableOpacity>
+    );
+  }
+
+  return <View className={rowClass}>{content}</View>;
 }

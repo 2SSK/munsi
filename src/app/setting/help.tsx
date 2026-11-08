@@ -1,96 +1,129 @@
-import { View, ScrollView, Text, Pressable } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  HelpCircle,
-  FileText,
-  MessageCircle,
-  Mail,
-  ExternalLink,
-  ChevronRight,
-  Heart,
-} from "lucide-react-native";
-import { SettingsHeader, SettingsSection } from "@/components/settings";
-import { Icon } from "@/components/ui/icon";
-import { SettingsRow } from "@/components/settings/SettingsRow";
+import { useCallback } from "react";
+import { Alert, Linking, View, ScrollView, Text } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
+import { BookOpen, Heart, Mail, MessageCircle } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
+import { SettingsHeader, SettingsSection, SettingsRow } from "@/shared/components/settings";
+import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
+import { cn } from "@/shared/utils";
+import { getAppInfo } from "@/shared/utils/appInfo";
+import { getColors } from "@/shared/theme";
+import { useAuth, useTheme } from "@/providers";
+import { buildSupportMailtoUrl, buildSupportWhatsAppUrl, supportConfig } from "@/config/support";
 
-const faqs = [
-  {
-    question: "How do I add a new transaction?",
-    answer: "Navigate to the relevant section and tap the + button.",
-  },
-  {
-    question: "How do I track payments with people?",
-    answer: "Go to People tab and add a person to track transactions.",
-  },
-  {
-    question: "Can I export my data?",
-    answer: "Yes, go to Settings > Backup > Export Data.",
-  },
-  {
-    question: "How do I change the theme?",
-    answer: "Go to Settings > Configuration to change the app theme.",
-  },
-];
+// Each FAQ is `support.faq.<id>.q` / `support.faq.<id>.a`.
+const FAQ_IDS = [
+  "addTransaction",
+  "transfer",
+  "peopleBalance",
+  "reminders",
+  "interest",
+  "khata",
+  "hisaab",
+  "backup",
+  "excel",
+  "passcode",
+  "language",
+  "theme",
+] as const;
 
 export default function HelpScreen() {
-  return (
-    <SafeAreaView className="flex-1 bg-card" edges={["top"]}>
-      <View className="flex-1 bg-background">
-        <SettingsHeader title="Help & Support" />
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { isDark } = useTheme();
+  const { session } = useAuth();
+  // Raw lucide icon: className is ignored on native, so pass the colour.
+  const heartColor = getColors(isDark).expense;
+  const { t } = useTranslation();
+  const appInfo = getAppInfo();
+  const platformLabel = [appInfo.platform, appInfo.osVersion].filter(Boolean).join(" ");
 
-        <ScrollView className="flex-1" contentContainerClassName="p-5 gap-6">
-        {/* Quick Links */}
-        <View className="bg-card rounded-2xl border border-border/50 overflow-hidden">
+  const openUrl = useCallback(
+    async (url: string, channel: string, failedBody: string) => {
+      try {
+        await Linking.openURL(url);
+      } catch (err) {
+        console.error(`[Help] Opening ${channel} failed:`, err);
+        Alert.alert(t("support.openFailedTitle", { channel }), failedBody);
+      }
+    },
+    [t]
+  );
+
+  const openWhatsApp = useCallback(() => {
+    if (!supportConfig.whatsapp) return;
+    const text = t("support.whatsappMessage", { version: appInfo.appVersion, platform: platformLabel });
+    void openUrl(buildSupportWhatsAppUrl(supportConfig.whatsapp, text), "WhatsApp", t("support.whatsappFailed"));
+  }, [appInfo.appVersion, platformLabel, openUrl, t]);
+
+  const openEmail = useCallback(() => {
+    if (!supportConfig.email) return;
+    const body = t("support.emailFooter", {
+      version: appInfo.appVersion,
+      platform: platformLabel,
+      userId: session?.user?.id ?? t("support.unknownUser"),
+    });
+    void openUrl(
+      buildSupportMailtoUrl(supportConfig.email, t("support.emailSubject"), body),
+      t("support.emailChannel"),
+      t("support.emailFailed", { email: supportConfig.email })
+    );
+  }, [appInfo.appVersion, platformLabel, session, openUrl, t]);
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={["top"]}>
+      <SettingsHeader title={t("settings.help.title")} className={CONTENT_COLUMN_CLASS} />
+
+      <ScrollView
+        className={cn("flex-1", CONTENT_COLUMN_CLASS)}
+        contentContainerClassName="px-5 pt-2 gap-6"
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+      >
+        <SettingsSection title={t("settings.help.getHelp")}>
           <SettingsRow
-            icon={FileText}
-            title="User Guide"
-            showChevron={false}
-            rightElement={
-              <Icon as={ExternalLink} size={18} className="text-muted-foreground" />
-            }
-            onPress={() => console.log("Open user guide")}
+            icon={BookOpen}
+            title={t("settings.help.userGuide")}
+            description={t("support.userGuideDescription")}
+            onPress={() => router.push("/setting/guide" as never)}
           />
           <SettingsRow
             icon={MessageCircle}
-            title="Live Chat"
-            onPress={() => console.log("Open live chat")}
+            title={t("settings.help.liveChat")}
+            description={supportConfig.whatsapp ? t("support.liveChatDescription") : t("support.notConfigured")}
+            onPress={openWhatsApp}
+            disabled={!supportConfig.whatsapp}
           />
           <SettingsRow
             icon={Mail}
-            title="Email Support"
+            title={t("settings.help.emailSupport")}
+            description={supportConfig.email ?? t("support.notConfigured")}
+            onPress={openEmail}
+            disabled={!supportConfig.email}
             isLast
-            onPress={() => console.log("Open email support")}
           />
-        </View>
+        </SettingsSection>
 
-        {/* FAQs */}
-        <SettingsSection title="Frequently Asked Questions" icon={HelpCircle}>
-          {faqs.map((faq, index) => (
-            <View
-              key={index}
-              className={`px-4 py-3 ${
-                index !== faqs.length - 1 ? "border-b border-border/50" : ""
-              }`}
-            >
-              <Text className="font-medium text-sm text-card-foreground">
-                {faq.question}
-              </Text>
-              <Text className="text-sm text-muted-foreground mt-1">{faq.answer}</Text>
+        <SettingsSection title={t("settings.help.faq")}>
+          {FAQ_IDS.map((id, index) => (
+            <View key={id} className={cn("px-4 py-3.5", index > 0 && "border-t border-border")}>
+              <Text className="text-[15px] font-sans-medium text-foreground">{t(`support.faq.${id}.q`)}</Text>
+              <Text className="font-sans text-[13px] text-muted-foreground mt-1">{t(`support.faq.${id}.a`)}</Text>
             </View>
           ))}
         </SettingsSection>
 
-        {/* App Info */}
         <View className="items-center py-4">
-          <Text className="text-sm text-muted-foreground">Munsi v1.0.0</Text>
+          <Text className="font-mono text-[12px] text-muted-foreground">
+            {t("common.appVersion", { version: appInfo.appVersion })}
+          </Text>
           <View className="flex-row items-center mt-1">
-            <Text className="text-xs text-muted-foreground">Made with </Text>
-            <Heart className="text-destructive mx-1" size={12} fill="currentColor" />
-            <Text className="text-xs text-muted-foreground"> for finance tracking</Text>
+            <Text className="font-sans text-xs text-muted-foreground">{t("common.madeWith")} </Text>
+            <Heart color={heartColor} fill={heartColor} size={12} style={{ marginHorizontal: 4 }} />
+            <Text className="font-sans text-xs text-muted-foreground"> {t("common.forFinanceTracking")}</Text>
           </View>
         </View>
       </ScrollView>
-      </View>
     </SafeAreaView>
   );
 }

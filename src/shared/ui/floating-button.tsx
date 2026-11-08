@@ -4,15 +4,18 @@ import {
   Animated,
   ViewStyle,
   Platform,
+  type GestureResponderEvent,
   type PressableProps,
 } from 'react-native';
+import * as Haptics from 'expo-haptics';
 
 const { useRef, useEffect } = React;
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { LucideIcon } from 'lucide-react-native';
 
-import { cn } from '@/lib/utils';
-import { Icon } from '@/components/ui/icon';
+import { cn } from '@/shared/utils';
+import { Icon } from '@/shared/ui/icon';
+import { DURATION, EASE_OUT, PRESS_SCALE, RISE_DISTANCE } from '@/shared/theme/motion';
 
 /**
  * Floating Action Button Variants using CVA
@@ -23,7 +26,7 @@ const floatingButtonVariants = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-primary active:bg-primary/90',
+        primary: 'bg-primary',
         secondary: 'bg-secondary active:bg-secondary/80',
         danger: 'bg-destructive active:bg-destructive/90',
         success: 'bg-success active:bg-success/90',
@@ -94,9 +97,9 @@ interface FloatingButtonProps extends Omit<PressableProps, 'onPress'> {
   bottomOffset?: number;
   /** Distance from left/right in pixels (default: 20) */
   horizontalOffset?: number;
-  /** Shadow opacity for iOS (default: 0.3) */
+  /** Shadow opacity for iOS (default: 0.18) */
   shadowOpacity?: number;
-  /** Elevation for Android (default: 8) */
+  /** Elevation for Android (default: 6) */
   elevation?: number;
   /** Whether to animate entry (default: true) */
   animated?: boolean;
@@ -157,10 +160,10 @@ function FloatingButton({
   testID,
   bottomOffset = 96,
   horizontalOffset = 20,
-  shadowOpacity = 0.3,
-  elevation = 8,
+  shadowOpacity = 0.18,
+  elevation = 6,
   animated = true,
-  pressScale = 0.95,
+  pressScale = PRESS_SCALE.icon,
   disabled,
   style,
   className,
@@ -171,47 +174,49 @@ function FloatingButton({
   // Animation values
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const opacityAnim = useRef(new Animated.Value(animated ? 0 : 1)).current;
-  const translateYAnim = useRef(new Animated.Value(animated ? 20 : 0)).current;
+  const translateYAnim = useRef(new Animated.Value(animated ? RISE_DISTANCE : 0)).current;
 
-  // Entry animation on mount
+  // Entry: rise + fade on the shared curve
   useEffect(() => {
     if (animated) {
       Animated.parallel([
         Animated.timing(opacityAnim, {
           toValue: 1,
-          duration: 250,
+          duration: DURATION.slow,
+          easing: EASE_OUT,
           useNativeDriver: true,
         }),
-        Animated.spring(translateYAnim, {
+        Animated.timing(translateYAnim, {
           toValue: 0,
-          friction: 8,
-          tension: 40,
+          duration: DURATION.slow,
+          easing: EASE_OUT,
           useNativeDriver: true,
         }),
       ]).start();
     }
   }, [animated, opacityAnim, translateYAnim]);
 
-  // Handle press in - scale down
-  const handlePressIn = (event: any) => {
-    Animated.spring(scaleAnim, {
-      toValue: pressScale,
-      friction: 5,
-      tension: 300,
+  const animateScale = (toValue: number) =>
+    Animated.timing(scaleAnim, {
+      toValue,
+      duration: DURATION.quick,
+      easing: EASE_OUT,
       useNativeDriver: true,
     }).start();
+
+  const handlePressIn = (event: GestureResponderEvent) => {
+    animateScale(pressScale);
     onPressIn?.(event);
   };
 
-  // Handle press out - scale back
-  const handlePressOut = (event: any) => {
-    Animated.spring(scaleAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 300,
-      useNativeDriver: true,
-    }).start();
+  const handlePressOut = (event: GestureResponderEvent) => {
+    animateScale(1);
     onPressOut?.(event);
+  };
+
+  const handlePress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    onPress();
   };
 
   // Get position styles based on position prop
@@ -237,9 +242,9 @@ function FloatingButton({
     return Platform.select({
       ios: {
         shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
+        shadowOffset: { width: 0, height: 8 },
         shadowOpacity: disabled ? 0 : shadowOpacity,
-        shadowRadius: 6,
+        shadowRadius: 16,
       },
       android: {
         elevation: disabled ? 0 : elevation,
@@ -268,7 +273,7 @@ function FloatingButton({
       pointerEvents="box-none"
     >
       <Pressable
-        onPress={onPress}
+        onPress={handlePress}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         disabled={disabled}

@@ -2,7 +2,7 @@
  * Personal Finance API Layer
  * 
  * Centralized data access for personal finance features including transactions,
- * accounts, and categories. Supports both mock mode (development) and real API mode.
+ * accounts, and categories, backed by the Supabase services in @/services/api.
  * 
  * @module features/personal/api
  * 
@@ -24,36 +24,88 @@
  * ```
  */
 
+import type { LucideIcon } from 'lucide-react-native';
 import type { Transaction, Account } from '@/types';
 import type { 
-  CreateTransactionInput, 
+  CreateTransactionInput,
+  CreateTransferInput,
   UpdateTransactionInput, 
   TransactionFilters,
+  CreateAccountInput,
+  UpdateAccountInput,
+  CreateCategoryInput,
+  UpdateCategoryInput,
 } from '../types';
-import { mockTransactions, mockAccounts, mockCategories } from '@/services/mock';
+import { resolveCategoryIcon, DEFAULT_CATEGORY_ICON } from '../constants/categoryIcons';
+import { monthStartIso, accountNetFromRows, computeAccountNet } from '../utils/transactionWindow';
+import { normalizeCategoryColor } from '../constants/categoryColors';
+import {
+  apiTransactionService,
+  apiAccountService,
+  apiCategoryService,
+  apiAttachmentService,
+} from '@/services/api';
+import type {
+  AccountDeleteResult,
+  CategoryEntity,
+  UpdateTransactionData,
+  UpdateCategoryData,
+} from '@/services/types';
 
 /**
- * Category with icon component (from mock data)
- * Mock categories use LucideIcon type instead of string
+ * Store-facing category: icon resolved to a lucide component.
+ * `type` field matches the DB schema: 'expense' | 'income' | 'transfer'.
  */
 interface CategoryWithIcon {
   id: string;
   name: string;
-  icon: any; // LucideIcon from lucide-react-native
+  icon: LucideIcon;
   color: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  /** Icon key, kept so a cached category can re-resolve `icon` on hydrate. */
+  iconName?: string;
 }
 
 /**
- * Feature flag to enable mock mode
- * Set to false when backend API is ready
+ * Map a DB-backed CategoryEntity onto the store-facing CategoryWithIcon shape.
  */
-const USE_MOCK_MODE = true;
+function toCategoryWithIconFromEntity(category: CategoryEntity): CategoryWithIcon {
+  return {
+    id: category.id,
+    name: category.name,
+    icon: resolveCategoryIcon(category.iconName ?? DEFAULT_CATEGORY_ICON),
+    iconName: category.iconName ?? DEFAULT_CATEGORY_ICON,
+    color: normalizeCategoryColor(category.color ?? ''),
+    type: category.type,
+    parentId: category.parentId ?? null,
+  };
+}
 
 /**
- * Simulates network delay for realistic testing
+ * Resolve the calendar-month bounds used for server-side range queries.
+ *
+ * `occurred_at` is a `timestamptz` holding an absolute instant, and the
+ * service applies an inclusive `>= startDate` / `<= endDate` range, so the
+ * upper bound must be the final millisecond of the month.
+ *
+ * `new Date(y, m + 1, 0)` resolves to the last day *at 00:00 local*, which
+ * silently drops every transaction on the final day of the month. Deriving the
+ * bound from the first instant of the following month keeps the window
+ * month-complete and correct in any timezone.
+ *
+ * Exported for unit testing.
  */
-const simulateDelay = (ms: number = 300) => 
-  new Promise(resolve => setTimeout(resolve, ms));
+export function getMonthRange(month: Date): { startDate: string; endDate: string } {
+  const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
+  const nextMonthStart = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+  const monthEnd = new Date(nextMonthStart.getTime() - 1);
+
+  return {
+    startDate: monthStart.toISOString(),
+    endDate: monthEnd.toISOString(),
+  };
+}
 
 /**
  * Transaction API endpoints
@@ -75,43 +127,28 @@ const transactionApi = {
    * ```
    */
   async list(filters?: TransactionFilters): Promise<Transaction[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-      
-      let filtered = [...mockTransactions];
-      
-      // Apply filters
-      if (filters?.accountId) {
-        filtered = filtered.filter(t => t.account === filters.accountId);
-      }
-      
-      if (filters?.categoryId) {
-        filtered = filtered.filter(t => t.category === filters.categoryId);
-      }
-      
-      if (filters?.type) {
-        filtered = filtered.filter(t => t.type === filters.type);
-      }
-      
-      if (filters?.startDate) {
-        const start = new Date(filters.startDate);
-        filtered = filtered.filter(t => new Date(t.date) >= start);
-      }
-      
-      if (filters?.endDate) {
-        const end = new Date(filters.endDate);
-        filtered = filtered.filter(t => new Date(t.date) <= end);
-      }
-      
-      // Sort by date (newest first)
-      filtered.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-      
-      return filtered;
-    }
-    
-    // TODO: Implement real API call
-    // return apiClient.get<Transaction[]>('/api/personal/transactions', { params: filters });
-    throw new Error('Real API not implemented yet');
+
+    // Filter server-side by account/category ID + date range.
+    return apiTransactionService.list({
+      accountId: filters?.accountId,
+      category: filters?.categoryId,
+      type: filters?.type,
+      startDate: filters?.startDate,
+      endDate: filters?.endDate,
+    });
+  },
+
+  /**
+   * Transactions in the month range `[fromMonth, toMonth)` (`YYYY-MM` keys;
+   * `toMonth = null` → open-ended, so future-dated rows are included).
+   * Boundaries are local midnights to match `Transaction.date` — see
+   * utils/transactionWindow for why.
+   */
+  async listRange(fromMonth: string, toMonth: string | null): Promise<Transaction[]> {
+    return apiTransactionService.list({
+      startDate: monthStartIso(fromMonth),
+      endDate: toMonth ? new Date(Date.parse(monthStartIso(toMonth)) - 1).toISOString() : undefined,
+    });
   },
 
   /**
@@ -127,13 +164,7 @@ const transactionApi = {
    * ```
    */
   async getByMonth(month: Date): Promise<Transaction[]> {
-    const monthStart = new Date(month.getFullYear(), month.getMonth(), 1);
-    const monthEnd = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-    
-    return this.list({
-      startDate: monthStart.toISOString(),
-      endDate: monthEnd.toISOString(),
-    });
+    return this.list(getMonthRange(month));
   },
 
   /**
@@ -143,17 +174,12 @@ const transactionApi = {
    * @returns Promise resolving to transaction
    */
   async getById(id: string): Promise<Transaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const transaction = mockTransactions.find(t => t.id === id);
-      if (!transaction) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-      return transaction;
+
+    const transaction = await apiTransactionService.getById(id);
+    if (!transaction) {
+      throw new Error(`Transaction ${id} not found`);
     }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return transaction;
   },
 
   /**
@@ -174,27 +200,19 @@ const transactionApi = {
    * ```
    */
   async create(data: CreateTransactionInput): Promise<Transaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-      
-      const newTransaction: Transaction = {
-        id: `txn_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
-        type: data.type,
-        amount: data.amount,
-        category: data.category,
-        description: data.description || '',
-        date: data.date,
-        account: data.account || 'Cash', // Default account
-      };
-      
-      // In real implementation, this would be persisted
-      mockTransactions.unshift(newTransaction);
-      
-      return newTransaction;
-    }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+
+    // data.category is a category ID; data.accountId is the
+    // account FK (the service verifies ownership).
+    return apiTransactionService.create({
+      description: data.description ?? '',
+      amount: data.amount,
+      type: data.type,
+      category: data.category || null,
+      accountId: data.accountId,
+      date: data.date,
+      transferDirection: data.transferDirection,
+      transferId: data.transferId,
+    });
   },
 
   /**
@@ -205,25 +223,16 @@ const transactionApi = {
    * @returns Promise resolving to updated transaction
    */
   async update(id: string, data: UpdateTransactionInput): Promise<Transaction> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-      
-      const index = mockTransactions.findIndex(t => t.id === id);
-      if (index === -1) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-      
-      const updated: Transaction = {
-        ...mockTransactions[index],
-        ...data,
-      };
-      
-      mockTransactions[index] = updated;
-      return updated;
-    }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+
+    // Map UpdateTransactionInput onto the service DTO.
+    const patch: UpdateTransactionData = {};
+    if (data.description !== undefined) patch.description = data.description;
+    if (data.amount !== undefined) patch.amount = data.amount;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.category !== undefined) patch.category = data.category;
+    if (data.accountId !== undefined) patch.accountId = data.accountId;
+    if (data.date !== undefined) patch.date = data.date;
+    return apiTransactionService.update(id, patch);
   },
 
   /**
@@ -233,20 +242,18 @@ const transactionApi = {
    * @returns Promise resolving to void
    */
   async delete(id: string): Promise<void> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(200);
-      
-      const index = mockTransactions.findIndex(t => t.id === id);
-      if (index === -1) {
-        throw new Error(`Transaction ${id} not found`);
-      }
-      
-      mockTransactions.splice(index, 1);
-      return;
-    }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+
+    return apiTransactionService.delete(id);
+  },
+
+  /** Both transfer legs in one atomic insert; returns [out, in]. */
+  async createTransfer(data: CreateTransferInput): Promise<[Transaction, Transaction]> {
+    return apiTransactionService.createTransfer({ ...data, description: data.description ?? '' });
+  },
+
+  /** Soft-delete both legs of a transfer atomically; returns their ids. */
+  async deleteTransfer(transferId: string): Promise<string[]> {
+    return apiTransactionService.deleteTransfer(transferId);
   },
 };
 
@@ -256,37 +263,74 @@ const transactionApi = {
 const accountApi = {
   /**
    * Fetch all accounts
-   * 
-   * @returns Promise resolving to array of accounts
    */
   async list(): Promise<Account[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-      return [...mockAccounts];
-    }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return apiAccountService.list();
+  },
+
+  /**
+   * All-time net per account id (balance = opening balance + net), from the
+   * `account_balance_deltas()` RPC or, until migration 018 is applied, netted
+   * client-side from light rows.
+   */
+  async netByAccount(): Promise<Record<string, number>> {
+    const result = await apiTransactionService.accountNet();
+    return result.kind === 'rpc' ? accountNetFromRows(result.rows) : computeAccountNet(result.rows);
   },
 
   /**
    * Get a single account by ID
-   * 
-   * @param id - Account ID
-   * @returns Promise resolving to account
    */
   async getById(id: string): Promise<Account> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const account = mockAccounts.find(a => a.id === id);
-      if (!account) {
-        throw new Error(`Account ${id} not found`);
-      }
-      return account;
+    const account = await apiAccountService.getById(id);
+    if (!account) {
+      throw new Error(`Account ${id} not found`);
     }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return account;
+  },
+
+  /**
+   * Create a new account
+   *
+   * @note `balance` acts as the opening balance; displayed balance is
+   *       recomputed live from transactions (see computeAccountBalance).
+   */
+  async create(data: CreateAccountInput): Promise<Account> {
+    return apiAccountService.create({
+      name: data.name,
+      type: data.type,
+      balance: data.balance ?? 0,
+      color: data.color,
+      currency: data.currency,
+      creditLimit: data.creditLimit,
+    });
+  },
+
+  /**
+   * Update an existing account
+   */
+  async update(id: string, data: UpdateAccountInput): Promise<Account> {
+    // Forward EVERY editable field. isActive/currency used to be dropped here,
+    // so the Active toggle sent an empty PATCH that matched zero rows and
+    // surfaced as "Account not found".
+    return apiAccountService.update(id, {
+      name: data.name,
+      type: data.type,
+      balance: data.balance,
+      color: data.color,
+      currency: data.currency,
+      isActive: data.isActive,
+      creditLimit: data.creditLimit,
+    });
+  },
+
+  /**
+   * Delete an account, its transactions and the other leg of its transfers
+   * (delete_account RPC). Returns the removed transaction ids and the receipt
+   * keys to clean up in storage (both empty on the pre-020 fallback).
+   */
+  async remove(id: string): Promise<AccountDeleteResult> {
+    return apiAccountService.delete(id);
   },
 };
 
@@ -300,13 +344,10 @@ const categoryApi = {
    * @returns Promise resolving to array of categories with icon components
    */
   async list(): Promise<CategoryWithIcon[]> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay();
-      return [...mockCategories];
-    }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+
+    // User categories + readable system defaults (deleted excluded).
+    const categories = await apiCategoryService.list();
+    return categories.map((c) => toCategoryWithIconFromEntity(c));
   },
 
   /**
@@ -316,17 +357,52 @@ const categoryApi = {
    * @returns Promise resolving to category with icon component
    */
   async getById(id: string): Promise<CategoryWithIcon> {
-    if (USE_MOCK_MODE) {
-      await simulateDelay(100);
-      const category = mockCategories.find(c => c.id === id);
-      if (!category) {
-        throw new Error(`Category ${id} not found`);
-      }
-      return category;
+
+    const category = await apiCategoryService.getById(id);
+    if (!category) {
+      throw new Error(`Category ${id} not found`);
     }
-    
-    // TODO: Implement real API call
-    throw new Error('Real API not implemented yet');
+    return toCategoryWithIconFromEntity(category);
+  },
+
+  /**
+   * Create a new category
+   * 
+   * @param data - Category data without ID
+   * @returns Promise resolving to created category
+   */
+  async create(data: CreateCategoryInput): Promise<CategoryWithIcon> {
+    const created = await apiCategoryService.create({
+      name: data.name,
+      type: data.type,
+      parentId: data.parentId ?? null,
+      iconName: data.iconName,
+      color: data.color,
+    });
+    return toCategoryWithIconFromEntity(created);
+  },
+
+  /**
+   * Update an existing category
+   */
+  async update(id: string, data: UpdateCategoryInput): Promise<CategoryWithIcon> {
+    // Map UpdateCategoryInput onto the service DTO.
+    const patch: UpdateCategoryData = {};
+    if (data.name !== undefined) patch.name = data.name;
+    if (data.type !== undefined) patch.type = data.type;
+    if (data.color !== undefined) patch.color = data.color;
+    if (data.parentId !== undefined) patch.parentId = data.parentId;
+    if (data.iconName !== undefined) patch.iconName = data.iconName;
+    const updatedCategory = await apiCategoryService.update(id, patch);
+    return toCategoryWithIconFromEntity(updatedCategory);
+  },
+
+  /**
+   * Delete a category (children are reparented to null)
+   */
+  async remove(id: string): Promise<void> {
+    // Reparents children to null, then soft-deletes the category.
+    return apiCategoryService.delete(id);
   },
 };
 
@@ -335,10 +411,24 @@ const categoryApi = {
  * 
  * Unified API interface for all personal finance operations
  */
+/**
+ * Receipt photos (private `attachments` bucket + `attachments` table).
+ */
+const attachmentApi = {
+  upload: (localUri: string, params: { userId: string; transactionId: string }) =>
+    apiAttachmentService.upload(localUri, params),
+  listForTransaction: (transactionId: string) => apiAttachmentService.listForTransaction(transactionId),
+  remove: (attachmentId: string) => apiAttachmentService.remove(attachmentId),
+  removeForTransaction: (transactionId: string) => apiAttachmentService.removeForTransaction(transactionId),
+  /** Storage-only cleanup for objects whose rows the server already deleted. */
+  removeObjects: (objectKeys: string[]) => apiAttachmentService.removeObjects(objectKeys),
+};
+
 export const personalApi = {
   transactions: transactionApi,
   accounts: accountApi,
   categories: categoryApi,
+  attachments: attachmentApi,
 };
 
 /**
@@ -346,5 +436,6 @@ export const personalApi = {
  */
 export type PersonalApi = typeof personalApi;
 export type TransactionApi = typeof transactionApi;
+export type AttachmentApi = typeof attachmentApi;
 export type AccountApi = typeof accountApi;
 export type CategoryApi = typeof categoryApi;

@@ -1,0 +1,47 @@
+name: Supabase migrations (production)
+
+# Single project (production); there is no staging. Each run shows the
+# migration list and a dry run before pushing. Requires the migration history to be reconciled with the
+# 001…NNN file versions (supabase/scripts/reconcile_migration_history.sql);
+# the dry run fails loudly if it isn't, instead of re-running old migrations.
+#
+# Manual only: required reviewers on environments need a paid plan for
+# private repos, so a push-triggered deploy would run unapproved. Migrations
+# are normally applied through the Supabase MCP; use this to push from CI.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: supabase-migrations-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Push migrations to production
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROD_REF }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: latest
+
+      - name: Link project
+        run: supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Show migration status
+        run: supabase migration list --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Dry run
+        run: supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Push migrations
+        run: supabase db push --password "$SUPABASE_DB_PASSWORD"

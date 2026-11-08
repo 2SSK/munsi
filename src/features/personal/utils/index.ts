@@ -21,7 +21,9 @@
  * ```
  */
 
+import { formatCurrency, formatCurrencyCompact } from '@/shared/utils/formatters';
 import type { Transaction, TransactionGroup, MonthlyStats } from '../types';
+import type { Account } from '@/types';
 
 // ==========================================
 // Date Utilities
@@ -170,26 +172,23 @@ export function getMonthBoundaries(date: Date): { start: Date; end: Date } {
  * Format amount with currency symbol
  * 
  * @param amount - Amount to format
- * @param currency - Currency code (default: 'USD')
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @param showSign - Whether to show +/- sign
  * @returns Formatted amount string
  * 
  * @example
  * ```typescript
- * formatAmount(1234.56);              // "$1,234.56"
+ * formatAmount(1234.56);              // "₹1,234.56"
  * formatAmount(1234.56, 'EUR');       // "€1,234.56"
- * formatAmount(1234.56, 'USD', true); // "+$1,234.56"
+ * formatAmount(1234.56, 'INR', true); // "+₹1,234.56"
  * ```
  */
 export function formatAmount(
   amount: number,
-  currency: string = 'USD',
+  currency?: string,
   showSign: boolean = false
 ): string {
-  const formatted = new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
-  }).format(Math.abs(amount));
+  const formatted = formatCurrency(Math.abs(amount), currency);
   
   if (showSign && amount !== 0) {
     return amount > 0 ? `+${formatted}` : `-${formatted}`;
@@ -202,21 +201,17 @@ export function formatAmount(
  * Format amount as compact notation
  * 
  * @param amount - Amount to format
+ * @param currency - Currency code (defaults to the shared formatter's currency)
  * @returns Compact formatted amount
  * 
  * @example
  * ```typescript
- * formatAmountCompact(1234);    // "$1.2K"
- * formatAmountCompact(1234567); // "$1.2M"
+ * formatAmountCompact(1234);    // "₹1.2K"
+ * formatAmountCompact(1234567); // "₹1.2M"
  * ```
  */
-export function formatAmountCompact(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(amount);
+export function formatAmountCompact(amount: number, currency?: string): string {
+  return formatCurrencyCompact(amount, currency);
 }
 
 // ==========================================
@@ -428,6 +423,60 @@ export function getTopCategories(
     .slice(0, limit);
 }
 
+/**
+ * A single top-payee entry for the Stats screen.
+ */
+export interface TopPayee {
+  /** Merchant/payee label (the transaction description until a payee column exists). */
+  payee: string;
+  /** Total spent at this payee (expenses only). */
+  amount: number;
+  /** Number of transactions at this payee. */
+  count: number;
+}
+
+/**
+ * Compute the top payees (merchants) by expense amount.
+ *
+ * The app's `Transaction` has no `payee` field, so the expense `description`
+ * is used as the payee label.
+ *
+ * @param transactions - Array of transactions (any mix of income/expense)
+ * @param limit - Maximum number of payees to return
+ * @returns Top payees sorted by total spend, descending
+ *
+ * @example
+ * ```typescript
+ * const top = getTopPayees(transactions, 4);
+ * // [{ payee: 'Whole Foods Market', amount: 246.31, count: 3 }, ...]
+ * ```
+ */
+export function getTopPayees(
+  transactions: Transaction[],
+  limit: number = 5
+): TopPayee[] {
+  const byPayee = new Map<string, { amount: number; count: number }>();
+
+  for (const t of transactions) {
+    if (t.type !== 'expense') continue;
+    const key = t.description?.trim() || 'Unknown';
+    const current = byPayee.get(key) ?? { amount: 0, count: 0 };
+    byPayee.set(key, {
+      amount: current.amount + t.amount,
+      count: current.count + 1,
+    });
+  }
+
+  return Array.from(byPayee.entries())
+    .map(([payee, { amount, count }]) => ({
+      payee,
+      amount: Math.round(amount * 100) / 100,
+      count,
+    }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, limit);
+}
+
 // ==========================================
 // Filtering Utilities
 // ==========================================
@@ -472,14 +521,14 @@ export function filterByType(
  * Filter transactions by account
  * 
  * @param transactions - Array of transactions
- * @param accountId - Account ID or name
+ * @param accountId - Account id
  * @returns Filtered transactions
  */
 export function filterByAccount(
   transactions: Transaction[],
   accountId: string
 ): Transaction[] {
-  return transactions.filter(t => t.account === accountId);
+  return transactions.filter(t => t.accountId === accountId);
 }
 
 /**
@@ -513,3 +562,254 @@ export function searchTransactions(
     t.description.toLowerCase().includes(lowerQuery)
   );
 }
+
+// ==========================================
+// Account Balance Utilities
+// ==========================================
+
+/**
+ * Matches a transaction to an account by the `account_id` FK. Names are display
+ * only — two accounts may share one, and renames must not orphan history.
+ */
+function transactionBelongsToAccount(transaction: Transaction, account: Account): boolean {
+  return transaction.accountId === account.id;
+}
+
+/**
+ * Compute the live balance for an account.
+ *
+ * `account.balance` is the opening balance captured at creation. The displayed
+ * balance is recomputed live from the transaction store:
+ *
+ * ```
+ * balance = openingBalance + Σ(income) − Σ(expense)
+ * ```
+ *
+ * This replaces storing a stale balance that goes out of date as transactions
+ * are added/edited/deleted.
+ *
+ * @param account - Account with `balance` treated as opening balance
+ * @param transactions - Full transaction list
+ * @returns Recomputed balance (rounded to 2dp)
+ *
+ * @example
+ * ```typescript
+ * const balance = computeAccountBalance(account, transactions);
+ * ```
+ */
+export function computeAccountBalance(account: Account, transactions: Transaction[]): number {
+  let total = account.balance;
+
+  for (const txn of transactions) {
+    if (!transactionBelongsToAccount(txn, account)) continue;
+
+    if (txn.type === 'income' || (txn.type === 'transfer' && txn.transferDirection === 'in')) {
+      total += txn.amount;
+    } else {
+      // expense, or a transfer leg leaving this account
+      total -= txn.amount;
+    }
+  }
+
+  return Math.round(total * 100) / 100;
+}
+
+/**
+ * Compute available credit for a credit-type account.
+ *
+ * Credit accounts store their balance as a **negative** outstanding amount
+ * (e.g. −1245.32 = ₹1,245 owed). Available credit is therefore
+ * `creditLimit − outstanding`, which with a negative balance equals
+ * `creditLimit + balance`. Positive (credit) balances do not extend the
+ * limit beyond the approved amount.
+ *
+ * @note `creditLimit` maps to `accounts.credit_limit`. When absent, returns
+ *       null.
+ *
+ * @param account - Account (credit type)
+ * @param computedBalance - Recomputed balance (from computeAccountBalance)
+ * @returns Available credit, or null when the account has no credit limit
+ *
+ * @example
+ * ```typescript
+ * const available = computeAvailableCredit(account, balance);
+ * // creditLimit 5000, balance -1245.32 → 3754.68
+ * ```
+ */
+export function computeAvailableCredit(account: Account, computedBalance: number): number | null {
+  if (typeof account.creditLimit !== 'number') return null;
+  // Balance is negative for outstanding; positive credit balances don't
+  // extend available credit beyond the limit.
+  const outstanding = Math.min(0, computedBalance);
+  return Math.round((account.creditLimit + outstanding) * 100) / 100;
+}
+
+// ==========================================
+// Category Tree Utilities
+// ==========================================
+
+/**
+ * A category node with nested children, used for rendering tree selectors
+ * and management screens.
+ */
+export interface CategoryTreeNode {
+  id: string;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  color?: string | null;
+  icon?: string | null;
+  children: CategoryTreeNode[];
+}
+
+/**
+ * Flat category input for tree building (either iconed store shape or DB row).
+ */
+export interface CategoryTreeInput {
+  id: string;
+  name: string;
+  type: 'expense' | 'income' | 'transfer';
+  parentId?: string | null;
+  color?: string | null;
+  icon?: string | null;
+}
+
+/**
+ * Build a nested category tree from a flat list.
+ *
+ * Nodes whose `parentId` references an id present in the list become children
+ * of that parent; everything else is a root. Children sort by name ascending.
+ * Self-references and cycles are guarded (a node cannot be its own parent),
+ * and orphaned children (parent missing from the list) are promoted to
+ * top-level nodes.
+ *
+ * @param categories - Flat category list (any order)
+ * @returns Array of root nodes with nested `children`
+ *
+ * @example
+ * ```typescript
+ * const tree = buildCategoryTree(categories);
+ * // [{ id: 'food', name: 'Food & Dining', children: [{ id: 'groceries', ... }] }]
+ * ```
+ */
+export function buildCategoryTree(categories: CategoryTreeInput[]): CategoryTreeNode[] {
+  const nodeById = new Map<string, CategoryTreeNode>();
+  const attached = new Set<string>();
+
+  for (const c of categories) {
+    nodeById.set(c.id, {
+      id: c.id,
+      name: c.name,
+      type: c.type,
+      parentId: c.parentId ?? null,
+      color: c.color ?? null,
+      icon: c.icon ?? null,
+      children: [],
+    });
+  }
+
+  for (const c of categories) {
+    const node = nodeById.get(c.id);
+    if (!node) continue;
+    // Attach under an existing parent (guard self-reference).
+    if (c.parentId && c.parentId !== c.id) {
+      const parent = nodeById.get(c.parentId);
+      if (parent) {
+        parent.children.push(node);
+        attached.add(c.id);
+      }
+    }
+  }
+
+  const sortChildren = (node: CategoryTreeNode) => {
+    node.children.sort((a, b) => a.name.localeCompare(b.name));
+    node.children.forEach(sortChildren);
+  };
+
+  // Roots = nodes not successfully attached to a parent (top-level, orphan, or
+  // self-referencing/cyclic nodes, which have no resolvable parent).
+  const roots = categories
+    .filter((c) => nodeById.has(c.id))
+    .filter((c) => !attached.has(c.id))
+    .map((c) => nodeById.get(c.id)!);
+
+  roots.forEach(sortChildren);
+  return roots;
+}
+
+/**
+ * What the Category / Subcategory fields should display for a stored id.
+ */
+export interface CategorySelectionView {
+  /** Top-level parent to show in the Category field (null when nothing picked). */
+  parentId: string | null;
+  parentName: string | null;
+  /** Child to show in the Subcategory field, if the id pointed at a subcategory. */
+  childId: string | null;
+  childName: string | null;
+  /** Whether the Subcategory field should be offered at all. */
+  hasSubcategories: boolean;
+}
+
+const EMPTY_SELECTION: CategorySelectionView = {
+  parentId: null,
+  parentName: null,
+  childId: null,
+  childName: null,
+  hasSubcategories: false,
+};
+
+/**
+ * Split a stored category id into the parent/child pair the form displays.
+ *
+ * The form keeps a single `categoryId`, so picking "Groceries" stores the
+ * child's id. The Category field must still show "Food & Dining" and the
+ * Subcategory field "Groceries". Picking a parent that has no children yields
+ * the parent only, and `hasSubcategories` reports whether the Subcategory
+ * field should be offered.
+ *
+ * @param tree - Tree from {@link buildCategoryTree}
+ * @param selectedId - Stored category id, or null/empty when unset
+ */
+export function resolveCategorySelection(
+  tree: CategoryTreeNode[],
+  selectedId: string | null | undefined,
+): CategorySelectionView {
+  if (!selectedId) return EMPTY_SELECTION;
+
+  const byId = new Map<string, CategoryTreeNode>();
+  const walk = (nodes: CategoryTreeNode[]) => {
+    for (const node of nodes) {
+      byId.set(node.id, node);
+      walk(node.children);
+    }
+  };
+  walk(tree);
+
+  const node = byId.get(selectedId);
+  if (!node) return EMPTY_SELECTION;
+
+  if (node.parentId) {
+    const parent = byId.get(node.parentId);
+    if (parent) {
+      return {
+        parentId: parent.id,
+        parentName: parent.name,
+        childId: node.id,
+        childName: node.name,
+        hasSubcategories: parent.children.length > 0,
+      };
+    }
+  }
+
+  return {
+    parentId: node.id,
+    parentName: node.name,
+    childId: null,
+    childName: null,
+    hasSubcategories: node.children.length > 0,
+  };
+}
+
+// Ranged loading + all-time account aggregates (cache-first store)
+export * from './transactionWindow';

@@ -1,261 +1,807 @@
-import { useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, TextInput, Dimensions, KeyboardAvoidingView, Platform } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, ArrowUpRight, ArrowDownLeft, FileText, BarChart3, TrendingUp } from 'lucide-react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react-native';
+import DateTimePickerModal from 'react-native-modal-datetime-picker';
+import { format as formatDateFns, isToday, isYesterday, parseISO } from 'date-fns';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
-import { Button } from '@/components/ui/button';
-import { Icon } from '@/components/ui/icon';
+import { CONTENT_COLUMN_CLASS } from '@/shared/components/layout/ContentColumn';
+import { Icon } from '@/shared/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
-import { cn } from '@/lib/utils';
-import { mockIncomeSources, mockSourceTransactions, IncomeSource } from '@/data/mockData';
+import { cn } from '@/shared/utils';
+import { useTheme } from '@/providers';
+import { getColors } from '@/shared/theme';
+import {
+  useBusinessStore,
+  useSelectedBusiness,
+  useBusinessTransactions,
+  useBusinessMonthlyPnL,
+  getTypeLabel,
+  BUSINESS_EXPENSE_PARENT_ID,
+  BUSINESS_INCOME_PARENT_ID,
+} from '@/features/business';
+import type { BusinessTransaction, UpdateBusinessTransactionInput } from '@/features/business';
+import {
+  StatementExportButton,
+  type StatementPeriodOption,
+} from '@/features/business/components/StatementExportButton';
+import {
+  monthPeriod,
+  useStatementExport,
+  type StatementPeriod,
+} from '@/features/business/statement';
+import { useCategories } from '@/features/categories';
+import { useCurrency } from '@/features/settings';
+import { useTranslation } from 'react-i18next';
+import i18n, { getDateLocale } from '@/i18n';
+
+const MICRO_LABEL =
+  'text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground';
+
+/** Height of the pinned action bar above the bottom inset (buttons only). */
+const ACTION_BAR_HEIGHT = 72;
+
+type TxnType = 'income' | 'expense';
+
+/** Snapshot of the sheet's fields, used to detect unsaved edits. */
+interface TxnForm {
+  type: TxnType;
+  amount: string;
+  description: string;
+  categoryId: string | undefined;
+  date: string;
+}
+
+function todayKey(): string {
+  return formatDateFns(new Date(), 'yyyy-MM-dd');
+}
+
+function dateLabel(key: string): string {
+  const d = parseISO(key);
+  if (isToday(d)) return i18n.t('common.today');
+  if (isYesterday(d)) return i18n.t('common.yesterday');
+  return formatDateFns(d, i18n.t('common.longDateFormat'), { locale: getDateLocale() });
+}
+
+function formsEqual(a: TxnForm, b: TxnForm): boolean {
+  return (
+    a.type === b.type &&
+    (parseFloat(a.amount) || 0) === (parseFloat(b.amount) || 0) &&
+    a.description.trim() === b.description.trim() &&
+    (a.categoryId ?? '') === (b.categoryId ?? '') &&
+    a.date === b.date
+  );
+}
+
+function monthKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function shiftMonth(key: string, delta: number): string {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return monthKey(d);
+}
+
+/** "October 2026" / "अक्टूबर 2026" in the UI language. */
+function monthLabel(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  return formatDateFns(new Date(y, m - 1, 1), i18n.t('hisaab.detail.monthFormat'), {
+    locale: getDateLocale(),
+  });
+}
 
 export default function BusinessDetailScreen() {
   const router = useRouter();
+  const { t, i18n: i18nInstance } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const source = mockIncomeSources.find(s => s.id === id);
+  const insets = useSafeAreaInsets();
+  const { isDark } = useTheme();
+  const colors = getColors(isDark);
 
   const [showTransactionForm, setShowTransactionForm] = useState(false);
-  const [transactionType, setTransactionType] = useState<'income' | 'expense'>('income');
+  const [transactionType, setTransactionType] = useState<TxnType>('income');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
-  const { width } = Dimensions.get('window');
+  const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
+  const [txnDate, setTxnDate] = useState(todayKey);
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  /** Transaction being edited; null means the sheet is adding a new one. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [initialForm, setInitialForm] = useState<TxnForm | null>(null);
+  const [pnlMonth, setPnlMonth] = useState(() => monthKey(new Date()));
+  const [isSaving, setIsSaving] = useState(false);
 
-  if (!source) {
+  const fetchAll = useBusinessStore((state) => state.fetchAll);
+  const setSelectedBusiness = useBusinessStore((state) => state.setSelectedBusiness);
+  const createTransaction = useBusinessStore((state) => state.createTransaction);
+  const updateTransaction = useBusinessStore((state) => state.updateTransaction);
+  const deleteTransaction = useBusinessStore((state) => state.deleteTransaction);
+  const businesses = useBusinessStore((state) => state.businesses);
+  const isLoading = useBusinessStore((state) => state.isLoading);
+  const error = useBusinessStore((state) => state.error);
+
+  const business = useSelectedBusiness();
+  const transactions = useBusinessTransactions(id);
+  const pnl = useBusinessMonthlyPnL(id, pnlMonth);
+  const { categories } = useCategories();
+
+  const categoryNames = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories],
+  );
+  const categoryLabel = (catId: string | undefined): string =>
+    (catId && categoryNames.get(catId)) || t('common.uncategorized');
+
+  const expenseCategories = useMemo(
+    () => categories.filter((c) => c.parent_id === BUSINESS_EXPENSE_PARENT_ID),
+    [categories],
+  );
+  const incomeCategories = useMemo(
+    () => categories.filter((c) => c.parent_id === BUSINESS_INCOME_PARENT_ID),
+    [categories],
+  );
+
+  const { format } = useCurrency();
+  const formatCurrency = (value: number) => format(Math.abs(value));
+
+  // Statement export: period picked in the sheet, this source only. "This
+  // month" is the calendar month; the switcher's month is offered separately.
+  const { isExporting, exportNow } = useStatementExport();
+  const handleExport = useCallback((period: StatementPeriod) => {
+    if (!id) return;
+    void exportNow(() => {
+      const state = useBusinessStore.getState();
+      return {
+        businesses: state.businesses,
+        transactions: state.transactions,
+        categories,
+        period,
+        formatCurrency: format,
+        generatedAt: new Date(),
+        scope: id,
+      };
+    });
+  }, [exportNow, id, categories, format]);
+  const statementExtraOptions = useMemo<StatementPeriodOption[] | undefined>(
+    () =>
+      pnlMonth === monthKey(new Date())
+        ? undefined
+        : [
+            {
+              key: 'selected-month',
+              title: t('hisaab.detail.selectedMonth', { month: monthLabel(pnlMonth) }),
+              period: monthPeriod(pnlMonth),
+            },
+          ],
+    // The language keys the memo so the label and period follow a switch.
+    [pnlMonth, t, i18nInstance.language],
+  );
+
+  // The list follows the month switcher, newest first — same filter as the P&L.
+  const monthTransactions = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.date.startsWith(pnlMonth))
+        .sort((a, b) =>
+          a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date),
+        ),
+    [transactions, pnlMonth],
+  );
+
+  const currentForm: TxnForm = {
+    type: transactionType,
+    amount,
+    description,
+    categoryId,
+    date: txnDate,
+  };
+  const isDirty = initialForm ? !formsEqual(initialForm, currentForm) : false;
+
+  const closeForm = useCallback(() => {
+    setShowTransactionForm(false);
+    setShowDatePicker(false);
+    setEditingId(null);
+    setInitialForm(null);
+  }, []);
+
+  const handleRequestClose = () => {
+    if (!isDirty || isSaving) {
+      if (!isSaving) closeForm();
+      return;
+    }
+    Alert.alert(t('common.discardChangesTitle'), t('common.unsavedEditsBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.discard'), style: 'destructive', onPress: closeForm },
+    ]);
+  };
+
+  useEffect(() => {
+    fetchAll();
+  }, [fetchAll]);
+
+  // Sync selection with the route param
+  useEffect(() => {
+    setSelectedBusiness(id ?? null);
+    return () => setSelectedBusiness(null);
+  }, [id, setSelectedBusiness]);
+
+  // Fall back to a direct lookup if selection hasn't propagated yet
+  const businessFallback = businesses.find((b) => b.id === id) ?? null;
+  const source = business ?? businessFallback;
+
+  if (isLoading && !source) {
     return (
-      <View className="flex-1 items-center justify-center bg-background">
-        <Text className="text-foreground">Source not found</Text>
-        <Button onPress={() => router.back()} className="mt-4">
-          <Text className="text-primary-foreground">Go Back</Text>
-        </Button>
+      <View className="flex-1 items-center justify-center bg-background gap-3">
+        <ActivityIndicator size="small" color={colors['muted-foreground']} />
+        <Text className="font-sans text-[13px] text-muted-foreground">{t('hisaab.detail.loading')}</Text>
       </View>
     );
   }
 
-  const transactions = mockSourceTransactions.filter(t => t.sourceId === source.id);
+  if (!source) {
+    return (
+      <View className="flex-1 items-center justify-center bg-background px-6">
+        {error ? (
+          <>
+            <Text className="text-[15px] font-sans-medium text-foreground">
+              {t('hisaab.detail.loadFailed')}
+            </Text>
+            <Text className="font-sans text-[13px] text-muted-foreground text-center mt-1 mb-4">
+              {error}
+            </Text>
+            <TouchableOpacity
+              onPress={() => fetchAll()}
+              activeOpacity={0.8}
+              className="px-5 h-10 md:h-11 items-center justify-center bg-primary rounded-full"
+            >
+              <Text className="text-sm font-sans-semibold text-primary-foreground">{t('common.retry')}</Text>
+            </TouchableOpacity>
+          </>
+        ) : (
+          <>
+            <Text className="text-[15px] font-sans-medium text-foreground mb-4">
+              {t('hisaab.detail.notFound')}
+            </Text>
+            <TouchableOpacity
+              onPress={() => router.back()}
+              activeOpacity={0.8}
+              className="px-5 h-10 md:h-11 items-center justify-center bg-secondary rounded-full"
+            >
+              <Text className="text-sm font-sans-semibold text-foreground">{t('common.goBack')}</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+    );
+  }
 
-  const sourceTypeLabels: Record<IncomeSource['type'], string> = {
-    salary: 'Salary',
-    business: 'Business',
-    freelance: 'Freelance',
-    investment: 'Investment',
-    other: 'Other',
-  };
+  const availableCategories =
+    transactionType === 'income' ? incomeCategories : expenseCategories;
 
-  const formatCurrency = (value: number) => 
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Math.abs(value));
-
-  // Calculate totals
-  const totalIncome = transactions
-    .filter(t => t.type === 'income')
-    .reduce((sum, t) => sum + t.amount, 0);
-  
-  const totalExpense = transactions
-    .filter(t => t.type === 'expense')
-    .reduce((sum, t) => sum + t.amount, 0);
-
-  const netProfit = totalIncome - totalExpense;
-
-  const handleOpenForm = (type: 'income' | 'expense') => {
-    setTransactionType(type);
-    setAmount('');
-    setDescription('');
+  const openForm = (form: TxnForm, txnId: string | null) => {
+    setTransactionType(form.type);
+    setAmount(form.amount);
+    setDescription(form.description);
+    setCategoryId(form.categoryId);
+    setTxnDate(form.date);
+    setEditingId(txnId);
+    setInitialForm(form);
     setShowTransactionForm(true);
   };
 
-  const handleSubmitTransaction = () => {
-    // TODO: Add transaction logic
-    console.log('New transaction:', { type: transactionType, amount, description });
-    setShowTransactionForm(false);
+  const handleOpenForm = (type: TxnType) => {
+    openForm({ type, amount: '', description: '', categoryId: undefined, date: todayKey() }, null);
   };
 
+  const handleOpenEdit = (txn: BusinessTransaction) => {
+    openForm(
+      {
+        type: txn.type,
+        amount: String(txn.amount),
+        description: txn.description,
+        categoryId: txn.categoryId,
+        date: txn.date,
+      },
+      txn.id,
+    );
+  };
+
+  const handleChangeType = (type: TxnType) => {
+    if (type === transactionType) return;
+    setTransactionType(type);
+    // Income and expense categories are disjoint subtrees.
+    setCategoryId(undefined);
+  };
+
+  const handleSubmitTransaction = () => {
+    const parsed = parseFloat(amount);
+    if (!amount || Number.isNaN(parsed) || parsed <= 0) return;
+    const fallbackDescription =
+      transactionType === 'income' ? t('common.income') : t('common.expense');
+
+    let request: Promise<unknown>;
+    if (editingId && initialForm) {
+      // Send only what changed, so an untouched date keeps its time of day.
+      const patch: UpdateBusinessTransactionInput = {};
+      if (transactionType !== initialForm.type) patch.type = transactionType;
+      if (parsed !== (parseFloat(initialForm.amount) || 0)) patch.amount = parsed;
+      if (description.trim() !== initialForm.description.trim()) {
+        patch.description = description.trim() || fallbackDescription;
+      }
+      if ((categoryId ?? '') !== (initialForm.categoryId ?? '')) patch.categoryId = categoryId ?? '';
+      if (txnDate !== initialForm.date) patch.date = txnDate;
+      if (Object.keys(patch).length === 0) {
+        closeForm();
+        return;
+      }
+      request = updateTransaction(editingId, patch);
+    } else {
+      request = createTransaction({
+        businessId: source.id,
+        description: description.trim() || fallbackDescription,
+        amount: parsed,
+        type: transactionType,
+        date: txnDate,
+        categoryId,
+      });
+    }
+
+    setIsSaving(true);
+    request
+      .then(closeForm)
+      .catch((err: unknown) => {
+        console.error('[Business] Save transaction failed:', err);
+        Alert.alert(
+          t('common.couldntSave'),
+          err instanceof Error ? err.message : t('common.pleaseTryAgain'),
+        );
+      })
+      .finally(() => setIsSaving(false));
+  };
+
+  const handleDeleteTransaction = () => {
+    if (!editingId) return;
+    const targetId = editingId;
+    Alert.alert(t('hisaab.detail.deleteTitle'), t('common.cannotUndo'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('common.delete'),
+        style: 'destructive',
+        onPress: () => {
+          setIsSaving(true);
+          deleteTransaction(targetId)
+            .then(closeForm)
+            .catch((err: unknown) => {
+              console.error('[Business] Delete transaction failed:', err);
+              Alert.alert(
+                t('common.couldntDelete'),
+                err instanceof Error ? err.message : t('common.pleaseTryAgain'),
+              );
+            })
+            .finally(() => setIsSaving(false));
+        },
+      },
+    ]);
+  };
+
+  const pnlByCategoryEntries = Object.entries(pnl.byCategory).sort(
+    (a, b) => b[1] - a[1],
+  );
+
+  const isSubmitDisabled = !amount || parseFloat(amount) <= 0 || isSaving;
+
   return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top', 'bottom']}>
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
       {/* Header */}
-      <View className="px-4 py-3 flex-row items-center gap-3 border-b border-border/50 sticky top-0 z-10 bg-background/95 backdrop-blur-md">
-        <TouchableOpacity 
+      <View className={cn('px-3 h-14 flex-row items-center gap-1', CONTENT_COLUMN_CLASS)}>
+        <TouchableOpacity
           onPress={() => router.back()}
-          className="p-2 -ml-2 rounded-full active:bg-muted"
+          activeOpacity={0.6}
+          accessibilityLabel={t('common.goBack')}
+          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
         >
           <Icon as={ArrowLeft} size={22} className="text-foreground" />
         </TouchableOpacity>
-        <View className="flex-1">
-          <Text className="text-lg font-semibold text-foreground" numberOfLines={1}>{source.name}</Text>
-          <Text className="text-xs text-muted-foreground">{sourceTypeLabels[source.type]}</Text>
+        <View className="flex-1 px-1">
+          <Text className="text-[17px] font-sans-semibold text-foreground" numberOfLines={1}>
+            {source.name}
+          </Text>
+          <Text className="font-sans text-[12px] text-muted-foreground" numberOfLines={1}>
+            {getTypeLabel(source.type)}
+          </Text>
         </View>
-        <TouchableOpacity className="p-2 rounded-full active:bg-muted">
-          <Icon as={FileText} size={20} className="text-muted-foreground" />
-        </TouchableOpacity>
-        <TouchableOpacity className="p-2 -mr-2 rounded-full active:bg-muted">
-          <Icon as={BarChart3} size={20} className="text-muted-foreground" />
-        </TouchableOpacity>
+        <StatementExportButton
+          onSelectPeriod={handleExport}
+          isExporting={isExporting}
+          extraOptions={statementExtraOptions}
+        />
       </View>
 
       <View className="flex-1 relative">
-        <ScrollView 
-            className="flex-1" 
-            contentContainerClassName="pb-32 px-4"
-            showsVerticalScrollIndicator={false}
+        <ScrollView
+          className={cn('flex-1', CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="px-5"
+          contentContainerStyle={{ paddingBottom: ACTION_BAR_HEIGHT + insets.bottom + 24 }}
+          showsVerticalScrollIndicator={false}
         >
-            <View className="py-4">
-                <Text className="text-sm font-medium text-muted-foreground mb-3 text-center">Transaction History</Text>
+          {/* Month switcher */}
+          <View className="mt-2 flex-row items-center justify-between mb-2 px-1">
+            <Text className={MICRO_LABEL}>{t('hisaab.detail.thisMonth')}</Text>
+            <View className="flex-row items-center">
+              <TouchableOpacity
+                onPress={() => setPnlMonth((m) => shiftMonth(m, -1))}
+                activeOpacity={0.6}
+                accessibilityLabel={t('common.previousMonth')}
+                className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
+              >
+                <Icon as={ChevronLeft} size={16} className="text-muted-foreground" />
+              </TouchableOpacity>
+              <Text className="font-mono text-[12px] tabular-nums text-muted-foreground w-28 text-center">
+                {monthLabel(pnlMonth)}
+              </Text>
+              <TouchableOpacity
+                onPress={() => setPnlMonth((m) => shiftMonth(m, 1))}
+                activeOpacity={0.6}
+                accessibilityLabel={t('common.nextMonth')}
+                className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
+              >
+                <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+              </TouchableOpacity>
             </View>
-            
-            {transactions.length > 0 ? (
-                <View className="gap-3">
-                    {transactions.map((transaction) => {
-                        const isIncome = transaction.type === 'income';
-                        return (
-                            <View 
-                                key={transaction.id}
-                                className={cn(
-                                    "flex-row px-2",
-                                    isIncome ? 'justify-start' : 'justify-end'
-                                )}
-                            >
-                                <View 
-                                    className={cn(
-                                        "max-w-[85%] rounded-[20px] p-4 shadow-sm",
-                                        isIncome 
-                                            ? 'bg-green-500/10 rounded-tl-sm' 
-                                            : 'bg-red-500/10 rounded-tr-sm'
-                                    )}
-                                >
-                                    <View className="flex-row items-center gap-3">
-                                        <View className={cn(
-                                            "w-8 h-8 rounded-full items-center justify-center shrink-0",
-                                            isIncome 
-                                            ? 'bg-green-500/20' 
-                                            : 'bg-red-500/20'
-                                        )}>
-                                            <Icon as={isIncome ? ArrowDownLeft : ArrowUpRight} size={14} className={isIncome ? 'text-green-500' : 'text-red-500'} />
-                                        </View>
-                                        <View className="flex-1 min-w-0">
-                                            <Text className="font-medium text-base text-foreground">{transaction.description}</Text>
-                                            <Text className="text-xs text-muted-foreground mt-0.5">{transaction.date}</Text>
-                                        </View>
-                                        <Text className={cn(
-                                            "font-bold text-base tabular-nums ml-2",
-                                            isIncome ? 'text-green-500' : 'text-red-500'
-                                        )}>
-                                            {isIncome ? '+' : '-'}{formatCurrency(transaction.amount)}
-                                        </Text>
-                                    </View>
-                                </View>
-                            </View>
-                        );
-                    })}
-                </View>
-            ) : (
-                <View className="py-12 items-center justify-center gap-1">
-                    <Text className="text-muted-foreground">No transactions yet</Text>
-                    <Text className="text-sm text-muted-foreground">Add your first transaction for this source</Text>
-                </View>
-            )}
+          </View>
+
+          {/* Summary — hairline-divided columns */}
+          <View className="flex-row bg-card rounded-2xl border border-border">
+            <View className="flex-1 px-3 py-3">
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.income')}</Text>
+              <Text
+                className="font-mono text-[14px] tabular-nums text-success"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                +{formatCurrency(pnl.income)}
+              </Text>
+            </View>
+            <View className="flex-1 px-3 py-3 border-l border-border">
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.spent')}</Text>
+              <Text
+                className="font-mono text-[14px] tabular-nums text-foreground"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                -{formatCurrency(pnl.expenses)}
+              </Text>
+            </View>
+            <View className="flex-1 px-3 py-3 border-l border-border">
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.net')}</Text>
+              <Text
+                className={cn(
+                  'font-mono text-[14px] tabular-nums',
+                  pnl.net < 0 ? 'text-expense' : 'text-foreground',
+                )}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {pnl.net < 0 ? '-' : ''}
+                {formatCurrency(pnl.net)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Transactions for the selected month */}
+          <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>{t('hisaab.detail.transactions')}</Text>
+
+          {monthTransactions.length > 0 ? (
+            <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {monthTransactions.map((transaction, index) => {
+                const isIncome = transaction.type === 'income';
+                return (
+                  <TouchableOpacity
+                    key={transaction.id}
+                    onPress={() => handleOpenEdit(transaction)}
+                    activeOpacity={0.6}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('common.editItemA11y', { name: transaction.description })}
+                    className={cn(
+                      'px-4 py-3.5 flex-row items-center gap-3',
+                      index > 0 && 'border-t border-border',
+                    )}
+                  >
+                    <View className="w-10 h-10 rounded-xl bg-secondary items-center justify-center">
+                      <Icon
+                        as={isIncome ? ArrowDownLeft : ArrowUpRight}
+                        size={18}
+                        className={isIncome ? 'text-success' : 'text-expense'}
+                      />
+                    </View>
+                    <View className="flex-1 min-w-0">
+                      <Text
+                        className="text-[15px] font-sans-medium text-foreground"
+                        numberOfLines={1}
+                      >
+                        {transaction.description}
+                      </Text>
+                      <Text className="font-sans text-[13px] text-muted-foreground mt-0.5" numberOfLines={1}>
+                        <Text className="font-mono tabular-nums">{transaction.date}</Text>
+                        {transaction.categoryId
+                          ? ` · ${categoryLabel(transaction.categoryId)}`
+                          : ''}
+                      </Text>
+                    </View>
+                    <Text
+                      className={cn(
+                        'font-mono text-[14px] tabular-nums',
+                        isIncome ? 'text-success' : 'text-expense',
+                      )}
+                    >
+                      {isIncome ? '+' : '-'}
+                      {formatCurrency(transaction.amount)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : (
+            <View className="bg-card rounded-2xl border border-border px-4 py-8 items-center gap-1">
+              <Text className="text-[15px] font-sans-medium text-foreground">
+                {t('hisaab.detail.emptyMonth', { month: monthLabel(pnlMonth) })}
+              </Text>
+              <Text className="font-sans text-[13px] text-muted-foreground text-center">
+                {transactions.length > 0
+                  ? t('hisaab.detail.emptySwitch')
+                  : t('hisaab.detail.emptyFirst')}
+              </Text>
+            </View>
+          )}
+
+          {/* Expense breakdown by category */}
+          {pnlByCategoryEntries.length > 0 && (
+            <>
+              <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>{t('hisaab.detail.byCategory')}</Text>
+              <View className="bg-card rounded-2xl border border-border overflow-hidden">
+                {pnlByCategoryEntries.map(([cat, value], index) => (
+                  <View
+                    key={cat}
+                    className={cn(
+                      'px-4 py-3 flex-row items-center justify-between gap-3',
+                      index > 0 && 'border-t border-border',
+                    )}
+                  >
+                    <Text className="font-sans flex-1 text-[13px] text-muted-foreground" numberOfLines={1}>
+                      {categoryLabel(cat)}
+                    </Text>
+                    <Text className="font-mono text-[14px] tabular-nums text-foreground">
+                      -{formatCurrency(value)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
         </ScrollView>
 
-        {/* Floating Bottom Action Bar */}
-        <View className="absolute bottom-0 left-0 right-0 bg-card border-t border-border pt-2 pb-safe-offset-4 shadow-lg" style={{ paddingBottom: Platform.OS === 'ios' ? 34 : 16 }}>
-             
-             {/* Net Profit Banner */}
-             <View className={cn(
-                "mx-4 mt-2 rounded-xl p-3 mb-3 flex-row items-center justify-between",
-                netProfit > 0 
-                    ? 'bg-green-500/10 border border-green-500/20' 
-                    : netProfit < 0 
-                        ? 'bg-red-500/10 border border-red-500/20'
-                        : 'bg-muted border border-border/50'
-            )}>
-                <Text className="text-sm font-medium text-foreground">
-                    {netProfit > 0 ? 'Net Profit' : 
-                     netProfit < 0 ? 'Net Loss' : 'Break Even'}
-                </Text>
-                <Text className={cn(
-                    "text-lg font-bold tabular-nums",
-                    netProfit > 0 ? 'text-green-500' : 
-                    netProfit < 0 ? 'text-red-500' : 'text-muted-foreground'
-                )}>
-                    {netProfit >= 0 ? '+' : '-'}{formatCurrency(netProfit)}
-                </Text>
-            </View>
-
-            {/* Action Buttons */}
-            <View className="px-4 flex-row gap-3">
-                <TouchableOpacity
-                    onPress={() => handleOpenForm('income')}
-                    activeOpacity={0.8}
-                    className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-xl bg-green-500/10 border border-green-500/20 active:bg-green-500/20"
-                >
-                    <Icon as={ArrowDownLeft} size={18} className="text-green-500" />
-                    <Text className="text-green-500 font-medium">Income</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                    onPress={() => handleOpenForm('expense')}
-                    activeOpacity={0.8}
-                    className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-xl bg-red-500/10 border border-red-500/20 active:bg-red-500/20"
-                >
-                    <Icon as={ArrowUpRight} size={18} className="text-red-500" />
-                    <Text className="text-red-500 font-medium">Expense</Text>
-                </TouchableOpacity>
-            </View>
+        {/* Pinned bottom action bar */}
+        <View
+          className="absolute bottom-0 left-0 right-0 bg-background border-t border-border pt-3"
+          style={{ paddingBottom: insets.bottom + 12 }}
+        >
+          <View className={cn('px-5 flex-row gap-3', CONTENT_COLUMN_CLASS)}>
+            <TouchableOpacity
+              onPress={() => handleOpenForm('income')}
+              activeOpacity={0.7}
+              className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
+            >
+              <Icon as={ArrowDownLeft} size={18} className="text-success" />
+              <Text className="text-[15px] font-sans-semibold text-foreground">{t('common.income')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => handleOpenForm('expense')}
+              activeOpacity={0.7}
+              className="flex-1 flex-row items-center justify-center gap-2 h-12 rounded-full bg-secondary"
+            >
+              <Icon as={ArrowUpRight} size={18} className="text-expense" />
+              <Text className="text-[15px] font-sans-semibold text-foreground">{t('common.expense')}</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </View>
 
-      {/* Transaction Form Bottom Sheet */}
-      <AddTransactionSheet 
-        isOpen={showTransactionForm} 
-        onClose={() => setShowTransactionForm(false)}
-        title={transactionType === 'income' ? 'Add Income' : 'Add Expense'}
+      {/* Transaction Form Bottom Sheet (add + edit) */}
+      <AddTransactionSheet
+        isOpen={showTransactionForm}
+        onClose={handleRequestClose}
+        title={
+          editingId
+            ? t('hisaab.detail.editTransaction')
+            : transactionType === 'income'
+              ? t('hisaab.detail.addIncome')
+              : t('hisaab.detail.addExpense')
+        }
       >
-        <ScrollView className="px-5 max-h-[80vh]">
-          {/* Amount Display */}
-          <View className={cn(
-            "items-center justify-center py-6 rounded-xl mb-4 border",
-            transactionType === 'income' 
-              ? 'bg-green-500/10 border-green-500/20' 
-              : 'bg-red-500/10 border-red-500/20'
-          )}>
-            <Text className="text-sm text-muted-foreground mb-1">Amount</Text>
-            <Text className={cn(
-              "text-4xl font-bold tabular-nums",
-              transactionType === 'income' ? 'text-green-500' : 'text-red-500'
-            )}>
-              ${amount || '0'}
-            </Text>
-          </View>
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View className="px-5">
+            {/* Type toggle (edit only — add mode is picked by the button pressed) */}
+            {editingId && (
+              <View className="flex-row bg-secondary rounded-full p-1 mb-4">
+                {(['income', 'expense'] as const).map((type) => {
+                  const isActive = transactionType === type;
+                  return (
+                    <TouchableOpacity
+                      key={type}
+                      onPress={() => handleChangeType(type)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: isActive }}
+                      className={cn(
+                        'flex-1 h-9 md:h-11 rounded-full items-center justify-center',
+                        isActive && 'bg-card',
+                      )}
+                    >
+                      <Text
+                        className={cn(
+                          'text-[14px] font-sans-medium',
+                          isActive
+                            ? type === 'income'
+                              ? 'text-success'
+                              : 'text-expense'
+                            : 'text-muted-foreground',
+                        )}
+                      >
+                        {type === 'income' ? t('common.income') : t('common.expense')}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            )}
 
-          {/* Description Input */}
-          <View className="mb-4">
-             <Text className="text-sm font-medium text-muted-foreground mb-2">Description (optional)</Text>
-             <TextInput 
-                placeholder="What's this for?"
-                placeholderTextColor="#94a3b8"
+            {/* Amount display */}
+            <View className="items-center justify-center py-6 rounded-2xl mb-5 bg-secondary">
+              <Text className={cn(MICRO_LABEL, 'mb-2')}>{t('common.amount')}</Text>
+              <Text
+                className={cn(
+                  'font-mono text-[34px] tabular-nums',
+                  transactionType === 'income' ? 'text-success' : 'text-expense',
+                )}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {transactionType === 'income' ? '+' : '-'}
+                {formatCurrency(parseFloat(amount) || 0)}
+              </Text>
+            </View>
+
+            {/* Date */}
+            <View className="mb-5">
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('common.date')}</Text>
+              <TouchableOpacity
+                onPress={() => setShowDatePicker(true)}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel={t('common.dateA11y', { date: dateLabel(txnDate) })}
+                className="w-full bg-secondary rounded-xl h-11 px-4 flex-row items-center gap-2.5"
+              >
+                <Icon as={Calendar} size={16} className="text-muted-foreground" />
+                <Text className="font-sans text-[15px] text-foreground">{dateLabel(txnDate)}</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Description input */}
+            <View className="mb-5">
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('hisaab.detail.descriptionOptional')}</Text>
+              <TextInput
+                placeholder={t('hisaab.detail.descriptionPlaceholder')}
+                placeholderClassName="text-muted-foreground"
                 value={description}
                 onChangeText={setDescription}
-                className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-medium"
-             />
-          </View>
+                className="font-sans w-full bg-secondary rounded-xl h-11 px-4 text-[15px] text-foreground"
+              />
+            </View>
 
-          {/* Numeric Keypad */}
-          <NumericKeypad value={amount} onChange={setAmount} />
+            {/* Category chips */}
+            <View className="mb-5">
+              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('common.category')}</Text>
+              <View className="flex-row flex-wrap gap-2">
+                {availableCategories.map((cat) => {
+                  const isSelected = categoryId === cat.id;
+                  return (
+                    <TouchableOpacity
+                      key={cat.id}
+                      onPress={() => setCategoryId((prev) => (prev === cat.id ? undefined : cat.id))}
+                      activeOpacity={0.7}
+                      className={cn(
+                        'rounded-full px-3 h-9 md:h-11 items-center justify-center',
+                        isSelected ? 'bg-primary' : 'bg-secondary',
+                      )}
+                    >
+                      <Text
+                        className={cn(
+                          'text-[14px] font-sans-medium',
+                          isSelected ? 'text-primary-foreground' : 'text-foreground',
+                        )}
+                      >
+                        {cat.name}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
 
-          {/* Submit Button */}
-          <View className="mt-6 mb-8">
-            <Button
-              size="lg"
-              onPress={handleSubmitTransaction}
-              disabled={!amount || parseFloat(amount) <= 0}
-              className={cn(
-                  "opacity-100",
-                  (!amount || parseFloat(amount) <= 0) && "opacity-50"
+            {/* Numeric Keypad */}
+            <NumericKeypad value={amount} onChange={setAmount} />
+
+            {/* Submit (+ delete when editing) */}
+            <View className="mt-6 mb-8 gap-3">
+              <TouchableOpacity
+                onPress={handleSubmitTransaction}
+                disabled={isSubmitDisabled}
+                activeOpacity={0.8}
+                className={cn(
+                  'bg-primary rounded-full h-12 items-center justify-center',
+                  isSubmitDisabled && 'opacity-50',
+                )}
+              >
+                <Text className="text-[15px] text-primary-foreground font-sans-semibold">
+                  {isSaving
+                    ? t('common.saving')
+                    : editingId
+                      ? t('common.saveChanges')
+                      : transactionType === 'income'
+                        ? t('hisaab.detail.confirmIncome')
+                        : t('hisaab.detail.confirmExpense')}
+                </Text>
+              </TouchableOpacity>
+              {editingId && (
+                <TouchableOpacity
+                  onPress={handleDeleteTransaction}
+                  disabled={isSaving}
+                  activeOpacity={0.8}
+                  className={cn(
+                    'bg-secondary rounded-full h-12 items-center justify-center',
+                    isSaving && 'opacity-50',
+                  )}
+                >
+                  <Text className="text-[15px] text-expense font-sans-semibold">
+                    {t('hisaab.detail.deleteTransaction')}
+                  </Text>
+                </TouchableOpacity>
               )}
-            >
-              <Text className="text-primary-foreground font-medium">
-                {transactionType === 'income' ? 'Confirm Income' : 'Confirm Expense'}
-              </Text>
-            </Button>
+            </View>
           </View>
-        </ScrollView>
+        </KeyboardAvoidingView>
+
+        <DateTimePickerModal
+          isVisible={showDatePicker}
+          mode="date"
+          date={parseISO(txnDate)}
+          isDarkModeEnabled={isDark}
+          display={Platform.OS === 'ios' ? 'inline' : 'default'}
+          onConfirm={(selected) => {
+            setShowDatePicker(false);
+            setTxnDate(formatDateFns(selected, 'yyyy-MM-dd'));
+          }}
+          onCancel={() => setShowDatePicker(false)}
+        />
       </AddTransactionSheet>
     </SafeAreaView>
   );
