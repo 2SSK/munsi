@@ -160,12 +160,6 @@
       "emailSupport": "Email support",
       "faq": "Frequently asked"
     },
-    "components": {
-      "title": "Components",
-      "comingSoon": "Coming soon",
-      "previewTitle": "Component library preview",
-      "previewBody": "We're preparing a catalog of reusable UI components. Check back soon to explore previews, usage guidelines, and customization options tailored for mobile platforms."
-    },
     "categories": {
       "title": "Categories",
       "addCategory": "Add category",

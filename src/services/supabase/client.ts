@@ -1,8 +1,13 @@
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { createClient, processLock } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import type { Database } from '@/types/database.types';
 import { resolveSupabaseConfig } from './config';
+import { installWebCryptoShim } from './webCryptoShim';
+
+// Before the client exists: PKCE needs secure random values and SHA-256,
+// which Hermes lacks (otherwise supabase-js falls back to Math.random/plain).
+installWebCryptoShim();
 
 // Each var is read by direct member access so Expo inlines it at build time.
 // MCP vars, when present, route through the MCP proxy in staging/production.
@@ -41,9 +46,6 @@ export const supabase = createClient<Database>(
       flowType: 'pkce',
       // Unchanged since 2.26 so stored sessions survive the upgrade.
       storageKey: 'munsi-auth',
-      // In-process lock (RN has no Web Locks API): serialises token refreshes
-      // between the auto-refresh timer and foreground getSession() calls.
-      lock: processLock,
     },
   }
 );
