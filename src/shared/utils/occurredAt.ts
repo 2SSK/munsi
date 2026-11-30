@@ -32,6 +32,16 @@ export function occurredDate(value: string): Date {
   return new Date(value);
 }
 
+/**
+ * Local midnight of the calendar day of an instant or date key. Use this —
+ * never `new Date(key)`, which is UTC midnight — when comparing a
+ * `Transaction.date` against local month/day boundaries.
+ */
+export function dayStart(value: string): Date {
+  const [y, m, d] = localDateKey(value).split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
 /** Value to write to `occurred_at`: a full ISO instant. */
 export function toOccurredAt(value: string): string {
   return DATE_KEY.test(value) ? occurredDate(value).toISOString() : value;

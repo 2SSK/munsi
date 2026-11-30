@@ -21,6 +21,7 @@
  * ```
  */
 
+import { dayStart } from '@/shared/utils/occurredAt';
 import { formatCurrency, formatCurrencyCompact } from '@/shared/utils/formatters';
 import type { Transaction, TransactionGroup, MonthlyStats } from '../types';
 import type { Account } from '@/types';
@@ -284,7 +285,7 @@ export function groupTransactionsByMonth(
   const groups = new Map<string, Transaction[]>();
   
   for (const transaction of transactions) {
-    const date = new Date(transaction.date);
+    const date = dayStart(transaction.date);
     const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
     const existing = groups.get(key) || [];
     groups.set(key, [...existing, transaction]);
@@ -364,7 +365,7 @@ export function calculateMonthlyStats(
   const { start, end } = getMonthBoundaries(month);
   
   const monthTransactions = transactions.filter(t => {
-    const date = new Date(t.date);
+    const date = dayStart(t.date);
     return date >= start && date <= end;
   });
   
@@ -494,11 +495,11 @@ export function filterByDateRange(
   startDate: string,
   endDate: string
 ): Transaction[] {
-  const start = new Date(startDate);
-  const end = new Date(endDate);
+  const start = dayStart(startDate);
+  const end = dayStart(endDate);
   
   return transactions.filter(t => {
-    const date = new Date(t.date);
+    const date = dayStart(t.date);
     return date >= start && date <= end;
   });
 }

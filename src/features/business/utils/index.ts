@@ -27,6 +27,7 @@
  * ```
  */
 
+import { dayStart } from '@/shared/utils/occurredAt';
 import i18n from '@/i18n';
 import {
   formatCurrency as formatCurrencyShared,
@@ -284,8 +285,8 @@ export function calculateSingleBusinessStats(
   
   let averageMonthly = 0;
   if (sortedTransactions.length >= 2) {
-    const firstDate = new Date(sortedTransactions[0].date);
-    const lastDate = new Date(sortedTransactions[sortedTransactions.length - 1].date);
+    const firstDate = dayStart(sortedTransactions[0].date);
+    const lastDate = dayStart(sortedTransactions[sortedTransactions.length - 1].date);
     const monthsDiff = 
       (lastDate.getFullYear() - firstDate.getFullYear()) * 12 +
       (lastDate.getMonth() - firstDate.getMonth()) + 1;
@@ -301,12 +302,12 @@ export function calculateSingleBusinessStats(
   const lastMonthEnd = new Date(now.getFullYear(), now.getMonth(), 0);
 
   const thisMonthIncome = businessTransactions
-    .filter((t) => t.type === 'income' && new Date(t.date) >= thisMonthStart)
+    .filter((t) => t.type === 'income' && dayStart(t.date) >= thisMonthStart)
     .reduce((sum, t) => sum + t.amount, 0);
 
   const lastMonthIncome = businessTransactions
     .filter((t) => {
-      const date = new Date(t.date);
+      const date = dayStart(t.date);
       return t.type === 'income' && date >= lastMonthStart && date <= lastMonthEnd;
     })
     .reduce((sum, t) => sum + t.amount, 0);
@@ -420,7 +421,7 @@ export function calculateMonthlyPnL(
   for (const txn of transactions) {
     if (txn.businessId !== businessId) continue;
 
-    const d = new Date(txn.date);
+    const d = dayStart(txn.date);
     if (d < monthStart || d > monthEnd) continue;
 
     if (txn.type === 'income') {

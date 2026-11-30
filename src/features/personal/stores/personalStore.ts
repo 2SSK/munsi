@@ -18,7 +18,7 @@
  */
 
 import type { LucideIcon } from 'lucide-react-native';
-import { localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
+import { dayStart, localDateKey, toOccurredAt } from '@/shared/utils/occurredAt';
 import { useMemo } from 'react';
 import { create } from 'zustand';
 import i18n from '@/i18n';
@@ -1349,7 +1349,7 @@ export function useMonthlyTransactions(): Transaction[] {
       const monthEnd = new Date(year, month, 0);
 
       return transactions.filter((t) => {
-        const date = new Date(t.date);
+        const date = dayStart(t.date);
         return date >= monthStart && date <= monthEnd;
       });
     })
@@ -1409,7 +1409,7 @@ function monthlyStatsForMonth(
   const monthEnd = new Date(year, month, 0);
 
   const monthTransactions = transactions.filter((t) => {
-    const date = new Date(t.date);
+    const date = dayStart(t.date);
     return date >= monthStart && date <= monthEnd;
   });
 
@@ -1431,7 +1431,7 @@ export function useCategoryBreakdown(): Record<string, number> {
       const monthEnd = new Date(year, month, 0);
 
       const monthTransactions = transactions.filter((t) => {
-        const date = new Date(t.date);
+        const date = dayStart(t.date);
         return date >= monthStart && date <= monthEnd;
       });
 
@@ -1461,7 +1461,7 @@ export function useFilteredTransactions(): Transaction[] {
         const monthEnd = new Date(year, month, 0);
 
         transactions = transactions.filter((t) => {
-          const date = new Date(t.date);
+          const date = dayStart(t.date);
           return date >= monthStart && date <= monthEnd;
         });
       }
@@ -1550,7 +1550,7 @@ export function useCategorySpending(): CategorySpendingItem[] {
     const monthEnd = new Date(year, month, 0);
 
     const monthTransactions = transactions.filter((t) => {
-      const date = new Date(t.date);
+      const date = dayStart(t.date);
       return date >= monthStart && date <= monthEnd;
     });
 
@@ -1642,7 +1642,7 @@ function transactionsInMonth(
   const monthEnd = new Date(year, month, 0);
 
   return transactions.filter((t) => {
-    const date = new Date(t.date);
+    const date = dayStart(t.date);
     return date >= monthStart && date <= monthEnd;
   });
 }
