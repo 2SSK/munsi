@@ -21,6 +21,7 @@
  * @module features/personal/utils/transactionWindow
  */
 import type { Account, Transaction } from '@/types';
+import { occurredDate } from '@/shared/utils/occurredAt';
 
 /** Months before the current one included in the head window. */
 export const HEAD_WINDOW_EXTRA_MONTHS = 2;
@@ -66,14 +67,17 @@ export function rangeToLoadFor(
 
 const isOptimistic = (t: Transaction) => t.id.startsWith('temp_');
 
-const byDateDesc = (a: Transaction, b: Transaction) =>
-  a.date < b.date ? 1 : a.date > b.date ? -1 : 0;
+/** When it happened: the stored instant, or local noon of the day key. */
+const momentOf = (t: Transaction): number =>
+  (t.occurredAt ? Date.parse(t.occurredAt) : NaN) || occurredDate(t.date).getTime();
+
+const byDateDesc = (a: Transaction, b: Transaction) => momentOf(b) - momentOf(a);
 
 /**
  * Replace the cached rows inside `[from, to)` (to = null → open-ended) with
  * the fetched rows. Rows outside the range and optimistic rows are kept; a
  * fetched id always wins over a cached copy elsewhere. Result is newest first
- * (stable for equal dates, so the server's order within a day is kept).
+ * by time (stable for equal instants).
  */
 export function mergeRange(
   existing: ReadonlyArray<Transaction>,
@@ -96,8 +100,8 @@ export function mergeRange(
 
 /**
  * Insert or replace one row (by id, or by `replaceId` for a temp → server
- * swap) at its newest-first position: the top of its day. Used by writes so
- * they patch the list instead of refetching it.
+ * swap) at its newest-first position by time. Used by writes so they patch
+ * the list instead of refetching it.
  */
 export function upsertTransaction(
   list: ReadonlyArray<Transaction>,
@@ -105,7 +109,7 @@ export function upsertTransaction(
   replaceId: string = row.id
 ): Transaction[] {
   const rest = list.filter((t) => t.id !== replaceId && t.id !== row.id);
-  const index = rest.findIndex((t) => !isOptimistic(t) && t.date <= row.date);
+  const index = rest.findIndex((t) => !isOptimistic(t) && momentOf(t) <= momentOf(row));
   if (index === -1) return [...rest, row];
   return [...rest.slice(0, index), row, ...rest.slice(index)];
 }

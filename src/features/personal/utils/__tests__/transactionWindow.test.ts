@@ -189,3 +189,27 @@ describe('netAfterReplace', () => {
     expect(netAfterReplace({ a1: 60 }, before, before)).toEqual({ a1: 60 });
   });
 });
+
+describe('ordering within a day (by time, not by last write)', () => {
+  const at = (id: string, hhmm: string) => {
+    const [h, m] = hhmm.split(':').map(Number);
+    return tx(id, '2026-11-30', { occurredAt: new Date(2026, 10, 30, h, m).toISOString() });
+  };
+
+  it('places an edited earlier entry below a later one', () => {
+    const list = [at('late', '09:49'), at('early', '09:47')];
+    const edited = { ...at('early', '09:47'), description: 'note' };
+    expect(upsertTransaction(list, edited).map((t) => t.id)).toEqual(['late', 'early']);
+  });
+
+  it('sorts a fetched range newest first by time', () => {
+    const merged = mergeRange([], [at('a', '08:00'), at('c', '21:15'), at('b', '12:30')], '2026-11', null);
+    expect(merged.map((t) => t.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('compares server offsets and Z instants by value', () => {
+    const z = tx('z', '2026-11-30', { occurredAt: '2026-11-30T04:20:00.000Z' });
+    const plus = tx('plus', '2026-11-30', { occurredAt: '2026-11-30T04:10:00+00:00' });
+    expect(mergeRange([], [plus, z], '2026-11', null).map((t) => t.id)).toEqual(['z', 'plus']);
+  });
+});
