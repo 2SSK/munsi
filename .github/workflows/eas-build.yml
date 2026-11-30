@@ -1,18 +1,14 @@
 name: EAS Build
 
-# Store builds on release tags; anything else on demand. Pushes to main no
-# longer queue a development-client build (it burned EAS build minutes on
-# every merge without producing anything that was installed).
+# On demand only. Releases are standalone APKs (preview profile) attached to
+# GitHub Releases, so a tag must not queue a Play Store build.
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       profile:
         description: 'eas.json build profile'
         required: true
-        default: development
+        default: preview
         type: choice
         options:
           - development

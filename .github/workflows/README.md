@@ -5,7 +5,7 @@ One Supabase project (production, `llkyvmrsadrwiawbfcyt`); there is no staging.
 | Workflow | Trigger | What it does |
 |---|---|---|
 | `ci.yml` | every PR; push to `dev`/`main` | `npm ci`, type-check, Jest |
-| `eas-build.yml` | tag `v*` → production build; manual (pick profile) | EAS Android builds (uses EAS credits) |
+| `eas-build.yml` | manual only (pick profile) | EAS Android builds (uses EAS credits) |
 | `supabase-deploy-prod.yml` | manual only | links the project, shows `migration list`, **dry run**, then `db push` |
 | `supabase-functions.yml` | manual only (optionally one function) | deploys Edge Functions (`--no-verify-jwt` for functions marked `verify_jwt: false`) |
 

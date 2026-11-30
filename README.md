@@ -106,6 +106,18 @@ npx eas-cli env:list --environment preview   # verify
 npx eas-cli build --platform android --profile preview
 ```
 
+Builds always run on EAS, never locally. Versions: `app.json` `version` is the
+user-facing version; EAS tracks the Android `versionCode` remotely and bumps it
+on every preview build, so a new APK installs over the old one.
+
+### Releasing
+
+The app is distributed as an APK on GitHub Releases (not Google Play):
+
+1. Merge to `main`, then `npx eas-cli build --platform android --profile preview`.
+2. Download the artifact as `munsi-<version>.apk`.
+3. `gh release create v<version> munsi-<version>.apk --target main --title "Munsi <version>" --notes-file notes.md`.
+
 App icons and splash are generated from one geometry: `scripts/generate-brand-assets.sh` (needs `rsvg-convert` and ImageMagick).
 
 ## Database (Supabase)
