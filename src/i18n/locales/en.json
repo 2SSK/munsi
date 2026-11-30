@@ -411,7 +411,11 @@
       "paymentReceived": "Payment received",
       "paymentSent": "Payment sent",
       "remind": "Remind",
-      "addPhone": "Add phone"
+      "addPhone": "Add phone",
+      "deletePerson": "Delete person",
+      "deletePersonTitle": "Delete {{name}}?",
+      "deletePersonBody_one": "This also deletes their {{count}} entry. It can't be undone.",
+      "deletePersonBody_other": "This also deletes their {{count}} entries. It can't be undone."
     },
     "quickNotes": {
       "payment": "Payment",
@@ -515,7 +519,15 @@
       "footer": "Kept by Munsi ji · Munsi",
       "timestampFormat": "d MMM yyyy, HH:mm",
       "rowDateFormat": "dd MMM"
-    }
+    },
+    "editSource": "Edit income source",
+    "deleteSource": "Delete source",
+    "deleteSourceTitle": "Delete {{name}}?",
+    "deleteSourceBody_one": "This also deletes its {{count}} record. It can't be undone.",
+    "deleteSourceBody_other": "This also deletes its {{count}} records. It can't be undone.",
+    "nameRequiredTitle": "Name required",
+    "nameRequiredBody": "Enter a name for this income source.",
+    "noRecordsYet": "No records yet"
   },
   "accounts": {
     "title": "Accounts",

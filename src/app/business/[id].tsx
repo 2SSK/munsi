@@ -18,6 +18,7 @@ import {
   Calendar,
   ChevronLeft,
   ChevronRight,
+  Pencil,
 } from 'lucide-react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { format as formatDateFns, isToday, isYesterday, parseISO } from 'date-fns';
@@ -35,10 +36,15 @@ import {
   useBusinessTransactions,
   useBusinessMonthlyPnL,
   getTypeLabel,
+  INCOME_SOURCE_TYPES,
   BUSINESS_EXPENSE_PARENT_ID,
   BUSINESS_INCOME_PARENT_ID,
 } from '@/features/business';
-import type { BusinessTransaction, UpdateBusinessTransactionInput } from '@/features/business';
+import type {
+  BusinessTransaction,
+  IncomeSourceType,
+  UpdateBusinessTransactionInput,
+} from '@/features/business';
 import {
   StatementExportButton,
   type StatementPeriodOption,
@@ -135,6 +141,12 @@ export default function BusinessDetailScreen() {
   const createTransaction = useBusinessStore((state) => state.createTransaction);
   const updateTransaction = useBusinessStore((state) => state.updateTransaction);
   const deleteTransaction = useBusinessStore((state) => state.deleteTransaction);
+  const updateBusiness = useBusinessStore((state) => state.updateBusiness);
+  const deleteBusiness = useBusinessStore((state) => state.deleteBusiness);
+  const [showSourceSheet, setShowSourceSheet] = useState(false);
+  const [sourceName, setSourceName] = useState('');
+  const [sourceType, setSourceType] = useState<IncomeSourceType>('salary');
+  const [isSavingSource, setIsSavingSource] = useState(false);
   const businesses = useBusinessStore((state) => state.businesses);
   const isLoading = useBusinessStore((state) => state.isLoading);
   const error = useBusinessStore((state) => state.error);
@@ -247,6 +259,54 @@ export default function BusinessDetailScreen() {
   // Fall back to a direct lookup if selection hasn't propagated yet
   const businessFallback = businesses.find((b) => b.id === id) ?? null;
   const source = business ?? businessFallback;
+
+  const openSourceSheet = useCallback(() => {
+    if (!source) return;
+    setSourceName(source.name);
+    setSourceType(source.type);
+    setShowSourceSheet(true);
+  }, [source]);
+
+  const handleSaveSource = useCallback(() => {
+    if (!source) return;
+    const name = sourceName.trim();
+    if (!name) {
+      Alert.alert(t('hisaab.nameRequiredTitle'), t('hisaab.nameRequiredBody'));
+      return;
+    }
+    setIsSavingSource(true);
+    updateBusiness(source.id, { name, type: sourceType })
+      .then(() => setShowSourceSheet(false))
+      .catch((error) => {
+        console.error('[Business] Update source failed:', error);
+        Alert.alert(t('common.couldntSave'), error instanceof Error ? error.message : String(error));
+      })
+      .finally(() => setIsSavingSource(false));
+  }, [source, sourceName, sourceType, updateBusiness, t]);
+
+  const handleDeleteSource = useCallback(() => {
+    if (!source) return;
+    Alert.alert(
+      t('hisaab.deleteSourceTitle', { name: source.name }),
+      t('hisaab.deleteSourceBody', { count: transactions.length }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            // Optimistic: leave the screen now; the store rolls back on failure.
+            setShowSourceSheet(false);
+            router.back();
+            deleteBusiness(source.id).catch((error) => {
+              console.error('[Business] Delete source failed:', error);
+              Alert.alert(t('common.couldntDelete'), error instanceof Error ? error.message : String(error));
+            });
+          },
+        },
+      ]
+    );
+  }, [source, transactions.length, deleteBusiness, router, t]);
 
   if (isLoading && !source) {
     return (
@@ -434,6 +494,15 @@ export default function BusinessDetailScreen() {
           isExporting={isExporting}
           extraOptions={statementExtraOptions}
         />
+        <TouchableOpacity
+          onPress={openSourceSheet}
+          activeOpacity={0.6}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.editItemA11y', { name: source.name })}
+          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+        >
+          <Icon as={Pencil} size={18} className="text-muted-foreground" />
+        </TouchableOpacity>
       </View>
 
       <View className="flex-1 relative">
@@ -675,11 +744,11 @@ export default function BusinessDetailScreen() {
             )}
 
             {/* Amount display */}
-            <View className="items-center justify-center py-6 rounded-2xl mb-5 bg-secondary">
-              <Text className={cn(MICRO_LABEL, 'mb-2')}>{t('common.amount')}</Text>
+            <View className="items-center justify-center py-3 rounded-2xl mb-3 bg-secondary">
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.amount')}</Text>
               <Text
                 className={cn(
-                  'font-mono text-[34px] tabular-nums',
+                  'font-mono text-[30px] tabular-nums',
                   transactionType === 'income' ? 'text-success' : 'text-expense',
                 )}
                 numberOfLines={1}
@@ -690,9 +759,8 @@ export default function BusinessDetailScreen() {
               </Text>
             </View>
 
-            {/* Date */}
-            <View className="mb-5">
-              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('common.date')}</Text>
+            {/* Date (the calendar icon labels it; keeps the sheet one screen tall) */}
+            <View className="mb-3">
               <TouchableOpacity
                 onPress={() => setShowDatePicker(true)}
                 activeOpacity={0.7}
@@ -706,9 +774,9 @@ export default function BusinessDetailScreen() {
             </View>
 
             {/* Description input */}
-            <View className="mb-5">
-              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('hisaab.detail.descriptionOptional')}</Text>
+            <View className="mb-3">
               <TextInput
+                accessibilityLabel={t('hisaab.detail.descriptionOptional')}
                 placeholder={t('hisaab.detail.descriptionPlaceholder')}
                 placeholderClassName="text-muted-foreground"
                 value={description}
@@ -717,10 +785,15 @@ export default function BusinessDetailScreen() {
               />
             </View>
 
-            {/* Category chips */}
-            <View className="mb-5">
-              <Text className={cn(MICRO_LABEL, 'mb-2 px-1')}>{t('common.category')}</Text>
-              <View className="flex-row flex-wrap gap-2">
+            {/* Category chips: one swipeable row */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              className="mb-1 -mx-5"
+              contentContainerClassName="gap-2 px-5"
+              keyboardShouldPersistTaps="handled"
+              accessibilityLabel={t('common.category')}
+            >
                 {availableCategories.map((cat) => {
                   const isSelected = categoryId === cat.id;
                   return (
@@ -744,20 +817,36 @@ export default function BusinessDetailScreen() {
                     </TouchableOpacity>
                   );
                 })}
-              </View>
-            </View>
+            </ScrollView>
 
             {/* Numeric Keypad */}
-            <NumericKeypad value={amount} onChange={setAmount} />
+            <NumericKeypad value={amount} onChange={setAmount} compact />
 
-            {/* Submit (+ delete when editing) */}
-            <View className="mt-6 mb-8 gap-3">
+            {/* Submit, with delete beside it when editing */}
+            <View className="flex-row gap-2 mt-2 mb-2">
+              {editingId && (
+                <TouchableOpacity
+                  onPress={handleDeleteTransaction}
+                  disabled={isSaving}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  className={cn(
+                    'flex-1 bg-secondary rounded-full h-12 items-center justify-center',
+                    isSaving && 'opacity-50',
+                  )}
+                >
+                  <Text className="text-[15px] text-expense font-sans-semibold" numberOfLines={1}>
+                    {t('hisaab.detail.deleteTransaction')}
+                  </Text>
+                </TouchableOpacity>
+              )}
               <TouchableOpacity
                 onPress={handleSubmitTransaction}
                 disabled={isSubmitDisabled}
                 activeOpacity={0.8}
+                accessibilityRole="button"
                 className={cn(
-                  'bg-primary rounded-full h-12 items-center justify-center',
+                  'flex-[2] bg-primary rounded-full h-12 items-center justify-center',
                   isSubmitDisabled && 'opacity-50',
                 )}
               >
@@ -771,21 +860,6 @@ export default function BusinessDetailScreen() {
                         : t('hisaab.detail.confirmExpense')}
                 </Text>
               </TouchableOpacity>
-              {editingId && (
-                <TouchableOpacity
-                  onPress={handleDeleteTransaction}
-                  disabled={isSaving}
-                  activeOpacity={0.8}
-                  className={cn(
-                    'bg-secondary rounded-full h-12 items-center justify-center',
-                    isSaving && 'opacity-50',
-                  )}
-                >
-                  <Text className="text-[15px] text-expense font-sans-semibold">
-                    {t('hisaab.detail.deleteTransaction')}
-                  </Text>
-                </TouchableOpacity>
-              )}
             </View>
           </View>
         </KeyboardAvoidingView>
@@ -802,6 +876,80 @@ export default function BusinessDetailScreen() {
           }}
           onCancel={() => setShowDatePicker(false)}
         />
+      </AddTransactionSheet>
+
+      {/* Edit source */}
+      <AddTransactionSheet
+        isOpen={showSourceSheet}
+        onClose={() => setShowSourceSheet(false)}
+        title={t('hisaab.editSource')}
+      >
+        <View className="px-5 gap-4">
+          <View>
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">{t('common.name')}</Text>
+            <TextInput
+              value={sourceName}
+              onChangeText={setSourceName}
+              placeholder={t('hisaab.namePlaceholder')}
+              placeholderClassName="text-muted-foreground"
+              className="w-full bg-secondary text-foreground rounded-xl px-4 py-3.5 border-0 font-sans-medium"
+            />
+          </View>
+          <View>
+            <Text className="text-sm text-muted-foreground mb-2 font-sans-medium">{t('common.type')}</Text>
+            <View className="flex-row flex-wrap gap-2">
+              {INCOME_SOURCE_TYPES.map((type) => (
+                <TouchableOpacity
+                  key={type}
+                  onPress={() => setSourceType(type)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: sourceType === type }}
+                  className={cn(
+                    'px-4 py-2.5 md:min-h-11 md:justify-center rounded-xl border',
+                    sourceType === type ? 'bg-primary border-primary' : 'bg-secondary border-transparent'
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      'font-sans-medium text-sm',
+                      sourceType === type ? 'text-primary-foreground' : 'text-foreground'
+                    )}
+                  >
+                    {getTypeLabel(type)}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+          <View className="flex-row gap-2 mt-2 mb-2">
+            <TouchableOpacity
+              onPress={handleDeleteSource}
+              disabled={isSavingSource}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              className="flex-1 h-12 rounded-full bg-secondary items-center justify-center"
+            >
+              <Text className="text-[15px] font-sans-semibold text-expense" numberOfLines={1}>
+                {t('hisaab.deleteSource')}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSaveSource}
+              disabled={isSavingSource}
+              activeOpacity={0.8}
+              accessibilityRole="button"
+              className={cn(
+                'flex-[2] h-12 rounded-full bg-primary items-center justify-center',
+                isSavingSource && 'opacity-50'
+              )}
+            >
+              <Text className="text-[15px] font-sans-semibold text-primary-foreground">
+                {isSavingSource ? t('common.saving') : t('common.save')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
       </AddTransactionSheet>
     </SafeAreaView>
   );

@@ -40,6 +40,7 @@ import i18n, { getDateLocale } from '@/i18n';
 import {
   usePeopleStore,
   useInterestSummary,
+  InterestNotice,
   computeNetBalance,
   buildReminderMessage,
   buildWhatsAppUrl,
@@ -134,6 +135,7 @@ export default function PersonDetailScreen() {
   );
   const recomputeInterest = usePeopleStore((state) => state.recomputeInterest);
   const updatePerson = usePeopleStore((state) => state.updatePerson);
+  const deletePerson = usePeopleStore((state) => state.deletePerson);
 
   const transactions = usePeopleStore(
     useCallback(
@@ -344,6 +346,33 @@ export default function PersonDetailScreen() {
       .finally(() => setIsSavingPerson(false));
   }, [id, editName, editNote, editPhone, editRate, updatePerson, t]);
 
+  const handleDeletePerson = useCallback(() => {
+    if (!id || !person) return;
+    Alert.alert(
+      t('people.detail.deletePersonTitle', { name: person.name }),
+      t('people.detail.deletePersonBody', { count: transactions.length }),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.delete'),
+          style: 'destructive',
+          onPress: () => {
+            // Optimistic: leave the screen now; the store rolls back on failure.
+            setShowEditSheet(false);
+            router.back();
+            deletePerson(id).catch((error) => {
+              console.error('[People] Delete person failed:', error);
+              Alert.alert(
+                t('common.couldntDelete'),
+                error instanceof Error ? error.message : String(error)
+              );
+            });
+          },
+        },
+      ]
+    );
+  }, [id, person, transactions.length, deletePerson, router, t]);
+
   const openForm = useCallback((form: EntryForm, txnId: string | null) => {
     setTransactionType(form.type);
     setAmount(form.amount);
@@ -496,6 +525,11 @@ export default function PersonDetailScreen() {
     setIsAccruing(true);
     recomputeInterest(id)
       .catch((error) => {
+        if (error instanceof InterestNotice) {
+          console.warn('[People] Interest not accrued:', error.message);
+          Alert.alert(t('people.detail.monthlyInterest'), error.message);
+          return;
+        }
         console.error('[People] Interest accrual failed:', error);
         Alert.alert(
           t('common.error'),
@@ -1113,6 +1147,17 @@ export default function PersonDetailScreen() {
           >
             <Text className="text-[15px] font-sans-semibold text-primary-foreground">
               {isSavingPerson ? t('common.saving') : t('common.save')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleDeletePerson}
+            disabled={isSavingPerson}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+            className="mb-2 h-12 rounded-full bg-secondary items-center justify-center"
+          >
+            <Text className="text-[15px] font-sans-semibold text-expense">
+              {t('people.detail.deletePerson')}
             </Text>
           </TouchableOpacity>
         </View>

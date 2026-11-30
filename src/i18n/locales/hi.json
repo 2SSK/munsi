@@ -411,7 +411,11 @@
       "paymentReceived": "भुगतान मिला",
       "paymentSent": "भुगतान किया",
       "remind": "याद दिलाएँ",
-      "addPhone": "फ़ोन जोड़ें"
+      "addPhone": "फ़ोन जोड़ें",
+      "deletePerson": "व्यक्ति हटाएँ",
+      "deletePersonTitle": "{{name}} को हटाएँ?",
+      "deletePersonBody_one": "इससे उनकी {{count}} एंट्री भी हट जाएगी। इसे वापस नहीं लाया जा सकता।",
+      "deletePersonBody_other": "इससे उनकी {{count}} एंट्रियाँ भी हट जाएँगी। इसे वापस नहीं लाया जा सकता।"
     },
     "quickNotes": {
       "payment": "भुगतान",
@@ -515,7 +519,15 @@
       "footer": "मुंशी जी ने रखा · Munsi",
       "timestampFormat": "d MMM yyyy, HH:mm",
       "rowDateFormat": "dd MMM"
-    }
+    },
+    "editSource": "आय का स्रोत बदलें",
+    "deleteSource": "स्रोत हटाएँ",
+    "deleteSourceTitle": "{{name}} को हटाएँ?",
+    "deleteSourceBody_one": "इससे इसकी {{count}} एंट्री भी हट जाएगी। इसे वापस नहीं लाया जा सकता।",
+    "deleteSourceBody_other": "इससे इसकी {{count}} एंट्रियाँ भी हट जाएँगी। इसे वापस नहीं लाया जा सकता।",
+    "nameRequiredTitle": "नाम ज़रूरी है",
+    "nameRequiredBody": "इस आय के स्रोत का नाम लिखें।",
+    "noRecordsYet": "अभी कोई एंट्री नहीं"
   },
   "accounts": {
     "title": "खाते",

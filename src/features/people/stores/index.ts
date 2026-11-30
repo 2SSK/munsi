@@ -14,5 +14,6 @@ export {
   useTotalBalance,
   useInterestSummary,
   useIsLoading,
+  InterestNotice,
   type PeopleState,
 } from './peopleStore';

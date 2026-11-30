@@ -6,7 +6,7 @@
  */
 
 import { act } from '@testing-library/react-native';
-import { usePeopleStore } from '../peopleStore';
+import { usePeopleStore, InterestNotice } from '../peopleStore';
 import { peopleApi } from '../../api/peopleApi';
 import type { Person, PersonTransaction } from '@/types';
 
@@ -792,9 +792,10 @@ describe('peopleStore', () => {
       });
       (peopleApi.createTransaction as jest.Mock).mockRejectedValueOnce(conflict);
 
-      await expect(usePeopleStore.getState().recomputeInterest('person-1')).rejects.toThrow(
-        /already been added for/
-      );
+      const attempt = usePeopleStore.getState().recomputeInterest('person-1');
+      await expect(attempt).rejects.toThrow(/already been added for/);
+      // An expected notice, not a failure: the screen shows it without logging an error.
+      await expect(attempt).rejects.toBeInstanceOf(InterestNotice);
       expect(usePeopleStore.getState().people.find((p) => p.id === 'person-1')?.balance).toBe(500);
     });
 

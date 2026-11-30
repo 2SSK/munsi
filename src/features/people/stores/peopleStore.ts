@@ -189,6 +189,14 @@ function bumpRecent(ids: string[], id: string): string[] {
   return [id, ...ids.filter((x) => x !== id)].slice(0, RECENT_PEOPLE_LIMIT);
 }
 
+/**
+ * An expected, user-facing reason an interest accrual can't happen (no
+ * rate, nothing owed, already added this month) — not a failure.
+ */
+export class InterestNotice extends Error {
+  readonly name = 'InterestNotice';
+}
+
 /** Error the API raises when the row breaks a unique key (ServiceError CONFLICT / raw 23505). */
 function isDuplicateError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
@@ -214,11 +222,11 @@ async function accrueInterest(
     throw new Error(`Person ${personId} not found`);
   }
   if (!person.interestRate || person.interestRate <= 0) {
-    throw new Error(i18n.t('people.errors.interestRateMissing'));
+    throw new InterestNotice(i18n.t('people.errors.interestRateMissing'));
   }
   const balance = currentBalance(person, personTransactions[personId]);
   if (balance === 0) {
-    throw new Error(i18n.t('people.errors.nothingToAccrue'));
+    throw new InterestNotice(i18n.t('people.errors.nothingToAccrue'));
   }
 
   // Interest grows whichever side holds the debt:
@@ -251,7 +259,7 @@ async function accrueInterest(
     });
   } catch (error) {
     if (isDuplicateError(error)) {
-      throw new Error(i18n.t('people.errors.interestAlreadyAccrued', { month: monthLabel }));
+      throw new InterestNotice(i18n.t('people.errors.interestAlreadyAccrued', { month: monthLabel }));
     }
     throw error;
   }

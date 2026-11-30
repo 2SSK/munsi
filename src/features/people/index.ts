@@ -23,6 +23,7 @@ export {
   useTotalBalance,
   useInterestSummary,
   useIsLoading,
+  InterestNotice,
   type PeopleState,
 } from './stores';
 

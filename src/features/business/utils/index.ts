@@ -148,16 +148,15 @@ export function formatBusinessDescription(business: Business, maxLength: number 
 }
 
 /**
- * Format last activity date as relative time
- * 
- * @param dateString - ISO date string
+ * Format last activity date as relative time, counted in local calendar days.
+ *
+ * @param dateString - date key or ISO instant; empty for a source with no records
  * @returns Relative time string (e.g., "2 days ago", "3 months ago")
  */
-export function formatLastActivity(dateString: string): string {
-  const date = new Date(dateString);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+export function formatLastActivity(dateString: string | null | undefined): string {
+  if (!dateString) return i18n.t('hisaab.noRecordsYet');
+  const diffMs = dayStart(new Date().toISOString()).getTime() - dayStart(dateString).getTime();
+  const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffDays === 0) return i18n.t('common.today');
   if (diffDays === 1) return i18n.t('common.yesterday');
