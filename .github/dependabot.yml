@@ -17,6 +17,14 @@ updates:
       security:
         applies-to: security-updates
         patterns: ['*']
+        # Fixes that need an Expo SDK upgrade stay out of the group so they
+        # can't block the rest; they arrive as their own PR.
+        exclude-patterns:
+          - expo
+          - 'expo-*'
+          - '@expo/*'
+          - 'react-native*'
+          - decode-uri-component
       minor-and-patch:
         applies-to: version-updates
         patterns: ['*']
