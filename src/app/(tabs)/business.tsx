@@ -252,10 +252,17 @@ export default function BusinessScreen() {
                       {getTypeLabel(source.type)} •{" "}
                       {formatLastActivity(source.lastActivity)}
                     </Text>
+                    {/* This month's in/out split, on its own line so long names keep their width */}
+                    <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5" numberOfLines={1}>
+                      {t("hisaab.inOut", {
+                        income: formatCurrency(source.monthlyIncome),
+                        expense: formatCurrency(source.monthlyExpense),
+                      })}
+                    </Text>
                   </View>
 
-                  {/* This month's net, with the in/out split */}
-                  <View className="items-end">
+                  {/* This month's net */}
+                  <View className="items-end self-start pt-0.5">
                     <Text
                       className={cn(
                         "font-mono text-[14px] tabular-nums",
@@ -268,12 +275,6 @@ export default function BusinessScreen() {
                     >
                       {source.monthlyNet > 0 ? "+" : source.monthlyNet < 0 ? "-" : ""}
                       {formatCurrency(source.monthlyNet)}
-                    </Text>
-                    <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5">
-                      {t("hisaab.inOut", {
-                        income: formatCurrency(source.monthlyIncome),
-                        expense: formatCurrency(source.monthlyExpense),
-                      })}
                     </Text>
                   </View>
 
