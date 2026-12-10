@@ -6,6 +6,7 @@ One Supabase project (production, `llkyvmrsadrwiawbfcyt`); there is no staging.
 |---|---|---|
 | `ci.yml` | every PR; push to `dev`/`main` | `npm ci`, type-check, Jest |
 | `eas-build.yml` | tag `v*` → release; or manual (pick profile) | Tag: EAS preview APK, then a GitHub release with the APK. Manual: EAS build of any profile. Uses EAS credits |
+| `dependabot-automerge.yml` | Dependabot PRs | Queues patch/minor updates for auto-merge (squash) once CI passes; comments on majors and leaves them |
 | `supabase-deploy-prod.yml` | manual only | links the project, shows `migration list`, **dry run**, then `db push` |
 | `supabase-functions.yml` | manual only (optionally one function) | deploys Edge Functions (`--no-verify-jwt` for functions marked `verify_jwt: false`) |
 
@@ -34,3 +35,20 @@ applying migrations that way, run
 `supabase/scripts/reconcile_migration_history.sql` (see its header) so the
 history matches the files — the workflow's dry run fails otherwise. Keep its
 `local_migrations` list in step with `supabase/migrations/`.
+
+## Dependabot
+
+`.github/dependabot.yml` groups updates so there is at most one open PR per
+kind: one for security fixes, one weekly for minor/patch versions, one for
+GitHub Actions. Packages pinned by the Expo SDK (`expo`, `expo-*`, `react`,
+`react-native*`) only get patch updates; they move with an SDK upgrade.
+`dependabot-automerge.yml` queues non-major PRs for auto-merge, and the
+`main` ruleset merges them only after "Type-check and test" passes.
+
+Dependabot merges land on `main`, so bring them into `dev` before pushing
+`dev` to `main`:
+
+```bash
+git switch dev && git pull --no-rebase origin main && git push origin dev:main
+```
+
