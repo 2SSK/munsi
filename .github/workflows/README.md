@@ -41,7 +41,7 @@ history matches the files — the workflow's dry run fails otherwise. Keep its
 `.github/dependabot.yml` groups updates so there is at most one open PR per
 kind: one for security fixes, one weekly for minor/patch versions, one for
 GitHub Actions. Packages pinned by the Expo SDK (`expo`, `expo-*`, `react`,
-`react-native*`) only get patch updates; they move with an SDK upgrade.
+`react-native*`, NativeWind) and all major versions get no version-update PRs; they are upgraded by hand (`npx expo install --fix` for SDK packages). Security fixes still arrive.
 `dependabot-automerge.yml` queues non-major PRs for auto-merge, and the
 `main` ruleset merges them only after "Type-check and test" passes.
 
