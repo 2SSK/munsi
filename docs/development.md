@@ -101,11 +101,24 @@ APK installs over the old one.
 
 ## Releasing
 
-Releases are APKs on GitHub Releases:
+Releases are APKs on GitHub Releases, built and published automatically:
 
-1. Merge to `main`, then run `npx eas-cli build --platform android --profile preview`.
-2. Download the build artifact and save it as `munsi-<version>.apk`.
-3. `gh release create v<version> munsi-<version>.apk --target main --title "Munsi <version>" --notes-file notes.md`
+```bash
+# 1. bump "version" in app.json (and package.json), commit, push to main
+# 2. tag that commit with the same version
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+The tag starts `eas-build.yml`, which:
+
+1. checks that the tag matches the `app.json` version;
+2. runs the type-check and tests;
+3. builds the `preview` APK on EAS and waits for it;
+4. publishes the GitHub release with `munsi-<version>.apk`, notes taken from
+   the `feat`/`fix`/`perf` commits since the last tag, and the APK's SHA-256.
+
+Running the workflow by hand from the Actions tab builds any profile on EAS
+without making a release.
 
 App icons and the splash screen are generated from a single source drawing by
 `scripts/generate-brand-assets.sh`, which needs `rsvg-convert` and ImageMagick.

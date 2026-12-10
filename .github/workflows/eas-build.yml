@@ -1,8 +1,13 @@
 name: EAS Build
 
-# On demand only. Releases are standalone APKs (preview profile) attached to
-# GitHub Releases, so a tag must not queue a Play Store build.
+# Two ways in:
+#   - push a tag `v<version>` (matching app.json) → EAS builds the preview APK
+#     and a GitHub release is published with the APK attached;
+#   - run it by hand → build any profile on EAS, no release.
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       profile:
@@ -19,16 +24,17 @@ concurrency:
   group: eas-build-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
+env:
+  EAS_BUILD_NO_EXPO_GO_WARNING: true
+
 jobs:
   build:
-    name: Build Android
+    name: Build Android (${{ inputs.profile }})
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-
-    env:
-      EAS_BUILD_NO_EXPO_GO_WARNING: true
-      # Tag pushes build the store profile; manual runs use the chosen one.
-      PROFILE: ${{ github.event_name == 'workflow_dispatch' && inputs.profile || 'production' }}
-
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7
@@ -51,5 +57,87 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      - name: Build Android (${{ env.PROFILE }})
-        run: eas build --platform android --profile "$PROFILE" --non-interactive
+      - name: Build Android
+        env:
+          PROFILE: ${{ inputs.profile }}
+        run: eas build --platform android --profile "$PROFILE" --non-interactive --no-wait
+
+  release:
+    name: Release APK
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check tag matches app.json version
+        run: |
+          VERSION="$(jq -r .expo.version app.json)"
+          TAG="${GITHUB_REF_NAME}"
+          if [ "v${VERSION}" != "${TAG}" ]; then
+            echo "::error::Tag ${TAG} does not match app.json version ${VERSION} (expected v${VERSION})"
+            exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check and test
+        run: npx tsc --noEmit && npx jest --ci
+
+      - name: Setup Expo
+        uses: expo/expo-github-action@v9
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build APK on EAS (waits for the build)
+        run: |
+          eas build --platform android --profile preview --non-interactive --wait --json > build.json
+          URL="$(jq -r '.[0].artifacts.buildUrl // empty' build.json)"
+          if [ -z "$URL" ]; then
+            echo "::error::EAS build finished without an APK URL"; cat build.json; exit 1
+          fi
+          echo "BUILD_ID=$(jq -r '.[0].id' build.json)" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$(jq -r '.[0].appBuildVersion' build.json)" >> "$GITHUB_ENV"
+          curl -fsSL "$URL" -o "munsi-${VERSION}.apk"
+          echo "SHA256=$(sha256sum "munsi-${VERSION}.apk" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Write release notes
+        run: |
+          PREV="$(git describe --tags --abbrev=0 "${GITHUB_REF_NAME}^" 2>/dev/null || true)"
+          RANGE="${PREV:+${PREV}..}${GITHUB_REF_NAME}"
+          {
+            echo "## What's new"
+            git log --no-merges --pretty='- %s' "$RANGE" \
+              | grep -E '^- (feat|fix|perf)' || echo "- Maintenance and small improvements"
+            echo
+            echo "## Install"
+            echo "Download \`munsi-${VERSION}.apk\` below on your Android phone, open it, and allow \"Install unknown apps\" for your browser. It installs over earlier versions and keeps your data."
+            echo
+            echo "<sub>Version ${VERSION} (build ${VERSION_CODE}) · EAS build \`${BUILD_ID}\`</sub>"
+            echo
+            echo "SHA-256 of the APK: \`${SHA256}\`"
+          } > notes.md
+          cat notes.md
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "munsi-${VERSION}.apk" \
+            --title "Munsi ${VERSION}" \
+            --notes-file notes.md \
+            --verify-tag
