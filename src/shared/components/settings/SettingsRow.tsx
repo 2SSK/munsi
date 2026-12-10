@@ -6,7 +6,7 @@ import { cn } from "@/shared/utils";
 /**
  * SettingsRow Component
  *
- * A grouped-list row per docs/design-system.md: optional 40pt icon tile,
+ * A grouped-list row per the design system: optional 40pt icon tile,
  * 15px title, 13px meta, optional value, then a chevron or custom element.
  * Rows sit inside a `SettingsSection` card; every row but the last draws the
  * hairline below itself.

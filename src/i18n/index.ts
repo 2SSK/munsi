@@ -10,7 +10,7 @@
  *   `hydrateLanguage()`; the root layout holds rendering until that resolves
  *   so a saved non-device language never flashes the device language first.
  *
- * Adding a language: see docs/i18n.md.
+ * Adding a language: add `locales/<code>.json` and register it in `resources` below.
  *
  * @module i18n
  */

@@ -6,7 +6,7 @@
  * its own family and weight utilities select a family instead of setting
  * `fontWeight`. The Tailwind side lives in `tailwind.config.js`
  * (`font-sans`, `font-sans-medium`, `font-sans-semibold`, `font-sans-bold`,
- * `font-mono`); a test keeps the two in sync. See docs/design-system.md.
+ * `font-mono`); a test keeps the two in sync.
  *
  * The Inter names are the keys `useFonts` registers them under in
  * `src/app/_layout.tsx`; JetBrains Mono is the PostScript name the expo-font

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 /**
  * SettingsHeader Component
  *
- * Sub-screen header per docs/design-system.md: a 40pt round back button
+ * Sub-screen header per the design system: a 40pt round back button
  * (44pt on tablet), a 17px semibold title, on the screen background with no
  * bottom border.
  *

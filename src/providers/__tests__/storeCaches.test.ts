@@ -5,7 +5,7 @@
  *   mount and ask for the same data;
  * - a jsdom/Jest timing benchmark: cached first data vs network first data
  *   (network modelled with a fixed latency). Numbers are printed with a
- *   `[perf-bench]` prefix and recorded in docs/performance.md.
+ *   `[perf-bench]` prefix.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Transaction, Account, Person } from '@/types';

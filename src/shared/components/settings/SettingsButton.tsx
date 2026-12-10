@@ -6,7 +6,7 @@ import { cn } from "@/shared/utils";
 /**
  * SettingsButton Component
  *
- * A pill button per docs/design-system.md. Primary is the one accent action;
+ * A pill button per the design system. Primary is the one accent action;
  * destructive is red text on a secondary pill, not a red slab.
  *
  * @example

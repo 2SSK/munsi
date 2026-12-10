@@ -5,7 +5,7 @@ import { cn } from "@/shared/utils";
 /**
  * SettingsSection Component
  *
- * A grouped card per docs/design-system.md, with its title as a micro-label
+ * A grouped card per the design system, with its title as a micro-label
  * above the card rather than a header row inside it.
  *
  * @example

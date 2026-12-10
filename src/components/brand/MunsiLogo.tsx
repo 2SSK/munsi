@@ -2,7 +2,7 @@ import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 import { useColorScheme } from "nativewind";
 
 /**
- * Per-theme brand palettes (Tokyo Night tokens, docs/design-system.md). The
+ * Per-theme brand palettes (Tokyo Night tokens). The
  * geometry below is the same one scripts/generate-brand-assets.sh exports to
  * src/assets/images — change both together.
  */
