@@ -3,7 +3,7 @@
  *
  * Real Supabase-backed implementation of IBusinessService.
  *
- * Semantics locked from the DB schema (see PHASE3.md):
+ * Semantics locked from the DB schema:
  * - businesses.total_income = SUM(business_transactions.amount) where
  *   type = 'income' only; transaction_count counts ALL rows; last_activity =
  *   MAX(occurred_at).

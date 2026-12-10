@@ -3,7 +3,7 @@
  *
  * Real Supabase-backed implementation of IAccountService.
  *
- * Mapping notes (see PHASE3.md):
+ * Mapping notes:
  * - accounts.credit_limit (011_accounts_credit_limit.sql) maps onto
  *   Account.creditLimit for credit-type accounts.
  * - Deleting an account goes through the delete_account RPC (020): it

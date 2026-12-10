@@ -164,7 +164,7 @@ export class ApiUserService implements IUserService {
    * (FORCE'd, `id = auth.uid()`) restricts the write to the caller's own row,
    * so no additional user_id filter is needed here.
    *
-   * Note: ROADMAP 3.1 lists a `me()` read. `getCurrentUser()` above is that
+   * Note: a `me()` read was planned. `getCurrentUser()` above is that
    * read — it is the member of the frozen IUserService contract — so a second
    * `me()` alias was deliberately not added.
    */

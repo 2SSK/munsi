@@ -44,7 +44,7 @@ export default function PeopleScreen() {
   const netByPerson = usePeopleStore((state) => state.netByPerson);
 
   // Explicit colours: NativeWind's scheme can disagree with the app theme
-  // (ROADMAP "Theme: two sources of truth"), which left typed text unreadable.
+  // (two theme sources of truth), which left typed text unreadable.
   const { isDark } = useTheme();
   const colors = getColors(isDark);
   const inputColors = useMemo(

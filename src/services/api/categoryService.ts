@@ -3,7 +3,7 @@
  *
  * Real Supabase-backed implementation of ICategoryService.
  *
- * Semantics locked from the DB schema (see PHASE3.md):
+ * Semantics locked from the DB schema:
  * - categories is a hierarchy: system defaults have user_id IS NULL and are
  *   READABLE by every authenticated user (RLS) but writable by nobody.
  * - Deletes are SOFT (deleted_at = now()) — transactions reference

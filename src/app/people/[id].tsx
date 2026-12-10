@@ -99,7 +99,7 @@ export default function PersonDetailScreen() {
   const { isDark } = useTheme();
   const colors = getColors(isDark);
   // Explicit input colours (NativeWind's scheme can disagree with the app
-  // theme — ROADMAP "Theme: two sources of truth").
+  // theme — two theme sources of truth).
   const inputColors = useMemo(
     () => ({
       style: { color: colors.foreground },

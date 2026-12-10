@@ -3,7 +3,7 @@
  *
  * Real Supabase-backed implementation of ITransactionService.
  *
- * Mapping notes (see PHASE3.md):
+ * Mapping notes:
  * - Transaction.category and Transaction.account are returned as display-name
  *   strings resolved via joins (categories.name / accounts.name).
  * - The DB supports type 'transfer'; the app model only knows income/expense,

@@ -219,7 +219,7 @@ const TYPE_TEXT: Record<TransactionFormType, string> = {
  * Save-button colour pair per type, as theme-token keys. Applied via style
  * from getColors(isDark) — not className — so fill and label always come
  * from the same palette (NativeWind's scheme can disagree with the app
- * theme; see ROADMAP "Theme: two sources of truth").
+ * theme; two theme sources of truth).
  */
 const TYPE_BUTTON = {
   expense: { bg: "expense", text: "expense-foreground" },
