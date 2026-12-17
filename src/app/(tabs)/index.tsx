@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, View, Text, SectionList, Pressable, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Plus, BarChart3, ChevronLeft, ChevronRight, Calendar, Wallet, Search, X } from 'lucide-react-native';
@@ -9,6 +9,8 @@ import { CONTENT_COLUMN_CLASS, contentColumnStyle } from '@/shared/components/la
 import { FloatingButton } from '@/shared/ui/floating-button';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import { Icon } from '@/shared/ui/icon';
+import { MonthPickerSheet } from '@/shared/ui/month-picker-sheet';
+import { monthKeyOf, shiftMonthKey } from '@/shared/utils/monthPicker';
 import {
   usePersonalStore,
   useFilteredTransactions,
@@ -26,6 +28,7 @@ export default function ExpensesScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const selectedMonth = usePersonalStore((state) => state.selectedMonth);
   const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const searchQuery = usePersonalStore((state) => state.searchQuery);
   const setSearchQuery = usePersonalStore((state) => state.setSearchQuery);
   // Both are true only when there is nothing cached to show: the first ever
@@ -107,10 +110,7 @@ export default function ExpensesScreen() {
 
   const changeMonth = (direction: 'prev' | 'next') => {
     if (direction === 'next' && isCurrentMonth) return; // Block future months
-    const offset = direction === 'next' ? 1 : -1;
-    const newDate = new Date(year, month - 1 + offset, 1);
-    const key = `${newDate.getFullYear()}-${String(newDate.getMonth() + 1).padStart(2, '0')}`;
-    setSelectedMonth(key);
+    setSelectedMonth(shiftMonthKey(selectedMonth, direction === 'next' ? 1 : -1));
   };
 
   return (
@@ -130,10 +130,16 @@ export default function ExpensesScreen() {
               <Icon as={ChevronLeft} size={20} className="text-foreground" />
             </Pressable>
             
-            <View className="flex-row items-center gap-2 bg-secondary px-3 py-1.5 rounded-full">
+            <Pressable
+              onPress={() => setMonthPickerOpen(true)}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={`${t('common.monthPicker.title')}, ${formatMonth(currentMonth)}`}
+              className="flex-row items-center gap-2 bg-secondary px-3 py-1.5 rounded-full active:opacity-70 md:min-h-11"
+            >
               <Icon as={Calendar} size={14} className="text-muted-foreground" />
               <Text className="font-sans-semibold text-sm text-foreground">{formatMonth(currentMonth)}</Text>
-            </View>
+            </Pressable>
             
             <Pressable 
               onPress={() => changeMonth('next')}
@@ -302,6 +308,14 @@ export default function ExpensesScreen() {
         onPress={() => router.push('/create-transaction')}
         accessibilityLabel={t('personal.addTransaction')}
         className="z-50"
+      />
+
+      <MonthPickerSheet
+        visible={monthPickerOpen}
+        value={selectedMonth}
+        max={monthKeyOf(now)}
+        onSelect={setSelectedMonth}
+        onClose={() => setMonthPickerOpen(false)}
       />
     </SafeAreaView>
   );

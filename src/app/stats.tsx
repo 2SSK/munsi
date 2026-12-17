@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Stack, useRouter } from "expo-router";
@@ -13,6 +13,8 @@ import {
   Calendar,
 } from "lucide-react-native";
 import { Icon } from "@/shared/ui/icon";
+import { MonthPickerSheet } from "@/shared/ui/month-picker-sheet";
+import { monthKeyOf, shiftMonthKey } from "@/shared/utils/monthPicker";
 import { CONTENT_COLUMN_CLASS } from "@/shared/components/layout/ContentColumn";
 import {
   usePersonalStore,
@@ -120,6 +122,7 @@ export default function StatsScreen() {
 
   const selectedMonth = usePersonalStore((state) => state.selectedMonth);
   const setSelectedMonth = usePersonalStore((state) => state.setSelectedMonth);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const categories = usePersonalStore((state) => state.categories);
   const fetchAll = usePersonalStore((state) => state.fetchAll);
   const people = usePeopleStore((state) => state.people);
@@ -160,16 +163,11 @@ export default function StatsScreen() {
   const formatMonthLabel = (date: Date) =>
     formatDate(date, t("personal.monthPillFormat"), { locale: getDateLocale() });
 
-  const previousMonthDate = new Date(year, month - 2, 1);
-  const previousMonthKey = `${previousMonthDate.getFullYear()}-${String(previousMonthDate.getMonth() + 1).padStart(2, "0")}`;
+  const previousMonthKey = shiftMonthKey(selectedMonth, -1);
 
   const changeMonth = (direction: "prev" | "next") => {
     if (direction === "next" && isCurrentMonth) return;
-    const offset = direction === "next" ? 1 : -1;
-    const newDate = new Date(year, month - 1 + offset, 1);
-    setSelectedMonth(
-      `${newDate.getFullYear()}-${String(newDate.getMonth() + 1).padStart(2, "0")}`,
-    );
+    setSelectedMonth(shiftMonthKey(selectedMonth, direction === "next" ? 1 : -1));
   };
 
   // Real month-over-month deltas vs the previous month
@@ -363,12 +361,18 @@ export default function StatsScreen() {
           >
             <Icon as={ChevronLeft} size={20} className="text-foreground" />
           </Pressable>
-          <View className="flex-row items-center gap-2 bg-secondary px-3 py-1.5 rounded-full">
+          <Pressable
+            onPress={() => setMonthPickerOpen(true)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`${t("common.monthPicker.title")}, ${formatMonthLabel(currentMonth)}`}
+            className="flex-row items-center gap-2 bg-secondary px-3 py-1.5 rounded-full active:opacity-70 md:min-h-11"
+          >
             <Icon as={Calendar} size={14} className="text-muted-foreground" />
             <Text className="font-mono text-[13px] tabular-nums text-foreground">
               {formatMonthLabel(currentMonth)}
             </Text>
-          </View>
+          </Pressable>
           <Pressable
             onPress={() => changeMonth("next")}
             disabled={isCurrentMonth}
@@ -616,6 +620,14 @@ export default function StatsScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      <MonthPickerSheet
+        visible={monthPickerOpen}
+        value={selectedMonth}
+        max={monthKeyOf(now)}
+        onSelect={setSelectedMonth}
+        onClose={() => setMonthPickerOpen(false)}
+      />
     </SafeAreaView>
   );
 }

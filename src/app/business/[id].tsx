@@ -26,6 +26,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
 import { CONTENT_COLUMN_CLASS } from '@/shared/components/layout/ContentColumn';
 import { Icon } from '@/shared/ui/icon';
+import { MonthPickerSheet } from '@/shared/ui/month-picker-sheet';
+import { monthKeyOf, shiftMonthKey } from '@/shared/utils/monthPicker';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/shared/utils';
 import { useTheme } from '@/providers';
@@ -97,16 +99,6 @@ function formsEqual(a: TxnForm, b: TxnForm): boolean {
   );
 }
 
-function monthKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-}
-
-function shiftMonth(key: string, delta: number): string {
-  const [y, m] = key.split('-').map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return monthKey(d);
-}
-
 /** "October 2026" / "अक्टूबर 2026" in the UI language. */
 function monthLabel(key: string): string {
   const [y, m] = key.split('-').map(Number);
@@ -133,7 +125,8 @@ export default function BusinessDetailScreen() {
   /** Transaction being edited; null means the sheet is adding a new one. */
   const [editingId, setEditingId] = useState<string | null>(null);
   const [initialForm, setInitialForm] = useState<TxnForm | null>(null);
-  const [pnlMonth, setPnlMonth] = useState(() => monthKey(new Date()));
+  const [pnlMonth, setPnlMonth] = useState(() => monthKeyOf(new Date()));
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchAll = useBusinessStore((state) => state.fetchAll);
@@ -195,7 +188,7 @@ export default function BusinessDetailScreen() {
   }, [exportNow, id, categories, format]);
   const statementExtraOptions = useMemo<StatementPeriodOption[] | undefined>(
     () =>
-      pnlMonth === monthKey(new Date())
+      pnlMonth === monthKeyOf(new Date())
         ? undefined
         : [
             {
@@ -517,18 +510,27 @@ export default function BusinessDetailScreen() {
             <Text className={MICRO_LABEL}>{t('hisaab.detail.thisMonth')}</Text>
             <View className="flex-row items-center">
               <TouchableOpacity
-                onPress={() => setPnlMonth((m) => shiftMonth(m, -1))}
+                onPress={() => setPnlMonth((m) => shiftMonthKey(m, -1))}
                 activeOpacity={0.6}
                 accessibilityLabel={t('common.previousMonth')}
                 className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
               >
                 <Icon as={ChevronLeft} size={16} className="text-muted-foreground" />
               </TouchableOpacity>
-              <Text className="font-mono text-[12px] tabular-nums text-muted-foreground w-28 text-center">
-                {monthLabel(pnlMonth)}
-              </Text>
               <TouchableOpacity
-                onPress={() => setPnlMonth((m) => shiftMonth(m, 1))}
+                onPress={() => setMonthPickerOpen(true)}
+                activeOpacity={0.6}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('common.monthPicker.title')}, ${monthLabel(pnlMonth)}`}
+                className="h-8 md:h-11 px-3 rounded-full bg-secondary items-center justify-center"
+              >
+                <Text className="font-mono text-[12px] tabular-nums text-foreground">
+                  {monthLabel(pnlMonth)}
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setPnlMonth((m) => shiftMonthKey(m, 1))}
                 activeOpacity={0.6}
                 accessibilityLabel={t('common.nextMonth')}
                 className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
@@ -877,6 +879,13 @@ export default function BusinessDetailScreen() {
           onCancel={() => setShowDatePicker(false)}
         />
       </AddTransactionSheet>
+
+      <MonthPickerSheet
+        visible={monthPickerOpen}
+        value={pnlMonth}
+        onSelect={setPnlMonth}
+        onClose={() => setMonthPickerOpen(false)}
+      />
 
       {/* Edit source */}
       <AddTransactionSheet

@@ -29,6 +29,13 @@
     "expense": "Expense",
     "goBack": "Go back",
     "income": "Income",
+    "monthPicker": {
+      "title": "Choose month",
+      "thisMonth": "This month",
+      "chooseYear": "Choose year",
+      "earlier": "Earlier",
+      "later": "Later"
+    },
     "name": "Name",
     "net": "Net",
     "nextMonth": "Next month",

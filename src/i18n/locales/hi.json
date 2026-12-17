@@ -29,6 +29,13 @@
     "expense": "खर्च",
     "goBack": "वापस जाएँ",
     "income": "आय",
+    "monthPicker": {
+      "title": "महीना चुनें",
+      "thisMonth": "यह महीना",
+      "chooseYear": "साल चुनें",
+      "earlier": "पहले",
+      "later": "बाद में"
+    },
     "name": "नाम",
     "net": "शुद्ध",
     "nextMonth": "अगला महीना",
