@@ -831,7 +831,7 @@ export default function BusinessDetailScreen() {
                   activeOpacity={0.8}
                   accessibilityRole="button"
                   className={cn(
-                    'flex-1 bg-secondary rounded-full h-12 items-center justify-center',
+                    'flex-1 px-3 bg-secondary rounded-full h-12 items-center justify-center',
                     isSaving && 'opacity-50',
                   )}
                 >
@@ -846,7 +846,7 @@ export default function BusinessDetailScreen() {
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 className={cn(
-                  'flex-[2] bg-primary rounded-full h-12 items-center justify-center',
+                  'flex-1 px-3 bg-primary rounded-full h-12 items-center justify-center',
                   isSubmitDisabled && 'opacity-50',
                 )}
               >
@@ -928,7 +928,7 @@ export default function BusinessDetailScreen() {
               disabled={isSavingSource}
               activeOpacity={0.8}
               accessibilityRole="button"
-              className="flex-1 h-12 rounded-full bg-secondary items-center justify-center"
+              className="flex-1 px-3 h-12 rounded-full bg-secondary items-center justify-center"
             >
               <Text className="text-[15px] font-sans-semibold text-expense" numberOfLines={1}>
                 {t('hisaab.deleteSource')}
@@ -940,7 +940,7 @@ export default function BusinessDetailScreen() {
               activeOpacity={0.8}
               accessibilityRole="button"
               className={cn(
-                'flex-[2] h-12 rounded-full bg-primary items-center justify-center',
+                'flex-1 px-3 h-12 rounded-full bg-primary items-center justify-center',
                 isSavingSource && 'opacity-50'
               )}
             >

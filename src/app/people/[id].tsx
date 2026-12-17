@@ -1024,7 +1024,7 @@ export default function PersonDetailScreen() {
               activeOpacity={0.8}
               accessibilityRole="button"
               className={cn(
-                'flex-1 h-12 rounded-full bg-secondary items-center justify-center',
+                'flex-1 px-3 h-12 rounded-full bg-secondary items-center justify-center',
                 isSubmitting && 'opacity-50'
               )}
             >
@@ -1039,7 +1039,7 @@ export default function PersonDetailScreen() {
             activeOpacity={0.8}
             accessibilityRole="button"
             className={cn(
-              'flex-[2] h-12 rounded-full bg-primary items-center justify-center',
+              'flex-1 px-3 h-12 rounded-full bg-primary items-center justify-center',
               (!isAmountValid || isSubmitting) && 'opacity-50'
             )}
           >
