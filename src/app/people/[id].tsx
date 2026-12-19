@@ -29,6 +29,12 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
 import { CONTENT_COLUMN_CLASS } from '@/shared/components/layout/ContentColumn';
+import { PeriodBar } from '@/shared/ui/period-bar';
+import { useHorizontalSwipe } from '@/shared/hooks/useHorizontalSwipe';
+import { monthKeyOf } from '@/shared/utils/monthPicker';
+import { canShiftPeriod, inPeriod, shiftPeriod, type Period } from '@/shared/utils/period';
+import { format as formatPeriodDate } from 'date-fns';
+import { getDateLocale as periodLocale } from '@/i18n';
 import { Icon } from '@/shared/ui/icon';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/shared/utils';
@@ -151,6 +157,7 @@ export default function PersonDetailScreen() {
   const interest = useInterestSummary(id);
 
   const [showTransactionForm, setShowTransactionForm] = useState(false);
+  const [period, setPeriod] = useState<Period>(() => ({ mode: 'all', month: monthKeyOf(new Date()) }));
   const [transactionType, setTransactionType] = useState<EntryType>('credit');
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
@@ -201,6 +208,35 @@ export default function PersonDetailScreen() {
       t('people.quickNotes.services'),
     ],
     [t]
+  );
+
+  // History in the selected period, plus what moved in it and the balance at its end.
+  const periodEntries = useMemo(
+    () => (period.mode === 'all' ? transactions : transactions.filter((tx) => inPeriod(tx.date, period))),
+    [transactions, period],
+  );
+  const periodSummary = useMemo(() => {
+    if (period.mode === 'all') return null;
+    const end = period.mode === 'year' ? period.month.slice(0, 4) : period.month;
+    let gave = 0;
+    let got = 0;
+    for (const tx of periodEntries) {
+      if (tx.type === 'credit') got += tx.amount;
+      else gave += tx.amount;
+    }
+    const closing = computeNetBalance(transactions.filter((tx) => tx.date.slice(0, end.length) <= end));
+    return { gave, got, closing };
+  }, [period, periodEntries, transactions]);
+  const periodLabel =
+    period.mode === 'month'
+      ? formatPeriodDate(new Date(Number(period.month.slice(0, 4)), Number(period.month.slice(5, 7)) - 1, 1), 'MMMM yyyy', { locale: periodLocale() })
+      : period.mode === 'year'
+        ? period.month.slice(0, 4)
+        : t('common.period.allTime');
+  const swipe = useHorizontalSwipe(
+    () => setPeriod((p) => (canShiftPeriod(p, -1) ? shiftPeriod(p, -1) : p)),
+    () => setPeriod((p) => (canShiftPeriod(p, 1) ? shiftPeriod(p, 1) : p)),
+    period.mode !== 'all',
   );
 
   // Net balance, positive = they owe you. Derived from the loaded ledger (the
@@ -633,7 +669,7 @@ export default function PersonDetailScreen() {
         </TouchableOpacity>
       </View>
 
-      <View className="flex-1 relative">
+      <View className="flex-1 relative" {...swipe}>
         <ScrollView
           className={`flex-1 ${CONTENT_COLUMN_CLASS}`}
           contentContainerClassName="px-5"
@@ -694,6 +730,35 @@ export default function PersonDetailScreen() {
             </View>
           )}
 
+          <PeriodBar period={period} onChange={setPeriod} label={periodLabel} className="mt-4" />
+
+          {periodSummary ? (
+            <View className="mt-3 flex-row bg-card rounded-2xl border border-border">
+              {[
+                [t('people.detail.youGave'), periodSummary.gave, 'text-expense'],
+                [t('people.detail.youGot'), periodSummary.got, 'text-success'],
+              ].map(([label, value, color], i) => (
+                <View key={String(label)} className={cn('flex-1 px-3 py-3', i > 0 && 'border-l border-border')}>
+                  <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{label}</Text>
+                  <Text className={cn('font-mono text-[14px] tabular-nums', color as string)} numberOfLines={1} adjustsFontSizeToFit>
+                    {formatCurrency(value as number)}
+                  </Text>
+                </View>
+              ))}
+              <View className="flex-1 px-3 py-3 border-l border-border">
+                <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mb-1">{t('people.detail.balanceAtEnd')}</Text>
+                <Text className="font-mono text-[14px] tabular-nums text-foreground" numberOfLines={1} adjustsFontSizeToFit>
+                  {formatCurrency(Math.abs(periodSummary.closing))}
+                </Text>
+                {periodSummary.closing !== 0 ? (
+                  <Text className="font-sans text-[11px] text-muted-foreground">
+                    {t(periodSummary.closing > 0 ? 'people.owesYou' : 'people.youOwe')}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
           <Text className="text-[11px] font-sans-semibold uppercase tracking-[0.08em] text-muted-foreground mt-6 mb-2 px-1">
             {t('people.detail.history')}
           </Text>
@@ -702,9 +767,9 @@ export default function PersonDetailScreen() {
             <View className="py-12 items-center justify-center">
               <ActivityIndicator size="small" color={colors['muted-foreground']} />
             </View>
-          ) : transactions.length > 0 ? (
+          ) : periodEntries.length > 0 ? (
             <View className="bg-card rounded-2xl border border-border overflow-hidden">
-              {transactions.map((transaction, index) => {
+              {periodEntries.map((transaction, index) => {
                 const isCredit = transaction.type === 'credit';
                 const isInterest = transaction.category === 'interest';
                 return (

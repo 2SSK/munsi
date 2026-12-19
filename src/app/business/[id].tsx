@@ -19,6 +19,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Pencil,
+  Search,
+  X,
 } from 'lucide-react-native';
 import DateTimePickerModal from 'react-native-modal-datetime-picker';
 import { format as formatDateFns, isToday, isYesterday, parseISO } from 'date-fns';
@@ -26,8 +28,18 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AddTransactionSheet } from '@/components/AddTransactionSheet';
 import { CONTENT_COLUMN_CLASS } from '@/shared/components/layout/ContentColumn';
 import { Icon } from '@/shared/ui/icon';
-import { MonthPickerSheet } from '@/shared/ui/month-picker-sheet';
-import { monthKeyOf, shiftMonthKey } from '@/shared/utils/monthPicker';
+import { PeriodBar } from '@/shared/ui/period-bar';
+import { useHorizontalSwipe } from '@/shared/hooks/useHorizontalSwipe';
+import { monthKeyOf } from '@/shared/utils/monthPicker';
+import {
+  canShiftPeriod,
+  groupByParty,
+  inPeriod,
+  periodBuckets,
+  shiftPeriod,
+  type PartyGroup,
+  type Period,
+} from '@/shared/utils/period';
 import { NumericKeypad } from '@/components/NumericKeypad';
 import { cn } from '@/shared/utils';
 import { useTheme } from '@/providers';
@@ -107,6 +119,13 @@ function monthLabel(key: string): string {
   });
 }
 
+/** "Sandeep Orano" → "SO"; "Other" → "…". */
+function initials(name: string | null): string {
+  if (!name) return '…';
+  const parts = name.split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase();
+}
+
 export default function BusinessDetailScreen() {
   const router = useRouter();
   const { t, i18n: i18nInstance } = useTranslation();
@@ -125,8 +144,12 @@ export default function BusinessDetailScreen() {
   /** Transaction being edited; null means the sheet is adding a new one. */
   const [editingId, setEditingId] = useState<string | null>(null);
   const [initialForm, setInitialForm] = useState<TxnForm | null>(null);
-  const [pnlMonth, setPnlMonth] = useState(() => monthKeyOf(new Date()));
-  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const [period, setPeriod] = useState<Period>(() => ({ mode: 'month', month: monthKeyOf(new Date()) }));
+  const pnlMonth = period.month;
+  const [view, setView] = useState<'transactions' | 'parties'>('transactions');
+  const [query, setQuery] = useState('');
+  /** Party opened from the Parties tab: undefined = the list, null = "Other". */
+  const [openParty, setOpenParty] = useState<string | null | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchAll = useBusinessStore((state) => state.fetchAll);
@@ -146,7 +169,6 @@ export default function BusinessDetailScreen() {
 
   const business = useSelectedBusiness();
   const transactions = useBusinessTransactions(id);
-  const pnl = useBusinessMonthlyPnL(id, pnlMonth);
   const { categories } = useCategories();
 
   const categoryNames = useMemo(
@@ -188,7 +210,7 @@ export default function BusinessDetailScreen() {
   }, [exportNow, id, categories, format]);
   const statementExtraOptions = useMemo<StatementPeriodOption[] | undefined>(
     () =>
-      pnlMonth === monthKeyOf(new Date())
+      period.mode !== 'month' || pnlMonth === monthKeyOf(new Date())
         ? undefined
         : [
             {
@@ -198,18 +220,66 @@ export default function BusinessDetailScreen() {
             },
           ],
     // The language keys the memo so the label and period follow a switch.
-    [pnlMonth, t, i18nInstance.language],
+    [period.mode, pnlMonth, t, i18nInstance.language],
   );
 
-  // The list follows the month switcher, newest first — same filter as the P&L.
-  const monthTransactions = useMemo(
+  // Entries in the selected period (and matching the search), newest first.
+  const periodTransactions = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return transactions
+      .filter((tx) => inPeriod(tx.date, period) && (!q || tx.description.toLowerCase().includes(q)))
+      .sort((a, b) =>
+        a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date),
+      );
+  }, [transactions, period, query]);
+
+  const pnl = useMemo(() => {
+    let income = 0;
+    let expenses = 0;
+    const byCategory: Record<string, number> = {};
+    for (const tx of periodTransactions) {
+      if (tx.type === 'income') {
+        income += tx.amount;
+      } else {
+        expenses += tx.amount;
+        const key = tx.categoryId ?? 'uncategorized';
+        byCategory[key] = (byCategory[key] ?? 0) + tx.amount;
+      }
+    }
+    return { income, expenses, net: income - expenses, byCategory };
+  }, [periodTransactions]);
+
+  const parties = useMemo(
     () =>
-      transactions
-        .filter((t) => t.date.startsWith(pnlMonth))
-        .sort((a, b) =>
-          a.date === b.date ? b.createdAt.localeCompare(a.createdAt) : b.date.localeCompare(a.date),
-        ),
-    [transactions, pnlMonth],
+      groupByParty(periodTransactions, (tx) => tx.description, (tx) =>
+        tx.type === 'expense' ? [tx.amount, 0] : [0, tx.amount],
+      ),
+    [periodTransactions],
+  );
+  const party = openParty === undefined ? undefined : parties.find((g) => g.name === openParty);
+
+  // Year: one row per month. All: one row per year. Hidden while searching.
+  const buckets = useMemo(
+    () =>
+      period.mode === 'month' || query.trim()
+        ? []
+        : periodBuckets(periodTransactions, period.mode, (tx) => tx.date, (tx) =>
+            tx.type === 'income' ? [tx.amount, 0] : [0, tx.amount],
+          ),
+    [periodTransactions, period.mode, query],
+  );
+
+  const periodLabel =
+    period.mode === 'month'
+      ? monthLabel(period.month)
+      : period.mode === 'year'
+        ? period.month.slice(0, 4)
+        : t('common.period.allTime');
+
+  const swipe = useHorizontalSwipe(
+    () => setPeriod((p) => (canShiftPeriod(p, -1) ? shiftPeriod(p, -1) : p)),
+    () => setPeriod((p) => (canShiftPeriod(p, 1) ? shiftPeriod(p, 1) : p)),
+    period.mode !== 'all',
   );
 
   const currentForm: TxnForm = {
@@ -460,130 +530,9 @@ export default function BusinessDetailScreen() {
     (a, b) => b[1] - a[1],
   );
 
-  const isSubmitDisabled = !amount || parseFloat(amount) <= 0 || isSaving;
-
-  return (
-    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
-      {/* Header */}
-      <View className={cn('px-3 h-14 flex-row items-center gap-1', CONTENT_COLUMN_CLASS)}>
-        <TouchableOpacity
-          onPress={() => router.back()}
-          activeOpacity={0.6}
-          accessibilityLabel={t('common.goBack')}
-          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
-        >
-          <Icon as={ArrowLeft} size={22} className="text-foreground" />
-        </TouchableOpacity>
-        <View className="flex-1 px-1">
-          <Text className="text-[17px] font-sans-semibold text-foreground" numberOfLines={1}>
-            {source.name}
-          </Text>
-          <Text className="font-sans text-[12px] text-muted-foreground" numberOfLines={1}>
-            {getTypeLabel(source.type)}
-          </Text>
-        </View>
-        <StatementExportButton
-          onSelectPeriod={handleExport}
-          isExporting={isExporting}
-          extraOptions={statementExtraOptions}
-        />
-        <TouchableOpacity
-          onPress={openSourceSheet}
-          activeOpacity={0.6}
-          accessibilityRole="button"
-          accessibilityLabel={t('common.editItemA11y', { name: source.name })}
-          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
-        >
-          <Icon as={Pencil} size={18} className="text-muted-foreground" />
-        </TouchableOpacity>
-      </View>
-
-      <View className="flex-1 relative">
-        <ScrollView
-          className={cn('flex-1', CONTENT_COLUMN_CLASS)}
-          contentContainerClassName="px-5"
-          contentContainerStyle={{ paddingBottom: ACTION_BAR_HEIGHT + insets.bottom + 24 }}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* Month switcher */}
-          <View className="mt-2 flex-row items-center justify-between mb-2 px-1">
-            <Text className={MICRO_LABEL}>{t('hisaab.detail.thisMonth')}</Text>
-            <View className="flex-row items-center">
-              <TouchableOpacity
-                onPress={() => setPnlMonth((m) => shiftMonthKey(m, -1))}
-                activeOpacity={0.6}
-                accessibilityLabel={t('common.previousMonth')}
-                className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
-              >
-                <Icon as={ChevronLeft} size={16} className="text-muted-foreground" />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setMonthPickerOpen(true)}
-                activeOpacity={0.6}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={`${t('common.monthPicker.title')}, ${monthLabel(pnlMonth)}`}
-                className="h-8 md:h-11 px-3 rounded-full bg-secondary items-center justify-center"
-              >
-                <Text className="font-mono text-[12px] tabular-nums text-foreground">
-                  {monthLabel(pnlMonth)}
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setPnlMonth((m) => shiftMonthKey(m, 1))}
-                activeOpacity={0.6}
-                accessibilityLabel={t('common.nextMonth')}
-                className="w-8 h-8 md:w-11 md:h-11 rounded-full items-center justify-center"
-              >
-                <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
-              </TouchableOpacity>
-            </View>
-          </View>
-
-          {/* Summary — hairline-divided columns */}
-          <View className="flex-row bg-card rounded-2xl border border-border">
-            <View className="flex-1 px-3 py-3">
-              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.income')}</Text>
-              <Text
-                className="font-mono text-[14px] tabular-nums text-success"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                +{formatCurrency(pnl.income)}
-              </Text>
-            </View>
-            <View className="flex-1 px-3 py-3 border-l border-border">
-              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.spent')}</Text>
-              <Text
-                className="font-mono text-[14px] tabular-nums text-foreground"
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                -{formatCurrency(pnl.expenses)}
-              </Text>
-            </View>
-            <View className="flex-1 px-3 py-3 border-l border-border">
-              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.net')}</Text>
-              <Text
-                className={cn(
-                  'font-mono text-[14px] tabular-nums',
-                  pnl.net < 0 ? 'text-expense' : 'text-foreground',
-                )}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-              >
-                {pnl.net < 0 ? '-' : ''}
-                {formatCurrency(pnl.net)}
-              </Text>
-            </View>
-          </View>
-
-          {/* Transactions for the selected month */}
-          <Text className={cn(MICRO_LABEL, 'mt-6 mb-2 px-1')}>{t('hisaab.detail.transactions')}</Text>
-
-          {monthTransactions.length > 0 ? (
-            <View className="bg-card rounded-2xl border border-border overflow-hidden">
-              {monthTransactions.map((transaction, index) => {
+  const renderRows = (list: BusinessTransaction[]) => (
+    <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {list.map((transaction, index) => {
                 const isIncome = transaction.type === 'income';
                 return (
                   <TouchableOpacity
@@ -630,18 +579,265 @@ export default function BusinessDetailScreen() {
                   </TouchableOpacity>
                 );
               })}
+    </View>
+  );
+
+  const renderNet = (g: PartyGroup<BusinessTransaction>) => {
+    const net = g.received - g.given;
+    return (
+      <View className="items-end">
+        <Text className={cn('font-mono text-[14px] tabular-nums', net < 0 ? 'text-expense' : 'text-success')}>
+          {net < 0 ? '-' : '+'}
+          {formatCurrency(net)}
+        </Text>
+        <Text className="font-mono text-[11px] text-muted-foreground">
+          {t(net < 0 ? 'hisaab.detail.netGiven' : 'hisaab.detail.netReceived')}
+        </Text>
+      </View>
+    );
+  };
+
+  const renderPartySummary = (g: PartyGroup<BusinessTransaction>) => (
+    <View className="bg-card rounded-2xl border border-border px-4 py-3 mb-3 flex-row items-center gap-3">
+      <View className="flex-1 min-w-0">
+        <Text className="text-[16px] font-sans-semibold text-foreground" numberOfLines={1}>
+          {g.name ?? t('hisaab.detail.other')}
+        </Text>
+        <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5" numberOfLines={1}>
+          {t('hisaab.detail.entries', { count: g.count })} · {periodLabel}
+        </Text>
+      </View>
+      {renderNet(g)}
+    </View>
+  );
+
+  const renderEmpty = () => (
+    <View className="bg-card rounded-2xl border border-border px-4 py-8 items-center gap-1">
+      <Text className="text-[15px] font-sans-medium text-foreground text-center">
+        {query.trim()
+          ? t('hisaab.detail.noMatches', { query: query.trim() })
+          : t('hisaab.detail.emptyMonth', { month: periodLabel })}
+      </Text>
+      <Text className="font-sans text-[13px] text-muted-foreground text-center">
+        {transactions.length > 0 ? t('hisaab.detail.emptySwitch') : t('hisaab.detail.emptyFirst')}
+      </Text>
+    </View>
+  );
+
+  const isSubmitDisabled = !amount || parseFloat(amount) <= 0 || isSaving;
+
+  return (
+    <SafeAreaView className="flex-1 bg-background" edges={['top']}>
+      {/* Header */}
+      <View className={cn('px-3 h-14 flex-row items-center gap-1', CONTENT_COLUMN_CLASS)}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          activeOpacity={0.6}
+          accessibilityLabel={t('common.goBack')}
+          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+        >
+          <Icon as={ArrowLeft} size={22} className="text-foreground" />
+        </TouchableOpacity>
+        <View className="flex-1 px-1">
+          <Text className="text-[17px] font-sans-semibold text-foreground" numberOfLines={1}>
+            {source.name}
+          </Text>
+          <Text className="font-sans text-[12px] text-muted-foreground" numberOfLines={1}>
+            {getTypeLabel(source.type)}
+          </Text>
+        </View>
+        <StatementExportButton
+          onSelectPeriod={handleExport}
+          isExporting={isExporting}
+          extraOptions={statementExtraOptions}
+        />
+        <TouchableOpacity
+          onPress={openSourceSheet}
+          activeOpacity={0.6}
+          accessibilityRole="button"
+          accessibilityLabel={t('common.editItemA11y', { name: source.name })}
+          className="w-10 h-10 md:w-11 md:h-11 rounded-full items-center justify-center"
+        >
+          <Icon as={Pencil} size={18} className="text-muted-foreground" />
+        </TouchableOpacity>
+      </View>
+
+      <View className="flex-1 relative" {...swipe}>
+        <ScrollView
+          className={cn('flex-1', CONTENT_COLUMN_CLASS)}
+          contentContainerClassName="px-5"
+          contentContainerStyle={{ paddingBottom: ACTION_BAR_HEIGHT + insets.bottom + 24 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <PeriodBar period={period} onChange={setPeriod} label={periodLabel} className="mt-2 mb-3" />
+
+          {/* Summary — hairline-divided columns */}
+          <View className="flex-row bg-card rounded-2xl border border-border">
+            <View className="flex-1 px-3 py-3">
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.income')}</Text>
+              <Text
+                className="font-mono text-[14px] tabular-nums text-success"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                +{formatCurrency(pnl.income)}
+              </Text>
             </View>
+            <View className="flex-1 px-3 py-3 border-l border-border">
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.spent')}</Text>
+              <Text
+                className="font-mono text-[14px] tabular-nums text-foreground"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                -{formatCurrency(pnl.expenses)}
+              </Text>
+            </View>
+            <View className="flex-1 px-3 py-3 border-l border-border">
+              <Text className={cn(MICRO_LABEL, 'mb-1')}>{t('common.net')}</Text>
+              <Text
+                className={cn(
+                  'font-mono text-[14px] tabular-nums',
+                  pnl.net < 0 ? 'text-expense' : 'text-foreground',
+                )}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
+                {pnl.net < 0 ? '-' : ''}
+                {formatCurrency(pnl.net)}
+              </Text>
+            </View>
+          </View>
+
+          {/* Search across the period */}
+          <View className="mt-4 flex-row items-center gap-2 bg-secondary rounded-full px-4 h-11">
+            <Icon as={Search} size={16} className="text-muted-foreground" />
+            <TextInput
+              value={query}
+              onChangeText={setQuery}
+              placeholder={t('hisaab.detail.searchPlaceholder')}
+              placeholderClassName="text-muted-foreground"
+              className="flex-1 font-sans text-[14px] text-foreground"
+              returnKeyType="search"
+            />
+            {query ? (
+              <TouchableOpacity onPress={() => setQuery('')} hitSlop={10} accessibilityLabel={t('common.clear')}>
+                <Icon as={X} size={16} className="text-muted-foreground" />
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          {/* Transactions | Parties */}
+          <View className="mt-4 mb-2 flex-row gap-5 px-1 border-b border-border">
+            {(['transactions', 'parties'] as const).map((tab) => (
+              <TouchableOpacity
+                key={tab}
+                onPress={() => {
+                  setView(tab);
+                  setOpenParty(undefined);
+                }}
+                activeOpacity={0.7}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: view === tab }}
+                className={cn('min-h-11 pb-2 border-b-2 justify-end', view === tab ? 'border-primary' : 'border-transparent')}
+              >
+                <Text
+                  className={cn(
+                    'text-[15px]',
+                    view === tab ? 'font-sans-semibold text-foreground' : 'font-sans-medium text-muted-foreground',
+                  )}
+                >
+                  {t(tab === 'transactions' ? 'hisaab.detail.transactions' : 'hisaab.detail.parties')}
+                </Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {view === 'parties' && party ? (
+            <>
+              <TouchableOpacity
+                onPress={() => setOpenParty(undefined)}
+                activeOpacity={0.6}
+                className="flex-row items-center gap-1 py-2 px-1"
+                accessibilityRole="button"
+              >
+                <Icon as={ChevronLeft} size={16} className="text-primary" />
+                <Text className="font-sans-medium text-[14px] text-primary">{t('hisaab.detail.allParties')}</Text>
+              </TouchableOpacity>
+              {renderPartySummary(party)}
+              {renderRows(party.items)}
+            </>
+          ) : view === 'parties' ? (
+            parties.length > 0 ? (
+              <View className="bg-card rounded-2xl border border-border overflow-hidden">
+                {parties.map((g, index) => (
+                  <TouchableOpacity
+                    key={g.name ?? '__other'}
+                    onPress={() => setOpenParty(g.name)}
+                    activeOpacity={0.6}
+                    accessibilityRole="button"
+                    className={cn('px-4 py-3 flex-row items-center gap-3', index > 0 && 'border-t border-border')}
+                  >
+                    <View className="w-10 h-10 rounded-full bg-secondary items-center justify-center">
+                      <Text className="font-sans-semibold text-[13px] text-primary">{initials(g.name)}</Text>
+                    </View>
+                    <View className="flex-1 min-w-0">
+                      <Text className="text-[15px] font-sans-medium text-foreground" numberOfLines={1}>
+                        {g.name ?? t('hisaab.detail.other')}
+                      </Text>
+                      <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5" numberOfLines={1}>
+                        {t('hisaab.detail.entries', { count: g.count })} ·{' '}
+                        <Text className="text-expense">-{formatCurrency(g.given)}</Text>{' '}
+                        <Text className="text-success">+{formatCurrency(g.received)}</Text>
+                      </Text>
+                    </View>
+                    {renderNet(g)}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : (
+              renderEmpty()
+            )
+          ) : buckets.length > 0 ? (
+            <View className="bg-card rounded-2xl border border-border overflow-hidden">
+              {buckets.map((b, index) => (
+                <TouchableOpacity
+                  key={b.key}
+                  onPress={() =>
+                    setPeriod(
+                      period.mode === 'year'
+                        ? { mode: 'month', month: b.key }
+                        : { mode: 'year', month: `${b.key}${period.month.slice(4)}` },
+                    )
+                  }
+                  activeOpacity={0.6}
+                  accessibilityRole="button"
+                  className={cn('px-4 py-3 flex-row items-center gap-3', index > 0 && 'border-t border-border')}
+                >
+                  <View className="flex-1">
+                    <Text className="text-[15px] font-sans-medium text-foreground">
+                      {period.mode === 'year' ? monthLabel(b.key) : b.key}
+                    </Text>
+                    <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5">
+                      {t('hisaab.detail.entries', { count: b.count })} ·{' '}
+                      <Text className="text-success">+{formatCurrency(b.in)}</Text>{' '}
+                      <Text className="text-expense">-{formatCurrency(b.out)}</Text>
+                    </Text>
+                  </View>
+                  <Text
+                    className={cn('font-mono text-[14px] tabular-nums', b.in - b.out < 0 ? 'text-expense' : 'text-foreground')}
+                  >
+                    {b.in - b.out < 0 ? '-' : ''}
+                    {formatCurrency(b.in - b.out)}
+                  </Text>
+                  <Icon as={ChevronRight} size={16} className="text-muted-foreground" />
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : periodTransactions.length > 0 ? (
+            renderRows(periodTransactions)
           ) : (
-            <View className="bg-card rounded-2xl border border-border px-4 py-8 items-center gap-1">
-              <Text className="text-[15px] font-sans-medium text-foreground">
-                {t('hisaab.detail.emptyMonth', { month: monthLabel(pnlMonth) })}
-              </Text>
-              <Text className="font-sans text-[13px] text-muted-foreground text-center">
-                {transactions.length > 0
-                  ? t('hisaab.detail.emptySwitch')
-                  : t('hisaab.detail.emptyFirst')}
-              </Text>
-            </View>
+            renderEmpty()
           )}
 
           {/* Expense breakdown by category */}
@@ -879,13 +1075,6 @@ export default function BusinessDetailScreen() {
           onCancel={() => setShowDatePicker(false)}
         />
       </AddTransactionSheet>
-
-      <MonthPickerSheet
-        visible={monthPickerOpen}
-        value={pnlMonth}
-        onSelect={setPnlMonth}
-        onClose={() => setMonthPickerOpen(false)}
-      />
 
       {/* Edit source */}
       <AddTransactionSheet

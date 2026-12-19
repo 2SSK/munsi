@@ -29,6 +29,14 @@
     "expense": "खर्च",
     "goBack": "वापस जाएँ",
     "income": "आय",
+    "period": {
+      "month": "महीना",
+      "year": "साल",
+      "all": "सब",
+      "allTime": "पूरा समय",
+      "previous": "पिछली अवधि",
+      "next": "अगली अवधि"
+    },
     "monthPicker": {
       "title": "महीना चुनें",
       "thisMonth": "यह महीना",
@@ -54,7 +62,8 @@
     "discardChangesTitle": "बदलाव छोड़ दें?",
     "unsavedEditsBody": "आपके बदलाव अभी सहेजे नहीं गए हैं।",
     "cannotUndo": "यह वापस नहीं होगा।",
-    "longDateFormat": "EEE, d MMM yyyy"
+    "longDateFormat": "EEE, d MMM yyyy",
+    "clear": "साफ़ करें"
   },
   "tabs": {
     "personal": "व्यक्तिगत",
@@ -416,7 +425,10 @@
       "deletePerson": "व्यक्ति हटाएँ",
       "deletePersonTitle": "{{name}} को हटाएँ?",
       "deletePersonBody_one": "इससे उनकी {{count}} एंट्री भी हट जाएगी। इसे वापस नहीं लाया जा सकता।",
-      "deletePersonBody_other": "इससे उनकी {{count}} एंट्रियाँ भी हट जाएँगी। इसे वापस नहीं लाया जा सकता।"
+      "deletePersonBody_other": "इससे उनकी {{count}} एंट्रियाँ भी हट जाएँगी। इसे वापस नहीं लाया जा सकता।",
+      "youGave": "आपने दिया",
+      "youGot": "आपको मिला",
+      "balanceAtEnd": "अंत में बकाया"
     },
     "quickNotes": {
       "payment": "भुगतान",
@@ -469,7 +481,16 @@
       "confirmExpense": "खर्च पक्का करें",
       "deleteTransaction": "लेन-देन हटाएँ",
       "deleteTitle": "लेन-देन हटाएँ?",
-      "selectedMonth": "चुना गया महीना ({{month}})"
+      "selectedMonth": "चुना गया महीना ({{month}})",
+      "parties": "पार्टियाँ",
+      "allParties": "सभी पार्टियाँ",
+      "other": "अन्य",
+      "entries_one": "{{count}} एंट्री",
+      "entries_other": "{{count}} एंट्री",
+      "netGiven": "कुल दिया",
+      "netReceived": "कुल मिला",
+      "noMatches": "“{{query}}” से कुछ नहीं मिला",
+      "searchPlaceholder": "नोट में खोजें"
     },
     "period": {
       "sheetTitle": "स्टेटमेंट डाउनलोड करें",

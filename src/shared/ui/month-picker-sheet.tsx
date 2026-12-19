@@ -16,6 +16,8 @@ interface MonthPickerSheetProps {
   value: string;
   /** Last month that can be picked; omit to allow future months. */
   max?: string;
+  /** "year" opens on the year grid and picking a year selects it (same month part). */
+  mode?: "month" | "year";
   onSelect: (month: string) => void;
   onClose: () => void;
 }
@@ -66,7 +68,7 @@ function Cell({ label, a11yLabel, selected, current, disabled, onPress }: CellPr
  * Calendar-style month picker: a 12-month grid with year arrows. Tapping the
  * year switches to a year grid, so any month is a few taps away.
  */
-export function MonthPickerSheet({ visible, value, max, onSelect, onClose }: MonthPickerSheetProps) {
+export function MonthPickerSheet({ visible, value, max, mode = "month", onSelect, onClose }: MonthPickerSheetProps) {
   const { t } = useTranslation();
   const [viewYear, setViewYear] = useState(() => yearOfKey(value));
   const [pickingYear, setPickingYear] = useState(false);
@@ -76,8 +78,8 @@ export function MonthPickerSheet({ visible, value, max, onSelect, onClose }: Mon
   useEffect(() => {
     if (!visible) return;
     setViewYear(yearOfKey(value));
-    setPickingYear(false);
-  }, [visible, value]);
+    setPickingYear(mode === "year");
+  }, [visible, value, mode]);
 
   const choose = (month: string): void => {
     onSelect(month);
@@ -95,7 +97,7 @@ export function MonthPickerSheet({ visible, value, max, onSelect, onClose }: Mon
   return (
     <Sheet
       visible={visible}
-      title={t("common.monthPicker.title")}
+      title={t(mode === "year" ? "common.monthPicker.chooseYear" : "common.monthPicker.title")}
       onClose={onClose}
       action={
         value === today ? null : (
@@ -118,7 +120,8 @@ export function MonthPickerSheet({ visible, value, max, onSelect, onClose }: Mon
             <Icon as={ChevronLeft} size={20} className="text-foreground" />
           </Pressable>
           <Pressable
-            onPress={() => setPickingYear((open) => !open)}
+            onPress={() => mode === "month" && setPickingYear((open) => !open)}
+            disabled={mode === "year"}
             accessibilityRole="button"
             accessibilityLabel={t("common.monthPicker.chooseYear")}
             accessibilityState={{ expanded: pickingYear }}
@@ -151,6 +154,11 @@ export function MonthPickerSheet({ visible, value, max, onSelect, onClose }: Mon
                   selected={cell.selected}
                   current={cell.current}
                   onPress={() => {
+                    if (mode === "year") {
+                      const key = `${cell.year}${value.slice(4)}`;
+                      choose(max !== undefined && key > max ? max : key);
+                      return;
+                    }
                     setViewYear(cell.year);
                     setPickingYear(false);
                   }}

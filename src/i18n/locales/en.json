@@ -29,6 +29,14 @@
     "expense": "Expense",
     "goBack": "Go back",
     "income": "Income",
+    "period": {
+      "month": "Month",
+      "year": "Year",
+      "all": "All",
+      "allTime": "All time",
+      "previous": "Previous period",
+      "next": "Next period"
+    },
     "monthPicker": {
       "title": "Choose month",
       "thisMonth": "This month",
@@ -54,7 +62,8 @@
     "discardChangesTitle": "Discard changes?",
     "unsavedEditsBody": "You have unsaved edits.",
     "cannotUndo": "This action cannot be undone.",
-    "longDateFormat": "EEE, d MMM yyyy"
+    "longDateFormat": "EEE, d MMM yyyy",
+    "clear": "Clear"
   },
   "tabs": {
     "personal": "Personal",
@@ -416,7 +425,10 @@
       "deletePerson": "Delete person",
       "deletePersonTitle": "Delete {{name}}?",
       "deletePersonBody_one": "This also deletes their {{count}} entry. It can't be undone.",
-      "deletePersonBody_other": "This also deletes their {{count}} entries. It can't be undone."
+      "deletePersonBody_other": "This also deletes their {{count}} entries. It can't be undone.",
+      "youGave": "You gave",
+      "youGot": "You got",
+      "balanceAtEnd": "Balance at end"
     },
     "quickNotes": {
       "payment": "Payment",
@@ -469,7 +481,16 @@
       "confirmExpense": "Confirm expense",
       "deleteTransaction": "Delete transaction",
       "deleteTitle": "Delete transaction?",
-      "selectedMonth": "Selected month ({{month}})"
+      "selectedMonth": "Selected month ({{month}})",
+      "parties": "Parties",
+      "allParties": "All parties",
+      "other": "Other",
+      "entries_one": "{{count}} entry",
+      "entries_other": "{{count}} entries",
+      "netGiven": "net given",
+      "netReceived": "net received",
+      "noMatches": "Nothing matches “{{query}}”",
+      "searchPlaceholder": "Search notes"
     },
     "period": {
       "sheetTitle": "Download statement",

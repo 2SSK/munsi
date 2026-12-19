@@ -19,6 +19,7 @@ export * from './icon';
 export * from './input';
 export * from './label';
 export * from './month-picker-sheet';
+export * from './period-bar';
 export * from './native-only-animated-view';
 export * from './popover';
 export * from './progress';
