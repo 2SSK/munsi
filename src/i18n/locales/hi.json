@@ -428,7 +428,7 @@
       "deletePersonBody_other": "इससे उनकी {{count}} एंट्रियाँ भी हट जाएँगी। इसे वापस नहीं लाया जा सकता।",
       "youGave": "आपने दिया",
       "youGot": "आपको मिला",
-      "balanceAtEnd": "अंत में बकाया"
+      "balanceAtEnd": "अंत में"
     },
     "quickNotes": {
       "payment": "भुगतान",

@@ -428,7 +428,7 @@
       "deletePersonBody_other": "This also deletes their {{count}} entries. It can't be undone.",
       "youGave": "You gave",
       "youGot": "You got",
-      "balanceAtEnd": "Balance at end"
+      "balanceAtEnd": "Closing"
     },
     "quickNotes": {
       "payment": "Payment",

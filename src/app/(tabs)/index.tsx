@@ -268,7 +268,8 @@ export default function ExpensesScreen() {
                     {mode === 'year' ? monthName(b.key) : b.key}
                   </Text>
                   <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5">
-                    <Text className="text-success">+{format(b.in)}</Text> <Text className="text-expense">-{format(b.out)}</Text>
+                    {b.in > 0 ? <Text className="text-success">+{format(b.in)}  </Text> : null}
+                    {b.out > 0 ? <Text className="text-expense">-{format(b.out)}</Text> : null}
                   </Text>
                 </View>
                 <Text className={`font-mono text-[14px] tabular-nums ${b.in - b.out < 0 ? 'text-expense' : 'text-foreground'}`}>

@@ -786,9 +786,9 @@ export default function BusinessDetailScreen() {
                         {g.name ?? t('hisaab.detail.other')}
                       </Text>
                       <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5" numberOfLines={1}>
-                        {t('hisaab.detail.entries', { count: g.count })} ·{' '}
-                        <Text className="text-expense">-{formatCurrency(g.given)}</Text>{' '}
-                        <Text className="text-success">+{formatCurrency(g.received)}</Text>
+                        {t('hisaab.detail.entries', { count: g.count })}
+                        {g.given > 0 ? <Text className="text-expense">{'  '}-{formatCurrency(g.given)}</Text> : null}
+                        {g.received > 0 ? <Text className="text-success">{'  '}+{formatCurrency(g.received)}</Text> : null}
                       </Text>
                     </View>
                     {renderNet(g)}
@@ -819,9 +819,9 @@ export default function BusinessDetailScreen() {
                       {period.mode === 'year' ? monthLabel(b.key) : b.key}
                     </Text>
                     <Text className="font-mono text-[12px] tabular-nums text-muted-foreground mt-0.5">
-                      {t('hisaab.detail.entries', { count: b.count })} ·{' '}
-                      <Text className="text-success">+{formatCurrency(b.in)}</Text>{' '}
-                      <Text className="text-expense">-{formatCurrency(b.out)}</Text>
+                      {t('hisaab.detail.entries', { count: b.count })}
+                      {b.in > 0 ? <Text className="text-success">{'  '}+{formatCurrency(b.in)}</Text> : null}
+                      {b.out > 0 ? <Text className="text-expense">{'  '}-{formatCurrency(b.out)}</Text> : null}
                     </Text>
                   </View>
                   <Text
